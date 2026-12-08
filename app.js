@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '10';
+const V = '11';
 
 const HOUSES = [
   { n: 'La Chasse', e: '🦌', c: '#c8443a', d: 'Les compétiteurs. Un billard, un adversaire, et la nuit est réussie.' },
@@ -215,15 +215,49 @@ function drawPortrait(cv, name, face) {
 // ----------------------------------------------------------------- accueil
 const PT = new Map();   // prénom → { cv, pris, i }
 let hall = null, wSeq = 0;
-function stopHall() { if (hall) { const s = hall.stats && hall.stats(); if (s && s.n > 30) TEL.hall = { ms: s.ms, slow: s.slow, ratio: s.ratio, niv: s.level }; hall.dispose(); hall = null; } }
+function stopHall() { introOff(); if (hall) { const s = hall.stats && hall.stats(); if (s && s.n > 30) TEL.hall = { ms: s.ms, slow: s.slow, ratio: s.ratio, niv: s.level }; hall.dispose(); hall = null; } }
+// L'entrée en plein écran : à l'ouverture de la page, la scène du château occupe tout l'écran (9 secondes la première fois sur ce téléphone,
+// 3 secondes ensuite), s'arrête sur le palier, puis se replie en bandeau pendant que la liste des portraits monte. Un bouton « Passer », rien d'autre.
+const IN = { on: false, mode: null, timer: 0, seen: false, t: 0 };
+function introOff() { IN.on = false; clearTimeout(IN.timer); clearTimeout(IN.t); document.documentElement.classList.remove('intro'); }
+function endIntro() {
+  if (!IN.on) return; introOff(); store.set('evp_intro', '1');
+  const h = $('#hero'); if (!h) return;
+  const sk = h.querySelector('.introskip'); if (sk) sk.remove(); const hi = $('#heroinv'); if (hi) hi.innerHTML = '';
+  // repli : on part de la hauteur actuelle pour arriver à celle du bandeau, sans à-coup
+  const to = Math.max(300, Math.min(560, Math.round(innerHeight * 0.54)));
+  h.style.height = h.offsetHeight + 'px'; h.style.maxHeight = 'none'; void h.offsetHeight;
+  h.classList.remove('full'); h.classList.add('arrived'); h.style.height = to + 'px';
+  setTimeout(() => { if (h.isConnected) { h.style.height = ''; h.style.maxHeight = ''; } }, 1100);
+  IN.t = setTimeout(() => { if (hall && hall.loop) hall.loop(); }, 6000);   // puis la promenade reprend en boucle dans le bandeau
+}
+function introArrive(my) {
+  if (my !== wSeq || !IN.on) return;
+  const h = $('#hero'); if (!h) return; h.classList.add('arrived'); store.set('evp_intro', '1');
+  const t = INV.code && INV.p ? PT.get(INV.p) : null, hi = $('#heroinv');
+  if (t && hi) {   // lien personnel : on est accueilli par son prénom en haut de l'escalier
+    INV.pris = t.pris;
+    hi.innerHTML = `<p class="hello">${INV.pris ? 'Bon retour' : 'Bonjour'} ${esc(INV.p)} !</p><button class="btn" data-act="${INV.pris ? 'resume' : 'who'}" data-p="${esc(INV.p)}">${INV.pris ? 'Reprendre la partie' : 'C\'est parti'}</button><button class="btn sec sm" data-act="introskip">Ce n'est pas moi</button>`;
+    const sk = h.querySelector('.introskip'); if (sk) sk.remove();
+    return;
+  }
+  IN.timer = setTimeout(endIntro, IN.mode === 'short' ? 900 : 1800);
+}
 async function welcome() {
   stopHall(); const my = ++wSeq;
-  app.innerHTML = `<div class="hero" id="hero"><canvas id="hall"></canvas><div class="herotxt"><h1>EVP</h1><p>${esc(HOOK)}</p></div></div>
+  const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const intro = !IN.seen && !calm && !lowData() ? (store.get('evp_intro') ? 'short' : 'intro') : null; IN.seen = true;
+  app.innerHTML = `<div class="hero ${intro ? 'full ' + intro : ''}" id="hero"><canvas id="hall"></canvas>${intro === 'intro' ? '<div class="introtitle"><h1>EVP</h1><p>Le château ouvre ses portes…</p></div>' : ''}
+      <div class="herotxt"><h1>EVP</h1><p>${esc(HOOK)}</p><div id="heroinv"></div></div>${intro ? '<button class="introskip" data-act="introskip">Passer ›</button>' : ''}</div>
     <div class="pad"><div id="invite"></div><h3>Qui es-tu ?</h3><p class="mut">Touche ton portrait : il n'y manque que ta tête. Déjà inscrit ? Pareil, avec ton code.</p>
     <div class="cards" id="cards"><p class="mut">Chargement de la liste…</p></div></div>`;
+  if (intro) {
+    IN.on = true; IN.mode = intro; document.documentElement.classList.add('intro'); window.scrollTo(0, 0);
+    IN.timer = setTimeout(() => { if (my === wSeq && IN.on && !hall) endIntro(); }, 4500);   // la 3D tarde : on n'attend pas, la liste arrive
+  }
   let list;
   try { list = await rpc('roster_list'); }
-  catch (e) { if (my === wSeq && $('#cards')) $('#cards').innerHTML = `<div class="card" style="grid-column:1/-1">Impossible de joindre le château : ${esc(e.message)}<br><br><button class="btn" data-act="home">Réessayer</button></div>`; return; }
+  catch (e) { if (my === wSeq && $('#cards')) { endIntro(); $('#cards').innerHTML = `<div class="card" style="grid-column:1/-1">Impossible de joindre le château : ${esc(e.message)}<br><br><button class="btn" data-act="home">Réessayer</button></div>`; } return; }
   if (my !== wSeq || !$('#cards')) return;
   PT.clear();
   $('#cards').replaceChildren(...list.map((x, i) => {
@@ -240,12 +274,13 @@ async function welcome() {
     if (my !== wSeq) return;
     for (const x of l) { const t = PT.get(x.p); if (t && okImg(x.img)) loadImg(x.img).then(im => { drawPortrait(t.cv, x.p, im); if (hall) hall.touch(x.p); }).catch(() => {}); }
   }).catch(() => {});
-  // l'entrée dans le château en 3D, une fois la liste affichée (et pas du tout si le réseau est très lent)
-  if (!lowData()) idle(1200).then(load3d).then(m => {
-    if (!m || my !== wSeq || !$('#hall') || hall) return;
+  // l'entrée dans le château en 3D : tout de suite pendant l'entrée plein écran, sinon une fois la liste affichée (et pas du tout si le réseau est très lent)
+  if (!lowData()) (IN.on ? Promise.resolve() : idle(1200)).then(load3d).then(m => {
+    if (my !== wSeq || !$('#hall') || hall) return;
+    if (!m) { endIntro(); return; }
     const big = document.createElement('canvas'); big.width = 512; big.height = 680; drawPortrait(big, 'Et toi ?', null);
-    hall = m.createHall($('#hall'), [...PT].map(([name, t]) => ({ name, cv: t.cv })), big, name => ACT.who({ p: name }));
-    if (hall) $('#hero').classList.add('on');
+    hall = m.createHall($('#hall'), [...PT].map(([name, t]) => ({ name, cv: t.cv })), big, name => ACT.who({ p: name }), IN.on ? { mode: IN.mode, onArrive: () => introArrive(my) } : {});
+    if (hall) $('#hero').classList.add('on'); else endIntro();
   });
 }
 // Avec un lien personnel : on salue l'invité par son prénom, il n'a pas à se chercher dans la liste.
@@ -973,6 +1008,7 @@ let loginBusy = false;
 const ACT = {
   reload: () => location.reload(),
   home: () => welcome(),
+  introskip: () => endIntro(),
   back: () => { R.change = false; backToGame(); },
   logout: () => { if (confirm('Te déconnecter ? Il te faudra ton code pour revenir.')) logout(); },
   who: d => {
@@ -1370,7 +1406,7 @@ async function checkVersion() {
 function busyNow() {
   const a = document.activeElement;
   return (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || PH.busy || !!PH.full || !!$('.modal') || !!$('.reveal') || GF.open || MS.open
-    || (S.tab === 'bt' && BT.st && !!BT.st.game) || (!$('#top') && !$('#cards')) || !!(S.st && S.st.cer) || S.tv || !!$('#sheet');
+    || (S.tab === 'bt' && BT.st && !!BT.st.game) || (!$('#top') && !$('#cards')) || !!(S.st && S.st.cer) || S.tv || !!$('#sheet') || IN.on;
 }
 function doUpdate(manual) {
   if (!UP.target) return;
