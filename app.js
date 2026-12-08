@@ -1,4 +1,4 @@
-import { createCour } from './cour3d.js';
+import { createCour } from './cour3d.js?v=2';
 
 // ---------------------------------------------------------------------------
 // DEV (David) : à retirer avant vendredi !!

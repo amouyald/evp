@@ -11,48 +11,95 @@ export function createCour(canvas, houses, onPick) {
   let ratio = Math.min(window.devicePixelRatio || 1, 2);
   renderer.setPixelRatio(ratio);
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0x0a1022, 30, 75);
+  scene.fog = new THREE.Fog(0x3a2f55, 34, 95);
   const cam = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
-  const orbit = { theta: 0, phi: 1.12, r: 23, auto: true, tx: 0, ty: 4.3 };
+  const orbit = { theta: 0, phi: 1.14, r: 27, auto: true, tx: 0, ty: 4.5 };
 
-  scene.add(new THREE.HemisphereLight(0x8fa6ff, 0x1a2a1a, 1.1));
-  const sun = new THREE.DirectionalLight(0xffe2b0, 1.6); sun.position.set(8, 18, 14); scene.add(sun);
+  scene.add(new THREE.HemisphereLight(0xb9a8ff, 0x2a3320, 1.25));
+  const sun = new THREE.DirectionalLight(0xffb86b, 2.3); sun.position.set(-14, 9, 16); scene.add(sun);
   const glow = new THREE.PointLight(0xffc86b, 60, 40); glow.position.set(0, 5, -6); scene.add(glow);
 
   // sol, étoiles
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 48), new THREE.MeshLambertMaterial({ color: 0x1d3a2a }));
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 48), new THREE.MeshLambertMaterial({ color: 0x2c4a2c }));
   ground.rotation.x = -Math.PI / 2; scene.add(ground);
-  const gravel = new THREE.Mesh(new THREE.CircleGeometry(19, 48), new THREE.MeshLambertMaterial({ color: 0x4a4436 }));
+  const gravel = new THREE.Mesh(new THREE.CircleGeometry(19, 48), new THREE.MeshLambertMaterial({ color: 0x8a7a5e }));
   gravel.rotation.x = -Math.PI / 2; gravel.position.y = 0.01; scene.add(gravel);
   const sp = [];
-  for (let i = 0; i < 350; i++) {
-    const a = Math.random() * Math.PI * 2, e = Math.random() * 1.2 + 0.15, R = 90;
+  for (let i = 0; i < 140; i++) {
+    const a = Math.random() * Math.PI * 2, e = Math.random() * 0.9 + 0.5, R = 90;
     sp.push(Math.cos(a) * Math.cos(e) * R, Math.sin(e) * R, Math.sin(a) * Math.cos(e) * R);
   }
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
   scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.45, fog: false })));
 
-  // château
-  const stone = new THREE.MeshLambertMaterial({ color: 0xb9ad94 });
-  const slate = new THREE.MeshLambertMaterial({ color: 0x39435c });
-  const win = new THREE.MeshBasicMaterial({ color: 0xffd27a });
-  const chateau = new THREE.Group(); chateau.position.set(0, 0, -15); scene.add(chateau);
-  const body = new THREE.Mesh(new THREE.BoxGeometry(22, 7, 5), stone); body.position.y = 3.5; chateau.add(body);
-  const roofG = new THREE.CylinderGeometry(0.01, 3.6, 3, 4, 1); roofG.rotateY(Math.PI / 4);
-  const roof = new THREE.Mesh(roofG, slate); roof.scale.set(4.4, 1, 1); roof.position.y = 8.5; chateau.add(roof);
-  for (const x of [-11.5, 11.5, 0]) {
-    const h = x === 0 ? 13 : 10, r = x === 0 ? 2 : 2.4;
-    const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 16), stone); t.position.set(x, h / 2, x === 0 ? -1.5 : 1); chateau.add(t);
-    const c = new THREE.Mesh(new THREE.ConeGeometry(r + 0.4, 4, 16), slate); c.position.set(x, h + 2, x === 0 ? -1.5 : 1); chateau.add(c);
+  // château de Tharoiseau : corps de logis en pierre blonde, toit d'ardoise à la Mansart avec lucarnes,
+  // pavillon d'angle à gauche, tour ronde en poivrière à droite, volets gris-bleu.
+  const L = c => new THREE.MeshLambertMaterial({ color: c });
+  const stone = L(0xe0bd82), stone2 = L(0xcfa86c), band = L(0xf0dcae), slate = L(0x3f4658), slate2 = L(0x4b3b3f), brick = L(0xa85a3e), shut = L(0x9fb4c2), frameM = L(0xf4ead2);
+  const lit = new THREE.MeshBasicMaterial({ color: 0xffd98a }), unlit = new THREE.MeshBasicMaterial({ color: 0x2c3550 });
+  const chateau = new THREE.Group(); chateau.position.set(0, 0, -17); chateau.scale.setScalar(0.92); scene.add(chateau);
+  const box = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); chateau.add(o); return o; };
+  const frustum = (w, d, h, k, m, x, y, z) => { // toit : base w×d, sommet réduit du facteur k
+    const g = new THREE.CylinderGeometry(k * Math.SQRT1_2, Math.SQRT1_2, h, 4, 1); g.rotateY(Math.PI / 4);
+    const o = new THREE.Mesh(g, m); o.scale.set(w, 1, d); o.position.set(x, y + h / 2, z); chateau.add(o); return o;
+  };
+  const W = 19, H = 8.4, D = 6, FH = 2.8;
+  box(W, H, D, stone, 0, H / 2, 0);
+  box(W + 0.3, 0.5, D + 0.3, stone2, 0, 0.25, 0);
+  for (const y of [FH, 2 * FH, H]) box(W + 0.25, 0.16, D + 0.25, band, 0, y, 0);
+  frustum(W + 0.4, D + 0.4, 1.9, 0.86, slate, 0, H, 0);
+  frustum((W + 0.4) * 0.86, (D + 0.4) * 0.86, 1.1, 0.3, slate, 0, H + 1.9, 0);
+  // pavillon d'angle, en légère avancée
+  const PX = -W / 2 - 1.2;
+  box(5.2, H, 7.2, stone, PX, H / 2, 0.9);
+  for (const y of [FH, 2 * FH, H]) box(5.45, 0.16, 7.45, band, PX, y, 0.9);
+  frustum(5.6, 7.6, 2.2, 0.8, slate, PX, H, 0.9);
+  frustum(5.6 * 0.8, 7.6 * 0.8, 1.3, 0.15, slate, PX, H + 2.2, 0.9);
+  // fenêtres à volets, lucarnes, cheminées
+  const winG = new THREE.PlaneGeometry(0.72, 1.55), frG = new THREE.PlaneGeometry(0.9, 1.75), shG = new THREE.PlaneGeometry(0.36, 1.55);
+  const windowAt = (x, y, z, on) => {
+    const f = new THREE.Mesh(frG, frameM); f.position.set(x, y, z); chateau.add(f);
+    const p = new THREE.Mesh(winG, on ? lit : unlit); p.position.set(x, y, z + 0.01); chateau.add(p);
+    for (const s of [-1, 1]) { const v = new THREE.Mesh(shG, shut); v.position.set(x + s * 0.66, y, z + 0.01); chateau.add(v); }
+  };
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let f = 0; f < 3; f++) {
+    for (let i = 0; i < 7; i++) { const x = -W / 2 + 1.6 + i * (W - 3.2) / 6; if (f === 0 && i === 3) continue; windowAt(x, 1.55 + f * FH, D / 2 + 0.02, rnd() < 0.7); }
+    for (const dx of [-1.25, 1.25]) windowAt(PX + dx, 1.55 + f * FH, 0.9 + 3.62, rnd() < 0.7);
   }
-  for (let i = 0; i < 9; i++) for (let j = 0; j < 2; j++) {
-    if (Math.random() < 0.25) continue;
-    const w = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.3), win); w.position.set(-8.4 + i * 2.1, 2 + j * 2.6, 2.51); chateau.add(w);
+  box(1.5, 2.5, 0.1, L(0x5a3d28), 0, 1.25, D / 2 + 0.05); box(2.6, 0.2, 1.2, band, 0, 0.1, D / 2 + 0.6); box(2, 0.2, 0.7, band, 0, 0.3, D / 2 + 0.4);
+  for (let i = 0; i < 6; i++) {
+    const x = -W / 2 + 2.4 + i * (W - 4.8) / 5;
+    box(0.85, 1.0, 0.9, stone, x, H + 0.75, D / 2 - 0.25); box(0.55, 0.65, 0.05, rnd() < 0.5 ? lit : unlit, x, H + 0.75, D / 2 + 0.21);
+    const r = new THREE.Mesh(new THREE.ConeGeometry(0.75, 0.6, 4), slate); r.rotation.y = Math.PI / 4; r.position.set(x, H + 1.55, D / 2 - 0.25); chateau.add(r);
   }
+  box(0.85, 1.0, 0.9, stone, PX, H + 0.8, 0.9 + 3.3); box(0.55, 0.65, 0.05, lit, PX, H + 0.8, 0.9 + 3.76);
+  for (const x of [-6.2, -1.6, 2.4, 6.4]) { box(0.8, 2.6, 0.8, brick, x, H + 2.6, -0.6); box(0.95, 0.18, 0.95, band, x, H + 3.9, -0.6); }
+  box(0.8, 2.6, 0.8, brick, PX + 1.2, H + 3, -0.4);
+  // tour ronde en poivrière, à l'angle droit
+  const TX = W / 2 + 0.6, TZ = D / 2 - 0.6, TH = 11.6;
+  const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.25, TH, 24), stone); tower.position.set(TX, TH / 2, TZ); chateau.add(tower);
+  const corb = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.15, 0.7, 24), stone2); corb.position.set(TX, TH - 0.2, TZ); chateau.add(corb);
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(2.75, 5.2, 24), slate2); cone.position.set(TX, TH + 2.75, TZ); chateau.add(cone);
+  const fin = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.2, 6), L(0x222222)); fin.position.set(TX, TH + 5.9, TZ); chateau.add(fin);
+  for (let f = 0; f < 4; f++) { const a = 0.25 + (f % 2) * 0.5, y = 1.7 + f * FH; const w = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1.1), f % 2 ? lit : unlit); w.position.set(TX + Math.sin(a) * 2.24, y, TZ + Math.cos(a) * 2.24); w.rotation.y = a; chateau.add(w); }
+  // petite échauguette au pied de la façade
+  const eg = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 2.2, 12), stone); eg.position.set(4.6, 1.1, D / 2 + 0.5); chateau.add(eg);
+  const egc = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.1, 12), slate2); egc.position.set(4.6, 2.75, D / 2 + 0.5); chateau.add(egc);
+  // haies, arbres, et la colline de Vézelay au loin
+  const hedge = L(0x2f5a2a);
+  for (const sx of [-1, 1]) { const h = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.3, 16), hedge); h.position.set(sx * 15.5, 0.65, -6); scene.add(h); }
+  const tree = (x, z, s, c) => { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.25 * s, 0.35 * s, 2 * s, 6), L(0x4a3424)); t.position.set(x, s, z); scene.add(t);
+    for (let i = 0; i < 3; i++) { const f = new THREE.Mesh(new THREE.IcosahedronGeometry((1.9 - i * 0.35) * s, 0), L(c)); f.position.set(x + (i - 1) * 0.5 * s, (2.6 + i * 1.1) * s, z + (i % 2) * 0.4 * s); scene.add(f); } };
+  tree(15.5, -11, 2.1, 0x3d6b2c); tree(18.5, -6, 1.5, 0x4d7a30); tree(-18, -9, 1.7, 0x35602a); tree(-20, -2, 1.3, 0x4d7a30);
+  const far = new THREE.MeshBasicMaterial({ color: 0x2a2440, fog: false });
+  const hill = new THREE.Mesh(new THREE.SphereGeometry(30, 24, 12), far); hill.scale.set(1.7, 0.42, 0.6); hill.position.set(-34, -2, -78); scene.add(hill);
+  const bas = new THREE.Mesh(new THREE.BoxGeometry(5, 2.4, 1.5), far); bas.position.set(-34, 11.2, -78); scene.add(bas);
+  const bt = new THREE.Mesh(new THREE.BoxGeometry(1.3, 4.6, 1.3), far); bt.position.set(-36.2, 12.6, -78); scene.add(bt);
 
   // bannières des maisons
   const banners = houses.map((h, i) => {
-    const g = new THREE.Group(); g.position.set(HX[i], 0, -5.5); scene.add(g);
+    const g = new THREE.Group(); g.position.set(HX[i], 0, -2.8); scene.add(g);
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 9, 6), new THREE.MeshLambertMaterial({ color: 0x8a6a2a })); pole.position.y = 4.5; g.add(pole);
     const flag = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.6, 8, 1), new THREE.MeshLambertMaterial({ color: h.c, side: THREE.DoubleSide })); flag.position.set(1.35, 8.1, 0); g.add(flag);
     const label = makeLabel('', 512, 128); label.scale.set(5, 1.25, 1); label.position.set(0, 10.1, 0); g.add(label);
@@ -118,7 +165,7 @@ export function createCour(canvas, houses, onPick) {
         if (!u) { u = makePuppet(p); puppets.set(p.id, u); }
         seen.add(p.id);
         const row = Math.floor(k / 2), col = k % 2, last = (k === list.length - 1 && col === 0);
-        u.x = HX[h] + (last ? 0 : (col - 0.5) * 2.1); u.z = -2.4 + row * 2.3;
+        u.x = HX[h] + (last ? 0 : (col - 0.5) * 2.1); u.z = 0.5 + row * 2.3;
         u.hTo = 0.4 + 4.4 * (p.s / max);
         u.rank = p._rank;
         u.crown.visible = p._rank === 1 && p.s > 0;
@@ -179,10 +226,10 @@ export function createCour(canvas, houses, onPick) {
     // garde-fou performance : on baisse la résolution si le téléphone rame
     frames++; if (dt > 0.045) slow++;
     if (frames === 120) { if (slow > 60 && ratio > 1) { ratio = 1; renderer.setPixelRatio(1); resize(); } frames = 0; slow = 0; }
-    if (orbit.auto) orbit.theta = Math.sin(t * 0.18) * 0.55;
+    if (orbit.auto) orbit.theta = Math.sin(t * 0.18) * 0.3;
     const r = orbit.r * (orbit.rMin || 1);
     cam.position.set(orbit.tx + r * Math.sin(orbit.phi) * Math.sin(orbit.theta), orbit.ty + r * Math.cos(orbit.phi), r * Math.sin(orbit.phi) * Math.cos(orbit.theta));
-    cam.lookAt(orbit.tx, orbit.ty, 0);
+    cam.lookAt(orbit.tx, orbit.ty, -2);
     for (const u of puppets.values()) {
       u.hNow += (u.hTo - u.hNow) * Math.min(1, dt * 2.5);
       u.root.position.x += (u.x - u.root.position.x) * Math.min(1, dt * 3);
