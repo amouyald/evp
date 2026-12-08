@@ -1,4 +1,11 @@
 # EVP
 
-Webapp du week-end EVP (château de Tharoiseau, 11-13 décembre 2026).
-Site statique (GitHub Pages) + base Supabase.
+Le jeu du week-end. Site statique (GitHub Pages) et base Supabase.
+
+## À chaque mise en ligne
+
+Monter le numéro de version aux trois endroits, sinon les téléphones déjà ouverts gardent l'ancienne version :
+
+1. `const V = '8'` dans `app.js`
+2. `app.js?v=8` dans `index.html`
+3. `{ "v": 8 }` dans `version.json` (c'est ce fichier que les téléphones consultent toutes les 3 minutes pour se mettre à jour tout seuls)

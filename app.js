@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '7';
+const V = '8';
 
 const HOUSES = [
   { n: 'La Chasse', e: '🦌', c: '#c8443a', d: 'Les compétiteurs. Un billard, un adversaire, et la nuit est réussie.' },
@@ -41,7 +41,12 @@ const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { ret
 let toastT;
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3400); }
 
-const S = { token: store.get('evp_token'), st: null, sig: '', selfies: {}, known: {}, tab: 'cour', offline: false, smallSent: false };
+const S = { token: store.get('evp_token'), st: null, sig: '', selfies: {}, small: {}, known: {}, tab: 'cour', offline: false, smallSent: false, want3d: false };
+// Une tête : la photo complète si le téléphone l'a déjà, sinon la vignette (30 fois plus légère, chargée en premier).
+const pic = id => S.selfies[id] || S.small[id] || '', pics = () => ({ ...S.small, ...S.selfies });
+// Réseau très lent ou économiseur de données : la 3D ne se charge que si on la demande.
+const lowData = () => { const c = navigator.connection || {}; return !!c.saveData || /(^|-)2g$/.test(c.effectiveType || ''); };
+const idle = ms => new Promise(r => window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: ms }) : setTimeout(r, Math.min(ms, 350)));
 // Lien personnel (…/#k=code) : il dit qui tu es. On le retire de la barre d'adresse et on le garde sur le téléphone.
 const INV = { code: store.get('evp_code'), p: null, pris: false };
 (() => {
@@ -82,7 +87,7 @@ function tperf(force) {
   tsend('perf', '', { v: V, w: innerWidth, h: innerHeight, dpr: Math.round((window.devicePixelRatio || 1) * 10) / 10, gl: TEL.gl || (TEL.gl = glName()),
     cour: c && c.n >= 15 ? { ms: c.ms, slow: c.slow, ratio: c.ratio } : null, hall: TEL.hall,
     rtt: r.length ? { med: Math.round(r[r.length >> 1]), max: Math.round(r[r.length - 1]), n: r.length } : null, net: TEL.net, errs: TEL.errs,
-    mem: n.deviceMemory || null, cpu: n.hardwareConcurrency || null, conn: cn.effectiveType || null, dict: !!SRec, up: Math.round((now - TEL.t0) / 1000) });
+    eco: c ? !!c.eco : null, mem: n.deviceMemory || null, cpu: n.hardwareConcurrency || null, conn: cn.effectiveType || null, dict: !!SRec, up: Math.round((now - TEL.t0) / 1000) });
 }
 setTimeout(tperf, 25000); setInterval(tperf, 240000);
 async function rpc(fn, args = {}, ms = 15000) {
@@ -229,8 +234,8 @@ async function welcome() {
     if (my !== wSeq) return;
     for (const x of l) { const t = PT.get(x.p); if (t && okImg(x.img)) loadImg(x.img).then(im => { drawPortrait(t.cv, x.p, im); if (hall) hall.touch(x.p); }).catch(() => {}); }
   }).catch(() => {});
-  // l'entrée dans le château en 3D
-  load3d().then(m => {
+  // l'entrée dans le château en 3D, une fois la liste affichée (et pas du tout si le réseau est très lent)
+  if (!lowData()) idle(1200).then(load3d).then(m => {
     if (!m || my !== wSeq || !$('#hall') || hall) return;
     const big = document.createElement('canvas'); big.width = 512; big.height = 680; drawPortrait(big, 'Et toi ?', null);
     hall = m.createHall($('#hall'), [...PT].map(([name, t]) => ({ name, cv: t.cv })), big, name => ACT.who({ p: name }));
@@ -329,7 +334,7 @@ function reveal(house, depart) {
 // ----------------------------------------------------------------- coque
 let cour = null, courCanvas = null, courBusy = false;
 const P = id => S.st.players.find(p => p.id === id) || { id, p: '?', h: 0, s: 0 };
-const img = id => S.selfies[id] ? `<img src="${S.selfies[id]}" alt="">` : `<span class="ph"></span>`;
+const img = id => pic(id) ? `<img src="${pic(id)}" alt="">` : `<span class="ph"></span>`;
 const face = (id, cls = '', act = '', extra = '') => { const p = P(id); return `<button class="face ${cls}" style="--hc:${HOUSES[p.h].c}" ${act ? `data-act="${act}"` : ''} ${extra} data-id="${esc(id)}">${img(id)}${esc(p.p)}</button>`; };
 const names = ids => ids.map(id => esc(P(id).p)).join(', ');
 const todo = st => {
@@ -375,7 +380,7 @@ function paintAlerts() {
   }
   $('#alerts').innerHTML = h;
 }
-function go(tab) { S.tab = tab; paintChrome(); render(); poll(); }
+function go(tab) { S.tab = tab; paintChrome(); render(); poll(); tryUpdate(); }
 function render() {
   if (S.tab !== 'cour') stopDisco();
   if (S.tab !== 'bt') stopBT();
@@ -395,7 +400,10 @@ function stopDisco() { if (!DISCO.on) return; DISCO.on = false; musicStop(); if 
 async function mountCour() {
   if (cour && cour.isLost()) { cour.dispose(); if (courCanvas) courCanvas.remove(); cour = null; courCanvas = null; }
   if (!cour && !courBusy) {
+    const slot0 = $('#courSlot');
+    if (lowData() && !S.want3d) { if (slot0 && !$('#want3d')) slot0.insertAdjacentHTML('beforeend', `<div class="pad" id="want3d"><button class="btn sec" data-act="want3d">🏰 Afficher la cour en 3D (réseau lent détecté)</button></div>`); return; }
     courBusy = true;
+    await idle(1500);   // d'abord le classement et les cartes, ensuite la 3D
     const m = await load3d();
     if (m) { const cv = document.createElement('canvas'); cv.id = 'cour'; const c = m.createCour(cv, HOUSES, id => playerCard(id), () => ACT.egg()); if (c) { cour = c; courCanvas = cv; } }
     courBusy = false;
@@ -403,7 +411,7 @@ async function mountCour() {
   const slot = $('#courSlot');
   if (!cour || !S.st) return;
   if (slot && courCanvas.parentNode !== slot) slot.appendChild(courCanvas);
-  cour.update(S.st.players, S.selfies, S.st.me.id, S.st.hb); cour.setActive(S.tab === 'cour' && !!slot && !document.hidden);
+  cour.update(S.st.players, pics(), S.st.me.id, S.st.hb); cour.setActive(S.tab === 'cour' && !!slot && !document.hidden);
 }
 const houseTotals = st => HOUSES.map((h, i) => { const l = st.players.filter(p => p.h === i), avg = l.length ? Math.round(l.reduce((a, p) => a + p.s, 0) / l.length) : 0, b = (st.hb && +st.hb[i]) || 0; return { ...h, cnt: l.length, avg, b, tot: avg + b }; });
 const ts = x => new Date(typeof x === 'string' ? x.replace(/(\.\d{3})\d+/, '$1') : x);   // le château envoie 6 décimales de secondes, certains navigateurs n'en lisent que 3
@@ -926,6 +934,8 @@ const ACT = {
     catch (e) { toast(e.message); }
     GF.busy = false; if (S.tab === 'cour') paintCourList();
   },
+  want3d: () => { S.want3d = true; const w = $('#want3d'); if (w) w.remove(); mountCour(); },
+  update: () => doUpdate(true),
   sky: () => { if (!cour) return; SKY.on = !SKY.on; if (SKY.on) stopDisco(); cour.lookUp(SKY.on); paintCourBtns(); },
   disco: () => {
     if (!cour) return toast('La cour 3D n\'est pas chargée');
@@ -999,27 +1009,46 @@ async function refresh(force) {
   applied = my;
   const sig = JSON.stringify(st), same = sig === S.sig && !S.offline;
   S.st = st; S.sig = sig; S.offline = false;
-  let fresh = false;
-  if (st.players.some(p => S.known[p.id] !== p.v)) {
-    try {
-      const l = await call('selfies', { p_known: S.known }, 45000);
-      for (const x of l) { S.known[x.id] = x.v; if (okImg(x.img)) { S.selfies[x.id] = x.img; fresh = true; } }
-      if (fresh) saveCache();
-    } catch (e) {}
-  }
-  if (st.me.need_s && !S.smallSent && S.selfies[st.me.id]) {   // comptes créés avant l'ajout de la petite version du selfie
-    S.smallSent = true;
-    loadImg(S.selfies[st.me.id]).then(i => call('set_selfie', { p_selfie: null, p_selfie_s: shrink(i, 112, 0.7) })).catch(() => {});
-  }
-  if (!$('#top') || (same && !fresh && !force)) return;
+  syncFaces(st);   // les têtes arrivent ensuite, sans retarder l'affichage
+  if (!$('#top') || (same && !force)) return;
+  repaint();
+}
+function repaint() {
+  const st = S.st; if (!st || !$('#top')) return;
   paintChrome();
-  if (cour) cour.update(st.players, S.selfies, st.me.id, st.hb);
+  if (cour) cour.update(st.players, pics(), st.me.id, st.hb);
   if (S.tab === 'cour') { if (!GF.open && !MS.open) paintCourList(); } else if (S.tab === 'defi') viewDefi(); else if (S.tab === 'photo' && !PH.busy) viewPhoto();
+}
+// Les têtes, en deux temps : d'abord les vignettes de tout le monde (une centaine de Ko), puis les photos complètes, gardées ensuite sur le téléphone.
+let facesBusy = false;
+async function syncFaces(st) {
+  if (facesBusy || !st.players.some(p => S.known[p.id] !== p.v)) return; facesBusy = true;
+  try {
+    if (st.players.filter(p => !pic(p.id)).length > 2) {
+      try {
+        const l = await rpc('portraits', {}, 20000), ids = new Map(st.players.map(p => [p.p, p.id])); let got = false;
+        for (const x of l) { const id = ids.get(x.p); if (id && !S.selfies[id] && okImg(x.img)) { S.small[id] = x.img; got = true; } }
+        if (got) repaint();
+      } catch (e) {}
+      await new Promise(r => setTimeout(r, 2500));   // on laisse passer la 3D avant les photos complètes
+    }
+    const l = await call('selfies', { p_known: S.known }, 45000); let fresh = false;
+    for (const x of l) { S.known[x.id] = x.v; if (okImg(x.img)) { S.selfies[x.id] = x.img; fresh = true; } }
+    if (fresh) { saveCache(); repaint(); }
+    const me = S.st && S.st.me;
+    if (me && me.need_s && !S.smallSent && S.selfies[me.id]) {   // comptes créés avant l'ajout de la petite version du selfie
+      S.smallSent = true;
+      loadImg(S.selfies[me.id]).then(i => call('set_selfie', { p_selfie: null, p_selfie_s: shrink(i, 112, 0.7) })).catch(() => {});
+    }
+  } catch (e) {}
+  facesBusy = false;
 }
 async function enter(token) {
   S.token = token; store.set('evp_token', token); stopHall();
   S.st = await call('state'); S.sig = '';
-  shell(); await refresh(true); render(); debugPanel();
+  if (okImg(R.selfie) && !pic(S.st.me.id)) S.small[S.st.me.id] = R.selfie;   // on vient de s'inscrire : sa propre tête est déjà là
+  shell(); paintChrome(); render(); debugPanel();   // le jeu s'affiche dès que le château a répondu ; les têtes et la 3D suivent
+  syncFaces(S.st);
 }
 function poll() {
   if (!S.token || !S.st || document.hidden) return;
@@ -1029,6 +1058,7 @@ setInterval(poll, 12000);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { tperf(); stopDisco(); btMic(false); if (cour) cour.setActive(false); return; }
   if (S.tab === 'bt') btTick();
+  checkVersion();
   if (S.token && S.st) { poll(); if (S.tab === 'cour' && $('#courSlot')) mountCour(); }
 });
 
@@ -1091,6 +1121,32 @@ function musicSched() {
     MU.next += 0.125; MU.step++;
   }
 }
+
+// ----------------------------------------------------------------- mise à jour forcée
+// Quand une correction sort, les téléphones déjà ouverts la prennent tout seuls : le fichier version.json du site dit quelle version doit tourner.
+const UP = { target: 0 };
+async function checkVersion() {
+  try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return; const j = await r.json(); if (+j.v > +V) { UP.target = +j.v; tryUpdate(); } } catch (e) {}
+}
+// On ne coupe personne au milieu d'un geste : saisie, photo, inscription, fenêtre ouverte, blind test en cours.
+function busyNow() {
+  const a = document.activeElement;
+  return (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || PH.busy || !!PH.full || !!$('.modal') || !!$('.reveal') || GF.open || MS.open
+    || (S.tab === 'bt' && BT.st && !!BT.st.game) || (!$('#top') && !$('#cards'));
+}
+function doUpdate(manual) {
+  if (!UP.target) return;
+  store.set('evp_up', JSON.stringify({ to: UP.target, from: V, at: Date.now() }));
+  location.replace(location.pathname + '?u=' + UP.target + (manual ? '&m=' + Date.now() : ''));
+}
+function tryUpdate() {
+  if (!UP.target || +V >= UP.target) return;
+  let last = null; try { last = JSON.parse(store.get('evp_up') || 'null'); } catch (e) {}
+  const tried = last && last.to === UP.target && last.from === V && Date.now() - last.at < 300000;   // déjà tenté depuis cette version il y a moins de 5 minutes : pas de boucle
+  if (!tried && !busyNow()) return doUpdate(false);
+  if (!$('#upbar')) { const d = document.createElement('div'); d.id = 'upbar'; d.innerHTML = `<button data-act="update">Une correction du jeu est prête · Toucher pour mettre à jour</button>`; document.body.appendChild(d); }
+}
+setTimeout(checkVersion, 20000); setInterval(() => { if (!document.hidden) checkVersion(); }, 180000); setInterval(tryUpdate, 15000);
 
 // ----------------------------------------------------------------- démarrage
 async function boot() {

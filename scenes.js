@@ -298,6 +298,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
   }
 
   function update(players, selfies, meId, hb) {
+    wake(60);
     if (fontsDirty) { fontsDirty = false; for (const u of puppets.values()) u.txt = ''; banners.forEach(b => { b.text = ''; }); }
     const max = Math.max(1, ...players.map(p => p.s));
     const seen = new Set();
@@ -319,7 +320,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
         const img = selfies[p.id];
         if (img && img !== u.img) {
           u.img = img;
-          loader.load(img, t => { t.colorSpace = THREE.SRGBColorSpace; u.faceMat.map = t; u.faceMat.needsUpdate = true; });
+          loader.load(img, t => { t.colorSpace = THREE.SRGBColorSpace; u.faceMat.map = t; u.faceMat.needsUpdate = true; wake(10); });
         }
       });
       const bonus = (hb && +hb[h]) || 0, tot = (list.length ? Math.round(list.reduce((a, p) => a + p.s, 0) / list.length) : 0) + bonus;
@@ -331,7 +332,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
 
   // caméra : glisser pour tourner, pincer pour zoomer
   const ptrs = new Map(); let moved = 0, pinch = 0;
-  canvas.addEventListener('pointerdown', e => { ptrs.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; orbit.auto = false; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointerdown', e => { wake(); ptrs.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; orbit.auto = false; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener('pointermove', e => {
     const p = ptrs.get(e.pointerId); if (!p) return;
     const dx = e.clientX - p[0], dy = e.clientY - p[1]; ptrs.set(e.pointerId, [e.clientX, e.clientY]);
@@ -343,10 +344,10 @@ export function createCour(canvas, houses, onPick, onEgg) {
   });
   const up = e => {
     if (ptrs.size === 1 && moved < 8) pick(e);
-    ptrs.delete(e.pointerId); pinch = 0;
+    ptrs.delete(e.pointerId); pinch = 0; wake();
   };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); pinch = 0; });
-  canvas.addEventListener('wheel', e => { e.preventDefault(); orbit.r = Math.min(46, Math.max(9, orbit.r * (1 + e.deltaY * 0.001))); orbit.auto = false; }, { passive: false });
+  canvas.addEventListener('wheel', e => { wake(); e.preventDefault(); orbit.r = Math.min(46, Math.max(9, orbit.r * (1 + e.deltaY * 0.001))); orbit.auto = false; }, { passive: false });
   const ray = new THREE.Raycaster(), v2 = new THREE.Vector2(), v3 = new THREE.Vector3();
   function pick(e) {
     const r = canvas.getBoundingClientRect();
@@ -358,7 +359,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
     let best = 1e9;
     for (const s of oStars) { v3.copy(s.position).project(cam); if (v3.z > 1) continue; best = Math.min(best, Math.hypot((v3.x - v2.x) * r.width / 2, (v3.y - v2.y) * r.height / 2)); }
     if (best < Math.max(38, r.height * 0.09)) {
-      const now = performance.now(); if (now - oLast > 6000) oTaps = 0; oLast = now; oTaps++; oFlash = 1;
+      const now = performance.now(); if (now - oLast > 6000) oTaps = 0; oLast = now; oTaps++; oFlash = 1; wake(90);
       if (oTaps >= 3) { oTaps = 0; oFlash = 2.2; if (onEgg) onEgg(); }
     }
   }
@@ -366,7 +367,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
     renderer.setSize(w, h, false); cam.aspect = w / h;
-    orbit.rMin = w < h ? 1.12 : 0.9; cam.updateProjectionMatrix();
+    orbit.rMin = w < h ? 1.12 : 0.9; cam.updateProjectionMatrix(); need = Math.max(need, 5);
   }
   const ro = new ResizeObserver(resize); ro.observe(canvas); resize();
   let lost = false, fontsDirty = false;
@@ -374,15 +375,18 @@ export function createCour(canvas, houses, onPick, onEgg) {
   canvas.addEventListener('webglcontextrestored', () => { lost = false; });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fontsDirty = true; });
 
-  let active = false, raf = 0, last = 0, frames = 0, slow = 0, introAt = -1e9, pfN = 0, pfSum = 0, pfSlow = 0;
+  let active = false, raf = 0, last = 0, frames = 0, slow = 0, slow2 = 0, bad2 = 0, introAt = -1e9, pfN = 0, pfSum = 0, pfSlow = 0, eco = false, need = 0;
+  const wake = (n = 40) => { need = Math.max(need, n); };   // en mode économe, on ne redessine que quand quelque chose change
   function frame(ts) {
     raf = active ? requestAnimationFrame(frame) : 0;
     if (!ptrs.size && !disco.on && ts - last < 30) return; // 30 images/s au repos, 60 pendant qu'on fait tourner la cour ou qu'on danse
+    if (eco && !ptrs.size && !disco.on) { if (need <= 0) { last = ts; return; } need--; }   // téléphone à la peine : image fixe, redessinée seulement quand il le faut
     const gap = ts - last; if (last && gap < 1000) { pfN++; pfSum += gap; if (gap > 70) pfSlow++; }   // mesure de fluidité, remontée à l'admin
     const dt = Math.min(0.05, (ts - last) / 1000 || 0.016); last = ts; const t = ts / 1000;
     // garde-fou performance : on baisse la résolution si le téléphone rame
-    frames++; if (dt > 0.045) slow++;
-    if (frames === 120) { if (slow > 60 && ratio > 1) { ratio = 1; renderer.setPixelRatio(1); resize(); } frames = 0; slow = 0; }
+    // garde-fou en deux paliers : d'abord la finesse d'affichage, puis l'image fixe si chaque image prend encore plus de 70 ms
+    frames++; if (dt > 0.045) slow++; if (gap > 70 && gap < 1000) slow2++;
+    if (frames === 120) { if (slow > 60 && ratio > 1) { ratio = 1; renderer.setPixelRatio(1); resize(); } else if (slow2 > 60 && ratio <= 1 && !eco && !disco.on) { if (++bad2 >= 2) { eco = true; wake(20); } } else bad2 = 0; frames = 0; slow = 0; slow2 = 0; }
     if (orbit.auto) orbit.theta = Math.sin(t * 0.18) * 0.3;
     // le regard se lève vers le ciel à l'ouverture de la cour (2 secondes), puis quand on le demande
     if (orbit.intro > 0) orbit.intro -= dt;
@@ -443,12 +447,12 @@ export function createCour(canvas, houses, onPick, onEgg) {
   }
   return {
     update,
-    setDisco(on, beat) { disco.on = !!on; disco.beat = on ? beat : null; canvas.classList.toggle('disco', !!on); },
-    lookUp(on) { orbit.sky = on ? 1 : 0; orbit.intro = 0; },
-    stats() { return { n: pfN, ms: pfN ? Math.round(pfSum / pfN) : 0, slow: pfN ? Math.round(100 * pfSlow / pfN) : 0, ratio, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },
+    setDisco(on, beat) { wake(90); disco.on = !!on; disco.beat = on ? beat : null; canvas.classList.toggle('disco', !!on); },
+    lookUp(on) { orbit.sky = on ? 1 : 0; orbit.intro = 0; wake(90); },
+    stats() { return { n: pfN, ms: pfN ? Math.round(pfSum / pfN) : 0, slow: pfN ? Math.round(100 * pfSlow / pfN) : 0, ratio, eco, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },
     setActive(on) {
       if (on === active) return; active = on;
-      if (on) { resize(); last = 0; const now = performance.now(); if (!disco.on && !orbit.sky && now - introAt > 90000) { introAt = now; orbit.intro = 2.1; orbit.skyK = 1; } raf = requestAnimationFrame(frame); }
+      if (on) { resize(); last = 0; wake(90); const now = performance.now(); if (!disco.on && !orbit.sky && now - introAt > 90000) { introAt = now; orbit.intro = 2.1; orbit.skyK = 1; } raf = requestAnimationFrame(frame); }
       else if (raf) cancelAnimationFrame(raf);
     },
     isLost: () => lost,
