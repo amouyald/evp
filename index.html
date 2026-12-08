@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#0d1424">
+<title>EVP · Tharoiseau</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d1424;--bg2:#16203a;--card:#1b2745;--line:#2c3a61;--txt:#f3ecdc;--mut:#9aa6c4;--gold:#e7c36a;--ok:#5fd08a;--ko:#ef6b6b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:Inter,system-ui,sans-serif;font-size:16px}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;margin:0 0 .4em;line-height:1.15}
+h1{font-size:2rem}h2{font-size:1.35rem}h3{font-size:1.05rem}
+p{margin:.3em 0 .8em;line-height:1.45}
+.mut{color:var(--mut);font-size:.9rem}
+#app{max-width:720px;margin:0 auto;min-height:100%;display:flex;flex-direction:column}
+.pad{padding:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 12px}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--gold);color:#1a1405;font-weight:700;border-radius:14px;padding:13px 18px;min-height:48px;width:100%}
+.btn.sec{background:transparent;color:var(--txt);border:1px solid var(--line)}
+.btn.sm{width:auto;min-height:38px;padding:8px 12px;border-radius:10px;font-size:.9rem}
+.btn.ko{background:var(--ko);color:#fff}
+.btn:disabled{opacity:.45}
+.row{display:flex;gap:10px;align-items:center}.row>*{flex:1}
+input[type=text],input[type=tel]{width:100%;background:var(--bg2);border:1px solid var(--line);color:var(--txt);border-radius:12px;padding:13px;font:inherit}
+input.pin{font-size:1.8rem;letter-spacing:.5em;text-align:center}
+.names{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.names button{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px 6px;font-weight:600}
+.names button.pris{opacity:.55}
+.opt{display:block;width:100%;text-align:left;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:13px;margin:0 0 8px}
+.opt.on{border-color:var(--gold);background:#2a2f3f;box-shadow:inset 0 0 0 1px var(--gold)}
+.faces{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:10px}
+.face{background:none;padding:0;text-align:center;font-size:.8rem;position:relative}
+.face img,.face .ph{width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid var(--hc,#555);display:block;margin:0 auto 4px;background:#333}
+.face.on img{box-shadow:0 0 0 4px var(--gold)}
+.face.good img{box-shadow:0 0 0 4px var(--ok)}.face.bad img{box-shadow:0 0 0 4px var(--ko)}
+.face.big img{width:92px;height:92px}
+.chip{display:inline-block;border-radius:999px;padding:3px 10px;font-size:.8rem;font-weight:700;background:var(--hc,#444);color:#fff}
+header.top{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(13,20,36,.94);backdrop-filter:blur(8px);z-index:5}
+header.top img{width:40px;height:40px;border-radius:50%;object-fit:cover;border:2px solid var(--hc)}
+header.top .sc{margin-left:auto;text-align:right;font-family:Fraunces,serif;font-size:1.4rem;color:var(--gold);line-height:1}
+header.top .sc small{display:block;font-family:Inter,sans-serif;font-size:.7rem;color:var(--mut)}
+main{flex:1;padding-bottom:84px}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0a101e;border-top:1px solid var(--line);z-index:6;padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{flex:1;background:none;padding:9px 2px 8px;font-size:.68rem;color:var(--mut);position:relative}
+nav.tabs button b{display:block;font-size:1.35rem;font-weight:400}
+nav.tabs button.on{color:var(--gold)}
+nav.tabs .dot{position:absolute;top:5px;right:calc(50% - 20px);background:var(--ko);color:#fff;border-radius:99px;min-width:17px;height:17px;font-size:.65rem;line-height:17px;font-weight:700}
+#cour{width:100%;height:56vh;min-height:320px;display:block;touch-action:none;background:linear-gradient(#070b18,#16203a)}
+.houses{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.house{border-radius:12px;padding:8px 4px;text-align:center;background:var(--card);border-top:4px solid var(--hc)}
+.house b{display:block;font-family:Fraunces,serif;font-size:1.25rem}.house span{font-size:.7rem;color:var(--mut)}
+.rank{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}
+.rank i{width:24px;text-align:right;color:var(--mut);font-style:normal;font-size:.85rem}
+.rank img{width:34px;height:34px;border-radius:50%;object-fit:cover;border:2px solid var(--hc)}
+.rank b{margin-left:auto;font-family:Fraunces,serif;color:var(--gold)}
+.rank.me{background:rgba(231,195,106,.09);border-radius:8px}
+.alert{border-color:var(--gold)}
+.alert img.shot{width:100%;max-height:46vh;object-fit:cover;border-radius:10px;margin:6px 0}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.grid figure{margin:0;background:var(--card);border-radius:12px;overflow:hidden;font-size:.75rem}
+.grid img{width:100%;aspect-ratio:1;object-fit:cover;display:block}.grid figcaption{padding:6px 8px;color:var(--mut)}
+.modal{position:fixed;inset:0;background:rgba(5,8,16,.93);z-index:20;display:flex;align-items:center;justify-content:center;padding:14px;flex-direction:column;gap:12px}
+.modal img.full{max-width:100%;max-height:80vh;border-radius:12px}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#000;color:#fff;padding:10px 16px;border-radius:12px;z-index:40;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90%;text-align:center}
+#toast.on{opacity:1}
+.crop{position:relative;width:280px;height:280px;margin:0 auto 10px;border-radius:50%;overflow:hidden;border:4px solid var(--gold);touch-action:none;background:#000}
+.crop canvas{width:280px;height:280px;display:block}
+input[type=range]{width:100%}
+.reveal{position:fixed;inset:0;z-index:30;background:radial-gradient(circle at 50% 40%,var(--hc,#16203a),#070b18 70%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;overflow:hidden}
+.reveal .em{font-size:7rem;line-height:1}
+.reveal.fin .em{animation:pop .7s cubic-bezier(.2,2,.4,1)}
+@keyframes pop{from{transform:scale(.2) rotate(-25deg)}to{transform:scale(1)}}
+.conf{position:absolute;top:-20px;width:10px;height:16px;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+table{width:100%;border-collapse:collapse;font-size:.8rem}td,th{padding:5px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.log{font-size:.78rem;border-bottom:1px solid var(--line);padding:6px 0;word-break:break-word}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"><div class="pad"><h1>EVP</h1><p class="mut">Chargement…</p></div></div>
+<div id="toast"></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="module" src="app.js?v=1"></script>
+</body>
+</html>
