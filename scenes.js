@@ -94,11 +94,36 @@ function buildChateau(open = false) {
   // petite échauguette au pied de la façade
   const eg = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 2.2, 12), stone); eg.position.set(4.6, 1.1, D / 2 + 0.5); chateau.add(eg);
   const egc = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.1, 12), slate2); egc.position.set(4.6, 2.75, D / 2 + 0.5); chateau.add(egc);
+  mergeStatic(chateau);   // tout sauf les battants de la porte, qui bougent
   return chateau;
 }
 
-function buildPark(scene) {
+// Fusionne les pièces fixes d'un groupe en une seule par matière : le téléphone dessine le château en une dizaine de passes au lieu de 180.
+// only : ne fusionner que les pièces de ces matières (pour une scène qui contient aussi des objets animés).
+function mergeStatic(group, only) {
+  group.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), by = new Map(), m4 = new THREE.Matrix4(), n3 = new THREE.Matrix3(), v = new THREE.Vector3();
+  for (const o of [...group.children]) {
+    if (!o.isMesh || o.isInstancedMesh || o.children.length || Array.isArray(o.material) || !o.visible || (only && !only.has(o.material)) || o.userData.name || o.userData.id) continue;
+    const g = o.geometry, pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv; if (!pos || !nor) continue;
+    let b = by.get(o.material); if (!b) by.set(o.material, b = { p: [], n: [], u: [], i: [], count: 0 });
+    m4.multiplyMatrices(inv, o.matrixWorld); n3.getNormalMatrix(m4);
+    for (let k = 0; k < pos.count; k++) {
+      v.fromBufferAttribute(pos, k).applyMatrix4(m4); b.p.push(v.x, v.y, v.z);
+      v.fromBufferAttribute(nor, k).applyMatrix3(n3).normalize(); b.n.push(v.x, v.y, v.z); b.u.push(uv ? uv.getX(k) : 0, uv ? uv.getY(k) : 0);
+    }
+    if (g.index) for (let k = 0; k < g.index.count; k++) b.i.push(g.index.getX(k) + b.count); else for (let k = 0; k < pos.count; k++) b.i.push(k + b.count);
+    b.count += pos.count; group.remove(o);
+  }
+  for (const [mat, b] of by) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(b.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(b.u, 2)); g.setIndex(b.i);
+    group.add(new THREE.Mesh(g, mat));
+  }
+}
+
+function buildPark(root) {
   // haies, arbres, et la colline de Vézelay au loin
+  const scene = new THREE.Group(), mats = {}, L = c => mats[c] || (mats[c] = new THREE.MeshLambertMaterial({ color: c })); root.add(scene);
   const hedge = L(0x2f5a2a);
   for (const sx of [-1, 1]) { const h = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.3, 16), hedge); h.position.set(sx * 15.5, 0.65, -6); scene.add(h); }
   const tree = (x, z, s, c) => { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.25 * s, 0.35 * s, 2 * s, 6), L(0x4a3424)); t.position.set(x, s, z); scene.add(t);
@@ -108,6 +133,7 @@ function buildPark(scene) {
   const hill = new THREE.Mesh(new THREE.SphereGeometry(30, 24, 12), far); hill.scale.set(1.7, 0.42, 0.6); hill.position.set(-34, -2, -78); scene.add(hill);
   const bas = new THREE.Mesh(new THREE.BoxGeometry(5, 2.4, 1.5), far); bas.position.set(-34, 11.2, -78); scene.add(bas);
   const bt = new THREE.Mesh(new THREE.BoxGeometry(1.3, 4.6, 1.3), far); bt.position.set(-36.2, 12.6, -78); scene.add(bt);
+  mergeStatic(scene);
 }
 
 // Petit halo rond (étoiles d'Orion, taches de lumière de la boule à facettes).
@@ -348,10 +374,11 @@ export function createCour(canvas, houses, onPick, onEgg) {
   canvas.addEventListener('webglcontextrestored', () => { lost = false; });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fontsDirty = true; });
 
-  let active = false, raf = 0, last = 0, frames = 0, slow = 0, introAt = -1e9;
+  let active = false, raf = 0, last = 0, frames = 0, slow = 0, introAt = -1e9, pfN = 0, pfSum = 0, pfSlow = 0;
   function frame(ts) {
     raf = active ? requestAnimationFrame(frame) : 0;
     if (!ptrs.size && !disco.on && ts - last < 30) return; // 30 images/s au repos, 60 pendant qu'on fait tourner la cour ou qu'on danse
+    const gap = ts - last; if (last && gap < 1000) { pfN++; pfSum += gap; if (gap > 70) pfSlow++; }   // mesure de fluidité, remontée à l'admin
     const dt = Math.min(0.05, (ts - last) / 1000 || 0.016); last = ts; const t = ts / 1000;
     // garde-fou performance : on baisse la résolution si le téléphone rame
     frames++; if (dt > 0.045) slow++;
@@ -418,9 +445,10 @@ export function createCour(canvas, houses, onPick, onEgg) {
     update,
     setDisco(on, beat) { disco.on = !!on; disco.beat = on ? beat : null; canvas.classList.toggle('disco', !!on); },
     lookUp(on) { orbit.sky = on ? 1 : 0; orbit.intro = 0; },
+    stats() { return { n: pfN, ms: pfN ? Math.round(pfSum / pfN) : 0, slow: pfN ? Math.round(100 * pfSlow / pfN) : 0, ratio, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },
     setActive(on) {
       if (on === active) return; active = on;
-      if (on) { resize(); const now = performance.now(); if (!disco.on && !orbit.sky && now - introAt > 90000) { introAt = now; orbit.intro = 2.1; orbit.skyK = 1; } raf = requestAnimationFrame(frame); }
+      if (on) { resize(); last = 0; const now = performance.now(); if (!disco.on && !orbit.sky && now - introAt > 90000) { introAt = now; orbit.intro = 2.1; orbit.skyK = 1; } raf = requestAnimationFrame(frame); }
       else if (raf) cancelAnimationFrame(raf);
     },
     isLost: () => lost,
@@ -503,7 +531,8 @@ const cofferDraw = (g, w, h) => {
 export function createHall(canvas, portraits, big, onPick) {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch (e) { return null; }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  let ratio = Math.min(window.devicePixelRatio || 1, 2); renderer.setPixelRatio(ratio);
+  const extraLights = [];   // lumières d'appoint, éteintes si le téléphone peine
   const cam = new THREE.PerspectiveCamera(64, 1, 0.1, 220);
   const veil = document.createElement('div'); veil.className = 'veil'; canvas.after(veil);
   const std = o => new THREE.MeshStandardMaterial(o);
@@ -525,7 +554,7 @@ export function createHall(canvas, portraits, big, onPick) {
   for (const s of [-1, 1]) { // lanternes de part et d'autre de la porte
     add(new THREE.CylinderGeometry(0.05, 0.07, 2.1, 8), L(0x22202a), s * 2.3, 1.05, ZF + 1.1);
     add(new THREE.SphereGeometry(0.16, 12, 10), flameM, s * 2.3, 2.25, ZF + 1.1);
-    const l = new THREE.PointLight(0xffb45a, 9, 9, 1.8); l.position.set(s * 2.3, 2.3, ZF + 1.3); scene.add(l);
+    const l = new THREE.PointLight(0xffb45a, 9, 9, 1.8); l.position.set(s * 2.3, 2.3, ZF + 1.3); scene.add(l); extraLights.push(l);
   }
   const valet = makeValet(); valet.position.set(1.75, 0, ZF + 1.2); valet.rotation.y = -0.45; scene.add(valet);
 
@@ -592,16 +621,17 @@ export function createHall(canvas, portraits, big, onPick) {
     add(new THREE.CylinderGeometry(0.05, 0.16, 1.5, 10), goldM, s * 1.75, Y0 + 0.75, zAt(LV) + 0.5); add(new THREE.SphereGeometry(0.17, 14, 10), flameM, s * 1.75, Y0 + 1.66, zAt(LV) + 0.5);
   }
   // lustres : couronne dorée et bougies, avec une vraie lumière
-  const candleM = new THREE.MeshBasicMaterial({ color: 0xffe9b0 });
+  const candleM = new THREE.MeshBasicMaterial({ color: 0xffe9b0 }), waxM = L(0xf4efe2);
   const lustre = (d, drop, power) => {
     const g = new THREE.Group(); g.position.set(0, ceilAt(d) - drop, zAt(d)); scene.add(g);
     const ring = add(new THREE.TorusGeometry(0.75, 0.045, 8, 28), goldM, 0, 0, 0, g); ring.rotation.x = Math.PI / 2; const r2 = add(new THREE.TorusGeometry(0.42, 0.035, 8, 22), goldM, 0, 0.32, 0, g); r2.rotation.x = Math.PI / 2;
     add(new THREE.CylinderGeometry(0.02, 0.02, drop, 6), goldM, 0, drop / 2, 0, g); add(new THREE.SphereGeometry(0.11, 10, 8), goldM, 0, -0.16, 0, g);
-    for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5; add(new THREE.CylinderGeometry(0.022, 0.022, 0.16, 6), L(0xf4efe2), Math.cos(a) * 0.75, 0.1, Math.sin(a) * 0.75, g); const f = add(new THREE.SphereGeometry(0.045, 8, 6), candleM, Math.cos(a) * 0.75, 0.22, Math.sin(a) * 0.75, g); f.scale.y = 1.7; }
-    const l = new THREE.PointLight(0xffc98a, power, 17, 1.5); l.position.set(0, -0.3, 0); g.add(l); return g;
+    for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5; add(new THREE.CylinderGeometry(0.022, 0.022, 0.16, 6), waxM, Math.cos(a) * 0.75, 0.1, Math.sin(a) * 0.75, g); const f = add(new THREE.SphereGeometry(0.045, 8, 6), candleM, Math.cos(a) * 0.75, 0.22, Math.sin(a) * 0.75, g); f.scale.y = 1.7; }
+    mergeStatic(g);
+    const l = new THREE.PointLight(0xffc98a, power, 17, 1.5); l.position.set(0, -0.3, 0); g.add(l); g.userData.light = l; return g;
   };
   const lustres = [lustre(LV * 0.5, 1.5, 34), lustre(LV + LS * 0.5, 1.2, 30), lustre(LV + LS - 0.6, 0.9, 30)];
-  const lamp = new THREE.PointLight(0xffd2a0, 0, 9, 1.6); scene.add(lamp);
+  const lamp = new THREE.PointLight(0xffd2a0, 0, 9, 1.6); scene.add(lamp); extraLights.push(lamp, lustres[1].userData.light);
 
   // les portraits, sur les deux murs, dans l'ordre de la marche
   const picks = [], byName = new Map(), an = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -621,6 +651,7 @@ export function createHall(canvas, portraits, big, onPick) {
   add(new THREE.PlaneGeometry(1.75, 2.32), new THREE.MeshBasicMaterial({ map: bigT }), 0, BY, zAt(LEN) + 0.14); add(new THREE.BoxGeometry(1.9, 2.47, 0.08), goldM, 0, BY, zAt(LEN) + 0.09);
   for (const s of [-1, 1]) { add(new THREE.BoxGeometry(0.03, 0.03, 0.25), goldM, s * 1.5, BY + 0.1, zAt(LEN) + 0.16); const f = add(new THREE.SphereGeometry(0.06, 8, 6), candleM, s * 1.5, BY + 0.24, zAt(LEN) + 0.28); f.scale.y = 1.7; }
 
+  mergeStatic(scene, new Set([goldM, candleM, flameM, woodM]));   // dorures, flammes et boiseries fixes : une passe par matière
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
     renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
@@ -645,10 +676,20 @@ export function createHall(canvas, portraits, big, onPick) {
   const eyeY = d => d < -0.6 ? lerp(1.78, Y0 + EYE, cl((d - D0) / (-0.6 - D0))) : (floorAt(d - 0.5) + floorAt(d) + floorAt(d + 0.5)) / 3 + EYE;
   const P1 = new THREE.Vector3(0, eyeY(D0), zAt(D0)), tgt = new THREE.Vector3(), tg2 = new THREE.Vector3(0, BY - 0.15, zAt(LEN));
   const walk = u => { const e = 0.14, v = 1 / (1 - e); return u < e ? v * u * u / (2 * e) : u > 1 - e ? 1 - v * (1 - u) * (1 - u) / (2 * e) : v * (u - e / 2); };   // départ et arrivée en douceur, vitesse constante entre les deux
-  let raf = 0, t0 = 0, alive = true, veilNow = '';
+  let raf = 0, t0 = 0, alive = true, veilNow = '', lastTs = 0, pfN = 0, pfSum = 0, pfSlow = 0, win = 0, winSum = 0, level = 0, dirty = 3;
   function frame(ts) {
     if (!alive) return; raf = requestAnimationFrame(frame);
     if (!t0) t0 = ts;
+    if (still) { if (dirty <= 0) return; dirty--; }   // image fixe : on ne redessine que si un portrait change
+    // fluidité : si le téléphone peine, on baisse la finesse, puis on éteint les lumières d'appoint
+    const gap = ts - lastTs; lastTs = ts;
+    if (gap > 0 && gap < 1000 && !still) {
+      pfN++; pfSum += gap; if (gap > 70) pfSlow++;
+      if (pfN > 25) { win++; winSum += gap; if (win === 70) { const avg = winSum / 70; win = 0; winSum = 0;
+        if (avg > 40 && level === 0) { level = 1; if (ratio > 1) { ratio = 1; renderer.setPixelRatio(1); resize(); } }
+        else if (avg > 40 && level === 1) { level = 2; for (const l of extraLights) l.visible = false; }
+        else if (avg > 55 && level === 2) { level = 3; lustres[0].userData.light.visible = false; } } }
+    }
     const t = still ? T0 + T_WALK * 0.55 : ((ts - t0) / 1000) % TOTAL;
     const bow = sm(1.5, 2.9, t) * (1 - sm(T0 + 1.2, T0 + 2.4, t)), open = sm(2.3, 4.4, t);
     doors[0].rotation.y = open * 1.62; doors[1].rotation.y = -open * 1.62;
@@ -669,7 +710,7 @@ export function createHall(canvas, portraits, big, onPick) {
     // l'œil s'habitue : la lumière du dehors s'efface quand on passe la porte
     const k = sm(-1.2, 1.6, d);
     sun.intensity = 2.3 * (1 - k); hemi.intensity = lerp(1.2, 0.5, k); hemi.color.copy(hemiOut).lerp(hemiIn, k); hemi.groundColor.copy(gOut).lerp(gIn, k);
-    lamp.intensity = 5 * k; lamp.position.set(cam.position.x, cam.position.y + 0.5, cam.position.z);
+    lamp.intensity = 5 * k; lamp.position.set(cam.position.x, cam.position.y + 0.5, cam.position.z); if (level >= 2) hemi.intensity += (level >= 3 ? 0.7 : 0.35) * k;
     for (let i = 0; i < 3; i++) lustres[i].rotation.y = Math.sin(t * 0.5 + i) * 0.05;
     const fade = still ? 0 : Math.max(1 - t / 0.7, sm(TOTAL - 0.7, TOTAL, t));
     const key = String(Math.round(cl(fade) * 50));
@@ -678,7 +719,8 @@ export function createHall(canvas, portraits, big, onPick) {
   }
   raf = requestAnimationFrame(frame);
   return {
-    touch(name) { const t = byName.get(name); if (t) t.needsUpdate = true; },
+    touch(name) { const t = byName.get(name); if (t) t.needsUpdate = true; dirty = 3; },
+    stats() { return { n: pfN, ms: pfN ? Math.round(pfSum / pfN) : 0, slow: pfN ? Math.round(100 * pfSlow / pfN) : 0, ratio, level, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },
     dispose() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); veil.remove(); renderer.dispose(); if (renderer.forceContextLoss) renderer.forceContextLoss(); },
   };
 }

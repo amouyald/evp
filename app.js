@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '6';
+const V = '7';
 
 const HOUSES = [
   { n: 'La Chasse', e: '🦌', c: '#c8443a', d: 'Les compétiteurs. Un billard, un adversaire, et la nuit est réussie.' },
@@ -51,14 +51,49 @@ const INV = { code: store.get('evp_code'), p: null, pris: false };
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
 })();
 let authMode = 0;
+// ----------------------------------------------------------------- suivi des téléphones
+// Chaque appareil remonte ses erreurs et quelques mesures (fluidité de la 3D, temps de réponse du château) : David les voit dans l'onglet Admin.
+const TEL = { off: false, errs: 0, seen: new Set(), rtt: [], net: 0, hall: null, t0: Date.now(), sentAt: 0, gl: '' };
+async function tsend(kind, msg, detail) {
+  if (TEL.off) return;
+  try {
+    const h = { apikey: KEY, 'Content-Type': 'application/json' }; if (authMode === 0) h.Authorization = 'Bearer ' + KEY;
+    const r = await fetch(`${SB}/rest/v1/rpc/client_log`, { method: 'POST', keepalive: true, headers: h, body: JSON.stringify({ p_token: S.token || null, p_kind: kind, p_msg: String(msg || '').slice(0, 300), p_detail: detail || {}, p_code: INV.code || null }) });
+    if (r.status === 404) TEL.off = true;   // suivi pas encore activé dans la base
+  } catch (e) {}
+}
+function terr(msg, extra) {
+  msg = String(msg || 'erreur'); if (/réseau|château ne répond|Session expirée|Deezer|ResizeObserver loop/.test(msg)) return;   // les soucis de réseau sont comptés à part
+  const k = msg.slice(0, 80); if (TEL.seen.has(k) || TEL.errs >= 10) return; TEL.seen.add(k); TEL.errs++;
+  tsend('err', msg, { v: V, tab: S.tab, ...extra });
+}
+window.addEventListener('error', e => { if (e && e.message) terr(e.message, { at: `${String(e.filename || '').split('/').pop()}:${e.lineno}:${e.colno}` }); });
+window.addEventListener('unhandledrejection', e => { const r = e && e.reason; terr('promesse : ' + (r && (r.message || r)), { pile: r && r.stack ? String(r.stack).slice(0, 300) : undefined }); });
+function glName() {
+  try {
+    const g = document.createElement('canvas').getContext('webgl'); if (!g) return 'pas de WebGL';
+    const x = g.getExtension('WEBGL_debug_renderer_info'), n = String(x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER)).slice(0, 80);
+    const l = g.getExtension('WEBGL_lose_context'); if (l) l.loseContext(); return n;
+  } catch (e) { return '?'; }
+}
+function tperf(force) {
+  if (TEL.off || !S.token) return; const now = Date.now(); if (!force && now - TEL.sentAt < 60000) return; TEL.sentAt = now;
+  const r = [...TEL.rtt].sort((a, b) => a - b), c = cour && cour.stats ? cour.stats() : null, n = navigator, cn = n.connection || {};
+  tsend('perf', '', { v: V, w: innerWidth, h: innerHeight, dpr: Math.round((window.devicePixelRatio || 1) * 10) / 10, gl: TEL.gl || (TEL.gl = glName()),
+    cour: c && c.n >= 15 ? { ms: c.ms, slow: c.slow, ratio: c.ratio } : null, hall: TEL.hall,
+    rtt: r.length ? { med: Math.round(r[r.length >> 1]), max: Math.round(r[r.length - 1]), n: r.length } : null, net: TEL.net, errs: TEL.errs,
+    mem: n.deviceMemory || null, cpu: n.hardwareConcurrency || null, conn: cn.effectiveType || null, dict: !!SRec, up: Math.round((now - TEL.t0) / 1000) });
+}
+setTimeout(tperf, 25000); setInterval(tperf, 240000);
 async function rpc(fn, args = {}, ms = 15000) {
   const h = { apikey: KEY, 'Content-Type': 'application/json' };
   if (authMode === 0) h.Authorization = 'Bearer ' + KEY;
   const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), ms);
-  let r;
+  let r; const t0 = performance.now();
   try { r = await fetch(`${SB}/rest/v1/rpc/${fn}`, { method: 'POST', headers: h, body: JSON.stringify(args), signal: ctl.signal }); }
-  catch (e) { throw new Error(e && e.name === 'AbortError' ? 'Le réseau est trop lent, réessaie' : 'Pas de réseau, réessaie'); }
+  catch (e) { TEL.net++; throw new Error(e && e.name === 'AbortError' ? 'Le réseau est trop lent, réessaie' : 'Pas de réseau, réessaie'); }
   finally { clearTimeout(timer); }
+  if (fn === 'state' || fn === 'bt_state' || fn === 'bt_guess') { TEL.rtt.push(performance.now() - t0); if (TEL.rtt.length > 40) TEL.rtt.shift(); }
   if (r.status === 401 && authMode === 0) { authMode = 1; return rpc(fn, args, ms); }
   const j = await r.json().catch(() => null);
   if (!r.ok) throw new Error('Le château ne répond pas (' + r.status + '), réessaie');
@@ -169,7 +204,7 @@ function drawPortrait(cv, name, face) {
 // ----------------------------------------------------------------- accueil
 const PT = new Map();   // prénom → { cv, pris, i }
 let hall = null, wSeq = 0;
-function stopHall() { if (hall) { hall.dispose(); hall = null; } }
+function stopHall() { if (hall) { const s = hall.stats && hall.stats(); if (s && s.n > 30) TEL.hall = { ms: s.ms, slow: s.slow, ratio: s.ratio, niv: s.level }; hall.dispose(); hall = null; } }
 async function welcome() {
   stopHall(); const my = ++wSeq;
   app.innerHTML = `<div class="hero" id="hero"><canvas id="hall"></canvas><div class="herotxt"><h1>EVP</h1><p>${esc(HOOK)}</p></div></div>
@@ -313,7 +348,7 @@ function paintChrome() {
   $('#top').innerHTML = `${img(me.id)}<div><b>${esc(me.p)}</b><br><span class="chip" style="--hc:${h.c}">${h.e} ${esc(h.n)}</span></div>
     <div class="sc">${+me.s}<small>${rank}ᵉ sur ${st.players.length}${st.frozen ? ' · figé' : ''}${S.offline ? ' · hors ligne' : ''}</small></div>`;
   const tabs = [['cour', '🏰', 'Cour', 0], ['photo', '📸', 'Photo', n.ph], ['quiz', '❓', 'Quiz', 0], ['defi', '⚔️', 'Défi', n.du], ['galerie', '🖼️', 'Galerie', 0]];
-  if (st.bt || S.tab === 'bt') tabs.push(['bt', '🎵', 'Blind test', 0]);
+  if (st.bt || S.tab === 'bt') tabs.push(['bt', '🎵', 'Blind', 0]);
   if (st.me.admin) tabs.push(['admin', '🛠️', 'Admin', 0]);
   $('#tabs').innerHTML = tabs.map(t => `<button class="${S.tab === t[0] ? 'on' : ''}" data-act="tab" data-t="${t[0]}"><b>${t[1]}</b>${t[2]}${t[3] ? `<span class="dot">${t[3]}</span>` : ''}</button>`).join('');
   paintAlerts();
@@ -321,10 +356,10 @@ function paintChrome() {
 function paintAlerts() {
   const st = S.st, me = st.me.id, n = todo(st); let h = '';
   const miss = TXT.filter(k => !((st.me.answers || {})[k] || '').trim()).length;
-  if (miss && !st.frozen) h += `<button class="btn sm" style="width:100%;margin-bottom:8px" data-act="answers">🆕 ${miss} nouvelle${miss > 1 ? 's' : ''} question${miss > 1 ? 's' : ''} pour toi</button>`;
+  if (miss && !st.frozen && S.tab !== 'bt') h += `<button class="btn sm" style="width:100%;margin-bottom:8px" data-act="answers">🆕 ${miss} nouvelle${miss > 1 ? 's' : ''} question${miss > 1 ? 's' : ''} pour toi</button>`;
   if (st.bt && S.tab !== 'bt') h += `<button class="btn sm" style="width:100%;margin-bottom:8px" data-act="tab" data-t="bt">🎵 Blind test en cours (${esc(st.bt.name)}) : viens jouer</button>`;
-  if (S.tab !== 'photo' && n.ph) h += `<button class="btn sm" style="width:100%;margin-bottom:8px" data-act="tab" data-t="photo">📸 ${n.ph} photo${n.ph > 1 ? 's' : ''} à confirmer</button>`;
-  if (S.tab !== 'defi' && n.du) h += `<button class="btn sm" style="width:100%;margin-bottom:8px" data-act="tab" data-t="defi">⚔️ ${n.du} défi${n.du > 1 ? 's' : ''} t'attend${n.du > 1 ? 'ent' : ''}</button>`;
+  if (S.tab !== 'photo' && S.tab !== 'bt' && n.ph) h += `<button class="btn sm" style="width:100%;margin-bottom:8px" data-act="tab" data-t="photo">📸 ${n.ph} photo${n.ph > 1 ? 's' : ''} à confirmer</button>`;
+  if (S.tab !== 'defi' && S.tab !== 'bt' && n.du) h += `<button class="btn sm" style="width:100%;margin-bottom:8px" data-act="tab" data-t="defi">⚔️ ${n.du} défi${n.du > 1 ? 's' : ''} t'attend${n.du > 1 ? 'ent' : ''}</button>`;
   for (const p of (S.tab === 'photo' ? st.photos : [])) {
     const mine = p.members.find(m => m.id === me), th = okImg(p.thumb);
     if (mine && mine.c === null) h += `<div class="card alert"><b>${esc(P(p.creator).p)}</b> t'a tagué sur une photo${p.orion ? ' prise sous Orion ✨' : ''} avec ${names(p.members.filter(m => m.id !== me && m.id !== p.creator).map(m => m.id)) || 'vous deux'}.
@@ -371,7 +406,8 @@ async function mountCour() {
   cour.update(S.st.players, S.selfies, S.st.me.id, S.st.hb); cour.setActive(S.tab === 'cour' && !!slot && !document.hidden);
 }
 const houseTotals = st => HOUSES.map((h, i) => { const l = st.players.filter(p => p.h === i), avg = l.length ? Math.round(l.reduce((a, p) => a + p.s, 0) / l.length) : 0, b = (st.hb && +st.hb[i]) || 0; return { ...h, cnt: l.length, avg, b, tot: avg + b }; });
-function ago(at) { const m = Math.max(0, Math.round((Date.now() - new Date(at)) / 60000)); return m < 1 ? 'à l\'instant' : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} j`; }
+const ts = x => new Date(typeof x === 'string' ? x.replace(/(\.\d{3})\d+/, '$1') : x);   // le château envoie 6 décimales de secondes, certains navigateurs n'en lisent que 3
+function ago(at) { const m = Math.max(0, Math.round((Date.now() - ts(at)) / 60000)); return m < 1 ? 'à l\'instant' : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} j`; }
 function feedLine(f) {
   const A = f.a ? esc(P(f.a).p) : 'Quelqu\'un', sg = f.d > 0 ? '+' + (+f.d) : String(+f.d);
   if (f.k === 'house') { const h = HOUSES[f.h] || HOUSES[0]; return `<b style="color:${f.d > 0 ? 'var(--ok)' : 'var(--ko)'}">${sg}</b> pour ${h.e} <b>${esc(h.n)}</b> : ${esc(f.t)}`; }
@@ -403,7 +439,7 @@ function paintCourList() {
   const hs = houseTotals(st);
   let fz = '';
   if (st.frozen) fz = 'Les scores sont figés. Rendez-vous au brunch pour le verdict.';
-  else if (st.freeze_at) { const d = new Date(st.freeze_at); if (!isNaN(d)) fz = `Les scores seront figés ${d.toLocaleDateString('fr-FR', { weekday: 'long' })} à ${d.getHours()}h${String(d.getMinutes()).padStart(2, '0')}.`; }
+  else if (st.freeze_at) { const d = ts(st.freeze_at); if (!isNaN(d)) fz = `Les scores seront figés ${d.toLocaleDateString('fr-FR', { weekday: 'long' })} à ${d.getHours()}h${String(d.getMinutes()).padStart(2, '0')}.`; }
   el.innerHTML = `<p class="mut">Glisse pour tourner autour de la cour, touche un pantin pour voir qui c'est. Plus le socle est haut, plus le score est élevé. Le premier porte la couronne, suivi de sa cour : chevalier, bouffon, valet. ✨ lève les yeux vers le ciel, 🪩 lance la musique.</p>
     ${missionCard(st)}${giftCard(st)}
     <div class="houses">${hs.map(h => `<div class="house" style="--hc:${h.c}">${h.e}<b>${h.tot}</b><span>${h.cnt ? h.cnt + ' joueur' + (h.cnt > 1 ? 's' : '') : 'vide'}<br>${esc(h.n)}${h.b ? `<br><em style="color:${h.b > 0 ? 'var(--ok)' : 'var(--ko)'}">${h.b > 0 ? '+' : ''}${h.b} de maison</em>` : ''}</span></div>`).join('')}</div>
@@ -501,6 +537,33 @@ async function viewGalerie(append) {
 
 // ----------------------------------------------------------------- admin
 let AD = null;
+// Le téléphone d'un joueur en clair, d'après ce que son navigateur annonce.
+function device(ua) {
+  ua = String(ua || ''); let os = '?', br = '?', m;
+  if ((m = /iPhone OS (\d+)[_.](\d+)/.exec(ua)) || (m = /CPU OS (\d+)[_.](\d+)/.exec(ua))) os = `${/iPad/.test(ua) ? 'iPad' : 'iPhone'} iOS ${m[1]}.${m[2]}`;
+  else if ((m = /Android (\d+)/.exec(ua))) { os = 'Android ' + m[1]; const d = /Android [^;]+; ([^;)]+)\)/.exec(ua); if (d && !/^K$|wv/.test(d[1].trim())) os += ' ' + d[1].trim().slice(0, 18); }
+  else if (/Windows/.test(ua)) os = 'Windows'; else if (/Mac OS X/.test(ua)) os = 'Mac'; else if (/Linux/.test(ua)) os = 'Linux';
+  if (/FBAN|FBAV|Instagram|WhatsApp/.test(ua)) br = 'navigateur d\'une appli';
+  else if ((m = /SamsungBrowser\/(\d+)/.exec(ua))) br = 'Samsung Internet ' + m[1];
+  else if ((m = /(?:CriOS|Chrome)\/(\d+)/.exec(ua))) br = 'Chrome ' + m[1];
+  else if ((m = /(?:FxiOS|Firefox)\/(\d+)/.exec(ua))) br = 'Firefox ' + m[1];
+  else if ((m = /Version\/(\d+)[^ ]* (?:Mobile\/\S+ )?Safari/.exec(ua))) br = 'Safari ' + m[1];
+  return os + ' · ' + br;
+}
+function healthCard(H) {
+  if (!H) return `<div class="card"><h3>📱 Santé des téléphones</h3><p class="mut">Le suivi n'est pas encore activé dans la base.</p></div>`;
+  const col = (v, warn, bad) => v == null ? 'var(--mut)' : v >= bad ? 'var(--ko)' : v >= warn ? 'var(--gold)' : 'var(--ok)';
+  const row = x => { const d = x.d || {}, c = d.cour, hl = d.hall, r = d.rtt;
+    return `<div class="log"><b>${esc(x.p || 'Inconnu')}</b>${x.anon ? ' (pas connecté)' : ''} · ${esc(device(x.ua))}${d.v ? ` · v${esc(d.v)}` : ''} <span class="mut">· ${ago(x.at)}</span><br>
+      ${c ? `<span style="color:${col(c.ms, 45, 70)}">cour 3D ${+c.ms} ms/image</span>` : '<span class="mut">cour 3D : pas mesurée</span>'}${hl ? ` · <span style="color:${col(hl.ms, 34, 60)}">accueil ${+hl.ms} ms/image${hl.niv ? ', allégé ' + (+hl.niv) : ''}</span>` : ''}
+      · ${r ? `<span style="color:${col(r.med, 400, 1000)}">château ${+r.med} ms (max ${+r.max})</span>` : '<span class="mut">réseau : pas mesuré</span>'}${d.net ? ` · <span style="color:var(--gold)">${+d.net} appel${d.net > 1 ? 's' : ''} sans réponse</span>` : ''}
+      · <span style="color:${x.errs ? 'var(--ko)' : 'var(--ok)'}">${+x.errs} erreur${x.errs > 1 ? 's' : ''}</span>${d.gl ? `<br><span class="mut">${esc(d.gl)} · écran ${+d.w}×${+d.h} ×${+d.dpr}${d.conn ? ' · ' + esc(d.conn) : ''}</span>` : ''}</div>`; };
+  return `<div class="card"><h3>📱 Santé des téléphones (${H.phones.length})</h3><p class="mut">Chaque téléphone envoie ses mesures 25 secondes après l'ouverture du jeu, puis toutes les 4 minutes. Vert : fluide. Jaune : à surveiller. Rouge : ça rame ou ça plante. La cour 3D tourne volontairement à 33 ms par image au repos.</p>
+    ${H.phones.map(row).join('') || '<p class="mut">Aucune mesure reçue pour l\'instant.</p>'}
+    ${H.sans_mesure && H.sans_mesure.length ? `<p class="mut">Inscrits sans mesure : ${H.sans_mesure.map(esc).join(', ')}</p>` : ''}
+    ${H.errors.length ? `<h3 style="margin-top:12px">Dernières erreurs</h3>${H.errors.slice(0, 25).map(e => `<div class="log"><b>${esc(e.p || 'Inconnu')}</b> · ${esc(device(e.ua))} <span class="mut">· ${ago(e.at)}</span><br>${e.k === 'boot' ? '🚫 ' : ''}${esc(e.m)}${e.d && e.d.at ? ` <span class="mut">(${esc(e.d.at)}${e.d.tab ? ', onglet ' + esc(e.d.tab) : ''})</span>` : ''}</div>`).join('')}
+      <p></p><button class="btn sm sec" data-act="admhealthclear">Effacer les erreurs</button>` : ''}</div>`;
+}
 const inviteLink = code => location.origin + location.pathname.replace(/index\.html$/, '') + '#k=' + code;
 async function copyText(t) {
   try { await navigator.clipboard.writeText(t); toast('Copié'); }
@@ -509,16 +572,18 @@ async function copyText(t) {
 async function viewAdmin() {
   $('#view').innerHTML = `<div class="pad"><h2>Admin</h2><p class="mut">Chargement…</p></div>`;
   try { AD = await call('admin_state'); } catch (e) { if ($('#view')) $('#view').innerHTML = `<div class="pad">${esc(e.message)}</div>`; return; }
+  let HL = null; try { HL = await call('admin_health', {}, 8000); } catch (e) {}
   if (S.tab !== 'admin' || !$('#view')) return;
   const a = AD, nm = id => esc((a.players.find(p => p.id === id) || {}).p || '?');
   const split = k => Q[k].o.map((o, i) => `${esc(o)} : ${a.players.filter(p => p.answers[k] === i).length}`).join(' · ');
   const arg = o => esc(JSON.stringify(o)), ht = houseTotals(S.st), live = ht.filter(h => h.cnt), gap = live.length ? Math.max(...live.map(h => h.tot)) - Math.min(...live.map(h => h.tot)) : 0;
-  let auto = 'désactivé'; if (a.freeze_at) { const d = new Date(a.freeze_at); if (!isNaN(d)) auto = d.toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }); }
+  let auto = 'désactivé'; if (a.freeze_at) { const d = ts(a.freeze_at); if (!isNaN(d)) auto = d.toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }); }
   $('#view').innerHTML = `<div class="pad"><h2>Admin</h2>
     <div class="card"><b>Scores ${a.frozen ? 'figés' : 'ouverts'}</b> · figeage automatique : ${esc(auto)}<p></p>
       <button class="btn sm" data-act="adm" data-a="freeze" data-arg="${arg({ on: !a.frozen })}">${a.frozen ? 'Rouvrir le jeu' : 'Figer les scores maintenant'}</button>
       <button class="btn sm sec" data-act="admphotos">Télécharger toutes les photos</button><p></p>
       <span class="mut">Base : ${+a.db_mb} Mo utilisés sur 500.</span> <button class="btn sm ko" data-act="admreset">Remise à zéro</button></div>
+    ${healthCard(HL)}
     <div class="card"><h3>🎵 Blind test</h3><p class="mut">Préparer une playlist, lancer une partie, passer les morceaux : tout se fait dans la régie.</p><button class="btn sm" data-act="tab" data-t="bt">Ouvrir la régie du blind test</button></div>
     <div class="card"><h3>Points de maison</h3><p class="mut">Une bonne action, une punition : de −3 à +3, avec un motif que tout le monde lira dans la gazette. Écart actuel entre la première et la dernière maison : ${gap} points.</p>
       <input type="text" id="hpreason" maxlength="80" placeholder="Motif (ex. : a fait la vaisselle de tout le monde)">
@@ -544,7 +609,9 @@ async function viewAdmin() {
 // Les extraits (30 s) viennent de Deezer et sont joués par l'appareil de la régie. Chacun tape ou dicte sa réponse :
 // elle part toute seule vers le château, qui la compare au titre et à l'artiste (fautes de frappe tolérées). Les réponses ne sont jamais sur les téléphones.
 const BT = { st: null, key: null, timer: 0, clock: 0, n: 0, off: 0, deb: 0, busy: false, again: false, sent: '', msg: '', inflight: false, zero: '', audio: null, next: null, curUrl: null, peeked: '', wake: null, rec: null, mic: false, lists: null, searching: false };
-const SRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const SRec = (IOS && /CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|FBAN|FBAV|Instagram|WhatsApp|Line\//.test(navigator.userAgent)) ? null : (window.SpeechRecognition || window.webkitSpeechRecognition);
+const micOff = () => { BT.noMic = true; btMic(false); const b = $('#btmic'); if (b) b.remove(); };
 const COVER_RE = /^https:\/\/[a-z0-9-]+\.dzcdn\.net\/images\/cover\/[a-f0-9]{16,64}\/[0-9]{2,4}x[0-9]{2,4}-[0-9a-z-]{1,24}\.jpg$/;
 const PREVIEW_RE = /^https:\/\/[a-z0-9-]+\.dzcdn\.net\/[A-Za-z0-9\/._-]+\.mp3(\?[^\s"'<>]*)?$/;
 const BT_MODE = { both: 'le titre et l\'artiste', title: 'le titre', artist: 'l\'artiste' };
@@ -563,7 +630,7 @@ const dzPreview = async id => { const d = await jsonp('https://api.deezer.com/tr
 function viewBT() {
   $('#view').innerHTML = `<div class="pad" id="btv"><h2>🎵 Blind test</h2><p class="mut">Chargement…</p></div>`;
   BT.key = null; BT.n = 0; clearInterval(BT.timer); clearInterval(BT.clock);
-  BT.timer = setInterval(() => { BT.n++; if ((BT.st && BT.st.game) || BT.n % 4 === 0) btTick(); }, 1000); BT.clock = setInterval(btClock, 200); btTick();
+  BT.timer = setInterval(() => { BT.n++; const g = BT.st && BT.st.game; if (g ? (g.phase === 'play' || BT.n % 2 === 0) : BT.n % 4 === 0) btTick(); }, 1000);   // 1 appel par seconde pendant un morceau, 1 toutes les 2 secondes sinon BT.clock = setInterval(btClock, 200); btTick();
 }
 function stopBT() {
   if (!BT.timer) return; clearInterval(BT.timer); clearInterval(BT.clock); BT.timer = BT.clock = 0; btMic(false);
@@ -571,13 +638,13 @@ function stopBT() {
 }
 async function btTick() {
   if (S.tab !== 'bt' || document.hidden || BT.inflight || !S.token) return; BT.inflight = true;
-  try { const st = await call('bt_state', {}, 8000); BT.st = st; if (st.now) BT.off = new Date(st.now) - Date.now(); paintBT(); btAdminAudio(); }
+  try { const st = await call('bt_state', {}, 8000); BT.st = st; if (st.now) BT.off = ts(st.now) - Date.now(); paintBT(); btAdminAudio(); }
   catch (e) { const m = $('#btnet'); if (m) m.textContent = 'Réseau capricieux, je réessaie…'; }
   BT.inflight = false;
 }
 function btClock() {
   const st = BT.st, bar = $('#btbar'); if (!st || !st.game || st.game.phase !== 'play' || !bar) return;
-  const left = Math.max(0, (new Date(st.ends_at) - (Date.now() + BT.off)) / 1000);
+  const left = Math.max(0, (ts(st.ends_at) - (Date.now() + BT.off)) / 1000);
   bar.style.width = Math.min(100, 100 * left / st.game.secs) + '%'; const l = $('#btleft'); if (l) l.textContent = Math.ceil(left) + ' s';
   if (left <= 0 && BT.zero !== BT.key) { BT.zero = BT.key; btTick(); }
 }
@@ -602,9 +669,9 @@ function btFrame(st) {
       <p>${+g.pf} points pour la première personne qui trouve, ${+g.po} pour les suivantes.${g.hb ? ` La maison qui marque le plus gagne ${+g.hb} points de maison.` : ''}</p>
       <p class="mut">Tape ta réponse, ou dicte-la avec le micro de ton clavier. Elle est validée toute seule, fautes de frappe comprises : pas de bouton à toucher.</p></div>
       ${admRow(`<button class="btn" data-act="btnext">▶️ Lancer le premier morceau</button><p></p><button class="btn sm sec" data-act="btfinish">Arrêter ce blind test</button>${g.audio ? '<p class="mut">Le son sort de cet appareil : branche-le sur l\'enceinte et monte le volume. Tu ne vois pas les titres, tu peux jouer.</p>' : '<p class="mut">Pas d\'extraits pour cette liste : lance toi-même chaque morceau sur ta sono, dans l\'ordre.</p>'}`)}<p class="mut" id="btnet"></p>`;
-  if (g.phase === 'play') return head + `<p class="mut">Morceau ${+g.pos} sur ${+g.n} · <b id="btleft"></b></p><div class="btbar"><i id="btbar"></i></div>
+  if (g.phase === 'play') return `<p class="btline">🎵 Morceau ${+g.pos} sur ${+g.n} · <b id="btleft"></b></p><div class="btbar"><i id="btbar"></i></div>
       <div class="row" id="btchips"></div>
-      <div class="row" style="margin-top:10px"><input type="text" id="btin" maxlength="200" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" placeholder="${g.mode === 'both' ? 'Titre ou artiste…' : g.mode === 'title' ? 'Le titre…' : 'L\'artiste…'}">${SRec ? `<button class="btn sm sec" id="btmic" data-act="btmic" style="flex:0 0 auto" aria-label="Dicter">🎤</button>` : ''}</div>
+      <div class="row" style="margin-top:10px"><input type="text" id="btin" maxlength="200" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" placeholder="${g.mode === 'both' ? 'Titre ou artiste…' : g.mode === 'title' ? 'Le titre…' : 'L\'artiste…'}">${SRec && !BT.noMic ? `<button class="btn sm sec" id="btmic" data-act="btmic" style="flex:0 0 auto" aria-label="Dicter">🎤</button>` : ''}</div>
       <p id="btmsg" class="btmsg"></p><div id="btfound"></div>
       ${admRow(`<button class="btn sm" data-act="btreveal">Révéler maintenant</button>${replay}`)}<div id="btscores"></div><p class="mut" id="btnet"></p>`;
   const r = st.reveal || {}, cover = COVER_RE.test(r.cover || '') ? r.cover : '';
@@ -691,10 +758,12 @@ function btMic(on) {
       let t = ''; for (let k = Math.max(0, e.results.length - 2); k < e.results.length; k++) for (let a = 0; a < e.results[k].length; a++) t += ' ' + e.results[k][a].transcript;
       const i = $('#btin'); if (i && !i.disabled) { i.value = t.trim().slice(-200); clearTimeout(BT.deb); BT.deb = setTimeout(btSend, 120); }
     };
-    r.onerror = e => { if (e.error === 'no-speech' || e.error === 'aborted') return; toast(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'Micro refusé : utilise le micro de ton clavier' : 'La dictée ne marche pas ici : utilise le micro de ton clavier'); btMic(false); };
+    r.onerror = e => { if (e.error === 'no-speech' || e.error === 'aborted') return; toast(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'Micro refusé : utilise le micro de ton clavier' : 'La dictée ne marche pas ici : utilise le micro de ton clavier'); micOff(); };
+    let started = false; r.onstart = r.onaudiostart = () => { started = true; };
+    setTimeout(() => { if (BT.rec === r && !started) { toast('La dictée ne démarre pas ici : utilise le micro de ton clavier'); micOff(); } }, 3500);
     r.onend = () => { if (BT.mic && BT.rec === r) { try { r.start(); } catch (e) { btMic(false); } } };
     r.start(); BT.rec = r; BT.mic = true; const b = $('#btmic'); if (b) b.classList.add('on');
-  } catch (e) { toast('La dictée ne marche pas ici : utilise le micro de ton clavier'); btMic(false); }
+  } catch (e) { toast('La dictée ne marche pas ici : utilise le micro de ton clavier'); micOff(); }
 }
 // Régie : on prépare l'adresse de l'extrait suivant pour que le son parte dès que David touche « suivant ».
 async function btAdminAudio() {
@@ -895,6 +964,7 @@ const ACT = {
   garefresh: () => { GA.loaded = false; viewGalerie(); },
   adm: async d => { try { await call('admin_action', { p_action: d.a, p_arg: JSON.parse(d.arg || '{}') }); toast('Fait'); await refresh(true).catch(() => {}); if (S.tab === 'admin') viewAdmin(); } catch (e) { toast(e.message); } },
   admhp: d => { const why = (($('#hpreason') || {}).value || '').trim(); if (why.length < 3) return toast('Donne un motif (3 caractères au moins)'); ACT.adm({ a: 'house_points', arg: JSON.stringify({ house: +d.h, delta: +d.d, reason: why }) }); },
+  admhealthclear: async () => { if (!confirm('Effacer le journal des erreurs des téléphones ?')) return; try { await call('admin_health', { p_clear: true }); viewAdmin(); } catch (e) { toast(e.message); } },
   admcopy: d => copyText(INVITE_MSG(d.p, inviteLink(d.c))),
   admlinks: () => { const l = ((AD && AD.invites) || []).filter(v => !v.pris); if (!l.length) return toast('Tout le monde est inscrit'); copyText(l.map(v => INVITE_MSG(v.p, inviteLink(v.code))).join('\n\n')); },
   admadd: () => { const v = ($('#addname').value || '').trim(); if (v) ACT.adm({ a: 'roster_add', arg: JSON.stringify({ prenom: v }) }); },
@@ -957,7 +1027,7 @@ function poll() {
 }
 setInterval(poll, 12000);
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { stopDisco(); btMic(false); if (cour) cour.setActive(false); return; }
+  if (document.hidden) { tperf(); stopDisco(); btMic(false); if (cour) cour.setActive(false); return; }
   if (S.tab === 'bt') btTick();
   if (S.token && S.st) { poll(); if (S.tab === 'cour' && $('#courSlot')) mountCour(); }
 });
@@ -1037,3 +1107,4 @@ async function boot() {
   welcome();
 }
 boot();
+window.__evpBoot = 1;   // le jeu a démarré (voir le garde-fou dans index.html)
