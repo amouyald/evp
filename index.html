@@ -114,6 +114,56 @@ a.btn{text-decoration:none}
 select,textarea{width:100%;background:var(--bg2);border:1px solid var(--line);color:var(--txt);border-radius:12px;padding:11px 8px;font:inherit}
 nav.tabs button{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #upbar{position:fixed;top:0;left:0;right:0;z-index:40;padding:6px 10px;background:var(--gold)}#upbar button{width:100%;background:none;color:#1c1405;font-weight:700;font-size:.9rem;padding:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.chips button{background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:8px 12px;font-size:.88rem}
+.chips button.on{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold);color:var(--gold)}
+body.busy::before{content:"";position:fixed;top:0;left:0;height:3px;width:40%;background:var(--gold);z-index:60;animation:busy 1s linear infinite}
+@keyframes busy{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+.wait{opacity:.55;pointer-events:none}
+.btn.wait::after{content:"";width:14px;height:14px;flex:0 0 auto;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.grid figure img{cursor:pointer}
+.vote{display:block;width:100%;background:var(--bg2);border-top:1px solid var(--line);padding:9px 6px;font-size:.85rem;font-weight:700;color:var(--mut)}
+.vote.on{color:var(--gold);background:#2a2f3f}
+#cer{position:fixed;top:0;right:0;bottom:0;left:0;z-index:26;background:radial-gradient(circle at 50% 38%,var(--hc,#16203a),#070b18 72%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px 16px 96px;overflow:hidden}
+#cer .cbody{animation:cerin .8s cubic-bezier(.2,1.5,.4,1);max-width:900px;width:100%;text-shadow:0 2px 10px rgba(0,0,0,.6)}
+@keyframes cerin{from{transform:scale(.55) translateY(30px);opacity:0}to{transform:none;opacity:1}}
+#cer .em{font-size:5rem;font-size:min(22vw,7rem);line-height:1.1}
+#cer h1{font-size:2.2rem;font-size:clamp(1.9rem,6vw,3.6rem);color:var(--gold);margin:.1em 0 .2em}
+#cer p{font-size:1.1rem;font-size:clamp(1rem,2.6vw,1.5rem)}
+#cer .val{font-family:Fraunces,Georgia,serif;font-weight:800;font-size:1.8rem;font-size:clamp(1.5rem,5vw,3rem);color:#fff;margin:.3em 0 0}
+.cfaces{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;margin:12px 0}
+.cface{font-weight:700;font-size:.95rem}
+.cface img,.cface .ph{width:74px;height:74px;border-radius:50%;object-fit:cover;border:4px solid var(--hc,#555);display:block;margin:0 auto 4px;background:#333}
+.cface.big{font-size:1.5rem}
+.cface.big img,.cface.big .ph{width:170px;height:170px;width:min(44vw,190px);height:min(44vw,190px);border-width:6px}
+.cphoto{max-width:92vw;max-width:min(92vw,640px);max-height:44vh;border-radius:14px;border:4px solid var(--gold)}
+.cnav{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;padding:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(5,8,16,.88) 40%)}
+body.tv #app{max-width:none}
+body.tv header.top,body.tv nav.tabs,body.tv #alerts{display:none}
+body.tv main{padding:0}
+body.tv #cour{position:fixed;top:0;left:0;width:100vw;height:100vh;min-height:0}
+#tvl,#tvr{position:fixed;top:0;bottom:0;width:26vw;max-width:400px;min-width:230px;padding:2.2vh 1.4vw;z-index:3;pointer-events:none;overflow:hidden}
+#tvl{left:0;background:linear-gradient(90deg,rgba(7,10,20,.9) 55%,rgba(7,10,20,0))}
+#tvr{right:0;background:linear-gradient(270deg,rgba(7,10,20,.9) 55%,rgba(7,10,20,0))}
+#tvl h1{font-family:'Cinzel Decorative',Fraunces,Georgia,serif;font-weight:900;font-size:3.2rem;color:var(--gold);letter-spacing:.08em;margin:0}
+#tvl .hook{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-weight:600;font-size:1.3rem;line-height:1.2;margin:.2em 0 1em}
+.tvh{display:flex;align-items:center;gap:10px;background:rgba(27,39,69,.88);border-left:6px solid var(--hc);border-radius:10px;padding:10px 12px;margin:0 0 8px;font-weight:700;font-size:1.15rem}
+.tvh i{font-style:normal;color:var(--mut);width:1.2em}.tvh b{margin-left:auto;font-family:Fraunces,Georgia,serif;font-size:1.5rem;color:var(--gold)}
+.tvqr{position:absolute;left:1.4vw;bottom:2.2vh;display:flex;align-items:center;gap:12px;font-size:.95rem;line-height:1.35}.tvqr img{width:120px;height:120px;border-radius:8px}
+#tvr .rank{font-size:1.05rem}#tvr .log{font-size:.9rem}
+.tvx{position:fixed;right:10px;bottom:10px;z-index:4;display:flex;gap:8px;opacity:.4}.tvx:hover{opacity:1}
+.tvx button{width:42px;height:42px;border-radius:50%;background:rgba(13,20,36,.72);border:1px solid var(--line);font-size:1.15rem;line-height:1}
+.tvx button.on{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+@media (max-width:760px){#tvr{display:none}#tvl{width:100vw;max-width:none;bottom:auto;background:linear-gradient(rgba(7,10,20,.9) 60%,rgba(7,10,20,0))}.tvqr{display:none}}
+#sheet{position:fixed;top:0;right:0;bottom:0;left:0;z-index:50;background:#fff;color:#0d1424;overflow:auto;padding:14px;font-family:Georgia,'Times New Roman',serif}
+#sheet .noprint{max-width:190mm;margin:0 auto;font-family:Inter,system-ui,sans-serif}
+#sheet .btn.sec{color:#0d1424;border-color:#999}
+.qsheet{display:grid;grid-template-columns:repeat(2,1fr);max-width:190mm;margin:12px auto 0}
+.qcard{border:1px dashed #888;padding:3mm 5mm;text-align:center;break-inside:avoid;page-break-inside:avoid;display:flex;flex-direction:column;align-items:center;gap:1.2mm}
+.qcard b{font-size:16pt;letter-spacing:.1em;color:#b98f35;line-height:1}.qcard i{font-size:11pt;line-height:1.1}.qcard svg{width:36mm;height:36mm}.qcard span{font-size:8.5pt;line-height:1.25;max-width:66mm}
+@page{margin:10mm}
+@media print{html,body{height:auto!important;background:#fff!important}body>*:not(#sheet){display:none!important}#sheet{position:static;padding:0;overflow:visible}.qsheet{margin-top:0}.noprint{display:none!important}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -137,6 +187,6 @@ nav.tabs button{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:n
 })();
 </script>
 <script nomodule>window.__evpFail && window.__evpFail('navigateur trop ancien (pas de modules)');</script>
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=10"></script>
 </body>
 </html>
