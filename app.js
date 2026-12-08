@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '4';
+const V = '5';
 
 const HOUSES = [
   { n: 'La Chasse', e: '🦌', c: '#c8443a', d: 'Les compétiteurs. Un billard, un adversaire, et la nuit est réussie.' },
@@ -17,9 +17,13 @@ const HOUSES = [
 const Q = {
   q1: { t: 'Samedi, 3h du matin, tu es…', o: ['en train de défier quelqu\'un au billard', 'sur la piste', 'couché', 'devant le four à pizzas'] },
   q3: { t: 'Si tu enterrais ta vie pro demain, tu ferais quoi ?', o: ['un Ironman', 'six mois de fêtes et voyages', 'je (re)monte une boîte', 'aucune idée...'] },
-  q5: { t: 'Ton tout premier job ?' },
-  q6: { t: 'Ton talent caché ou inutile ?' },
+  q5: { t: 'Ton pire job ou petit boulot ?', ph: 'Ex. : vendeur de chouchous sur la plage' },
+  q6: { t: 'Ton talent caché ou inutile ?', ph: 'Ex. : je récite l\'alphabet à l\'envers' },
+  q7: { t: 'À 8 ans, tu voulais devenir… ?', ph: 'Ex. : dresseuse de dauphins' },
+  q8: { t: 'Un truc que presque personne ici ne sait sur toi ?', ph: 'Ex. : j\'ai été figurant dans un clip' },
 };
+const TXT = ['q5', 'q6', 'q7', 'q8'];
+const INVITE_MSG = (p, url) => `Salut ${p} ! Voici ton lien personnel pour le jeu du week-end EVP. Ouvre-le sur ton téléphone et garde-le : il te reconnecte tout seul.\n${url}`;
 const COUR = ['👑 Sa Majesté', '⚔️ Chevalier', '🃏 Bouffon', '🛎️ Valet'];
 const HOOK = 'La vie pro de David est enterrée. Reste à savoir qui hérite du château.';
 const TITRES = ['Altesse de la Raclette', 'Majesté du Dancefloor', 'Éminence du Bourguignon', 'Excellence du Ping-Pong', 'Légende du Billard', 'Gloire de la Pétanque',
@@ -38,6 +42,14 @@ let toastT;
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3400); }
 
 const S = { token: store.get('evp_token'), st: null, sig: '', selfies: {}, known: {}, tab: 'cour', offline: false, smallSent: false };
+// Lien personnel (…/#k=code) : il dit qui tu es. On le retire de la barre d'adresse et on le garde sur le téléphone.
+const INV = { code: store.get('evp_code'), p: null, pris: false };
+(() => {
+  const m = /[#&]k=([a-f0-9]{10})\b/i.exec(location.hash || ''); if (!m) return;
+  const code = m[1].toLowerCase();
+  if (code !== INV.code) { INV.code = code; store.set('evp_code', code); S.token = null; store.set('evp_token', null); }
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+})();
 let authMode = 0;
 async function rpc(fn, args = {}, ms = 15000) {
   const h = { apikey: KEY, 'Content-Type': 'application/json' };
@@ -58,7 +70,7 @@ async function act(fn, args, okMsg, ms) {
   try { const r = await call(fn, args, ms); if (okMsg) toast(typeof okMsg === 'function' ? okMsg(r) : okMsg); await refresh(true).catch(() => {}); return r; }
   catch (e) { toast(e.message); return null; }
 }
-function logout() { S.token = null; store.set('evp_token', null); S.st = null; if (cour) cour.setActive(false); welcome(); }
+function logout() { S.token = null; store.set('evp_token', null); S.st = null; stopDisco(); if (cour) cour.setActive(false); welcome(); }
 
 // La 3D est chargée à part : si elle ne se charge pas, tout le reste du jeu marche quand même.
 let mod3d = null;
@@ -161,7 +173,7 @@ function stopHall() { if (hall) { hall.dispose(); hall = null; } }
 async function welcome() {
   stopHall(); const my = ++wSeq;
   app.innerHTML = `<div class="hero" id="hero"><canvas id="hall"></canvas><div class="herotxt"><h1>EVP</h1><p>${esc(HOOK)}</p></div></div>
-    <div class="pad"><h3>Qui es-tu ?</h3><p class="mut">Touche ton portrait : il n'y manque que ta tête. Déjà inscrit ? Pareil, avec ton code.</p>
+    <div class="pad"><div id="invite"></div><h3>Qui es-tu ?</h3><p class="mut">Touche ton portrait : il n'y manque que ta tête. Déjà inscrit ? Pareil, avec ton code.</p>
     <div class="cards" id="cards"><p class="mut">Chargement de la liste…</p></div></div>`;
   let list;
   try { list = await rpc('roster_list'); }
@@ -171,11 +183,12 @@ async function welcome() {
   $('#cards').replaceChildren(...list.map((x, i) => {
     const cv = document.createElement('canvas'); cv.width = 256; cv.height = 340; drawPortrait(cv, x.p, null);
     PT.set(x.p, { cv, pris: !!x.pris, i });
-    const b = document.createElement('button'); b.className = 'pcard'; b.dataset.act = 'who'; b.dataset.p = x.p;
-    const n = document.createElement('span'); n.textContent = x.p; b.append(cv, n);
+    const b = document.createElement('button'); b.className = 'pcard'; b.dataset.act = 'who'; b.dataset.p = x.p; b.setAttribute('aria-label', x.p);
+    b.append(cv);   // le prénom est déjà sur la plaque du portrait
     if (x.pris) { const s = document.createElement('small'); s.textContent = '✓ inscrit'; b.append(s); }
     return b;
   }));
+  inviteBanner(my);
   // les vraies têtes des inscrits
   rpc('portraits', {}, 30000).then(l => {
     if (my !== wSeq) return;
@@ -188,6 +201,18 @@ async function welcome() {
     hall = m.createHall($('#hall'), [...PT].map(([name, t]) => ({ name, cv: t.cv })), big, name => ACT.who({ p: name }));
     if (hall) $('#hero').classList.add('on');
   });
+}
+// Avec un lien personnel : on salue l'invité par son prénom, il n'a pas à se chercher dans la liste.
+async function inviteBanner(my) {
+  if (!INV.code) return;
+  if (!INV.p) {
+    try { const r = await rpc('invite', { p_code: INV.code }); INV.p = r.p; INV.pris = !!r.pris; }
+    catch (e) { if (/Lien inconnu/.test(e.message)) { INV.code = null; store.set('evp_code', null); toast('Ce lien n\'est plus valable : choisis ton portrait'); } return; }
+  }
+  const t = PT.get(INV.p); if (my !== wSeq || !$('#invite') || !t) return;
+  INV.pris = t.pris;
+  $('#invite').innerHTML = `<div class="card alert"><h3>${INV.pris ? 'Bon retour' : 'Bonjour'} ${esc(INV.p)} !</h3><p>${INV.pris ? 'Ton lien te reconnaît : pas besoin de code.' : 'Ce lien est le tien. Il te reste un code à choisir, un selfie et 6 questions.'}</p>
+    <button class="btn" data-act="${INV.pris ? 'resume' : 'who'}" data-p="${esc(INV.p)}">${INV.pris ? 'Reprendre la partie' : 'C\'est parti'}</button></div>`;
 }
 const R = { prenom: '', pin: '', selfie: '', selfieS: '', answers: {}, change: false };
 function loginView(p) {
@@ -231,10 +256,20 @@ function drawCrop(cv) {
 function questionsView() {
   const a = R.answers;
   const mc = k => `<div class="card"><h3>${esc(Q[k].t)}</h3>${Q[k].o.map((o, i) => `<button class="opt ${a[k] === i ? 'on' : ''}" data-act="ans" data-k="${k}" data-i="${i}">${esc(o)}</button>`).join('')}</div>`;
-  const tx = k => `<div class="card"><h3>${esc(Q[k].t)}</h3><input type="text" maxlength="80" data-k="${k}" class="qtxt" value="${esc(a[k] || '')}" placeholder="Ta réponse (les autres devront la deviner)"></div>`;
-  app.innerHTML = `<div class="pad"><h2>4 questions</h2><p class="mut">Tes réponses décident de ta maison et serviront au quiz : les autres devront deviner qui a répondu quoi.</p>
-    ${mc('q1')}${mc('q3')}${tx('q5')}${tx('q6')}<button class="btn" data-act="register">Découvrir ma maison</button></div>`;
-  app.querySelectorAll('.qtxt').forEach(i => i.addEventListener('input', e => { a[e.target.dataset.k] = e.target.value; }));
+  app.innerHTML = `<div class="pad"><h2>6 questions</h2><p class="mut">Les deux premières décident de ta maison. Les quatre autres servent au quiz et aux missions secrètes : les autres devront deviner qui a répondu quoi. Plus c'est inattendu, plus c'est drôle.</p>
+    ${mc('q1')}${mc('q3')}${TXT.map(k => txq(k, a)).join('')}<button class="btn" data-act="register">Découvrir ma maison</button></div>`;
+  bindTxq(a);
+}
+const txq = (k, a) => `<div class="card"><h3>${esc(Q[k].t)}</h3><input type="text" maxlength="80" data-k="${k}" class="qtxt" value="${esc(a[k] || '')}" placeholder="${esc(Q[k].ph)}"></div>`;
+const bindTxq = a => app.querySelectorAll('.qtxt').forEach(i => i.addEventListener('input', e => { a[e.target.dataset.k] = e.target.value; }));
+// Modifier ses réponses libres (et répondre aux questions ajoutées après son inscription).
+const AN = {};
+function answersView() {
+  const cur = (S.st && S.st.me.answers) || {}; for (const k of TXT) AN[k] = cur[k] || '';
+  stopDisco(); if (cour) cour.setActive(false);
+  app.innerHTML = `<div class="pad"><h2>Mes réponses</h2><p class="mut">Elles servent au quiz et aux missions secrètes. Plus c'est inattendu, plus c'est drôle.</p>
+    ${TXT.map(k => txq(k, AN)).join('')}<button class="btn" data-act="anssave">Enregistrer</button><p></p><button class="btn sec" data-act="back">Annuler</button></div>`;
+  bindTxq(AN);
 }
 function reveal(house, depart) {
   const el = document.createElement('div'); el.className = 'reveal'; document.body.appendChild(el);
@@ -284,17 +319,19 @@ function paintChrome() {
 }
 function paintAlerts() {
   const st = S.st, me = st.me.id, n = todo(st); let h = '';
+  const miss = TXT.filter(k => !((st.me.answers || {})[k] || '').trim()).length;
+  if (miss && !st.frozen) h += `<button class="btn sm" style="width:100%;margin-bottom:8px" data-act="answers">🆕 ${miss} nouvelle${miss > 1 ? 's' : ''} question${miss > 1 ? 's' : ''} pour toi</button>`;
   if (S.tab !== 'photo' && n.ph) h += `<button class="btn sm" style="width:100%;margin-bottom:8px" data-act="tab" data-t="photo">📸 ${n.ph} photo${n.ph > 1 ? 's' : ''} à confirmer</button>`;
   if (S.tab !== 'defi' && n.du) h += `<button class="btn sm" style="width:100%;margin-bottom:8px" data-act="tab" data-t="defi">⚔️ ${n.du} défi${n.du > 1 ? 's' : ''} t'attend${n.du > 1 ? 'ent' : ''}</button>`;
   for (const p of (S.tab === 'photo' ? st.photos : [])) {
     const mine = p.members.find(m => m.id === me), th = okImg(p.thumb);
-    if (mine && mine.c === null) h += `<div class="card alert"><b>${esc(P(p.creator).p)}</b> t'a tagué sur une photo avec ${names(p.members.filter(m => m.id !== me && m.id !== p.creator).map(m => m.id)) || 'vous deux'}.
+    if (mine && mine.c === null) h += `<div class="card alert"><b>${esc(P(p.creator).p)}</b> t'a tagué sur une photo${p.orion ? ' prise sous Orion ✨' : ''} avec ${names(p.members.filter(m => m.id !== me && m.id !== p.creator).map(m => m.id)) || 'vous deux'}.
       ${th ? `<img class="shot" src="${th}" alt="">` : ''}<div class="row"><button class="btn sm" data-act="photoyes" data-id="${esc(p.id)}">Oui, j'y suis</button><button class="btn sm sec" data-act="photono" data-id="${esc(p.id)}">Non</button></div></div>`;
   }
   for (const d of (S.tab === 'defi' ? st.duels : [])) {
     const mine = d.members.find(m => m.id === me), others = d.members.filter(m => m.id !== me).map(m => m.id);
     if (!mine) continue;
-    if (d.status === 'invite' && mine.a === null) h += `<div class="card alert">⚔️ <b>${esc(P(d.creator).p)}</b> te lance un défi${others.length > 1 ? ` (avec ${names(others.filter(i => i !== d.creator))})` : ''}. Mise : 10 points chacun, le gagnant rafle ${+d.pot}.
+    if (d.status === 'invite' && mine.a === null) h += `<div class="card alert">⚔️ <b>${esc(P(d.creator).p)}</b> te lance un défi${others.length > 1 ? ` (avec ${names(others.filter(i => i !== d.creator))})` : ''}. Mise : 10 points chacun, le gagnant rafle ${+d.pot}, les perdants récupèrent 3 points.
       <div class="row" style="margin-top:8px"><button class="btn sm" data-act="duelyes" data-id="${esc(d.id)}">J'accepte</button><button class="btn sm sec" data-act="duelno" data-id="${esc(d.id)}">Je refuse</button></div></div>`;
     if (d.status === 'playing' && !mine.v) h += `<div class="card alert">⚔️ Défi en cours avec ${names(others)}, ${+d.pot} points en jeu. Quand c'est joué : <b>qui a gagné ?</b>
       <div class="faces" style="margin-top:8px">${d.members.map(m => face(m.id, '', 'vote', `data-duel="${esc(d.id)}"`)).join('')}</div></div>`;
@@ -303,47 +340,82 @@ function paintAlerts() {
 }
 function go(tab) { S.tab = tab; paintChrome(); render(); }
 function render() {
+  if (S.tab !== 'cour') stopDisco();
   if (cour) cour.setActive(S.tab === 'cour' && !document.hidden);
   ({ cour: viewCour, photo: viewPhoto, quiz: viewQuiz, defi: viewDefi, galerie: viewGalerie, admin: viewAdmin }[S.tab] || viewCour)();
 }
 async function backToGame() { shell(); await refresh(true).catch(() => {}); if ($('#top') && S.st) { paintChrome(); render(); } }
 
 // ----------------------------------------------------------------- cour
+const MS = { open: false, busy: false }, GF = { open: false, sel: null, reason: '', busy: false }, DISCO = { on: false }, SKY = { on: false };
 function viewCour() {
-  $('#view').innerHTML = `<div id="courSlot"></div><div class="pad" id="courList"></div>`;
-  paintCourList(); mountCour();
+  $('#view').innerHTML = `<div id="courSlot"><div class="courbtn"><button data-act="sky" id="skyb" aria-label="Lever les yeux vers le ciel">✨</button><button data-act="disco" id="discob" aria-label="Musique">🪩</button></div></div><div class="pad" id="courList"></div>`;
+  paintCourList(); mountCour(); paintCourBtns();
 }
+function paintCourBtns() { const a = $('#skyb'), b = $('#discob'); if (a) a.classList.toggle('on', SKY.on); if (b) b.classList.toggle('on', DISCO.on); }
+function stopDisco() { if (!DISCO.on) return; DISCO.on = false; musicStop(); if (cour) cour.setDisco(false); paintCourBtns(); }
 async function mountCour() {
   if (cour && cour.isLost()) { cour.dispose(); if (courCanvas) courCanvas.remove(); cour = null; courCanvas = null; }
   if (!cour && !courBusy) {
     courBusy = true;
     const m = await load3d();
-    if (m) { const cv = document.createElement('canvas'); cv.id = 'cour'; const c = m.createCour(cv, HOUSES, id => playerCard(id)); if (c) { cour = c; courCanvas = cv; } }
+    if (m) { const cv = document.createElement('canvas'); cv.id = 'cour'; const c = m.createCour(cv, HOUSES, id => playerCard(id), () => ACT.egg()); if (c) { cour = c; courCanvas = cv; } }
     courBusy = false;
   }
   const slot = $('#courSlot');
   if (!cour || !S.st) return;
   if (slot && courCanvas.parentNode !== slot) slot.appendChild(courCanvas);
-  cour.update(S.st.players, S.selfies, S.st.me.id); cour.setActive(S.tab === 'cour' && !!slot && !document.hidden);
+  cour.update(S.st.players, S.selfies, S.st.me.id, S.st.hb); cour.setActive(S.tab === 'cour' && !!slot && !document.hidden);
+}
+const houseTotals = st => HOUSES.map((h, i) => { const l = st.players.filter(p => p.h === i), avg = l.length ? Math.round(l.reduce((a, p) => a + p.s, 0) / l.length) : 0, b = (st.hb && +st.hb[i]) || 0; return { ...h, cnt: l.length, avg, b, tot: avg + b }; });
+function ago(at) { const m = Math.max(0, Math.round((Date.now() - new Date(at)) / 60000)); return m < 1 ? 'à l\'instant' : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} j`; }
+function feedLine(f) {
+  const A = f.a ? esc(P(f.a).p) : 'Quelqu\'un', sg = f.d > 0 ? '+' + (+f.d) : String(+f.d);
+  if (f.k === 'house') { const h = HOUSES[f.h] || HOUSES[0]; return `<b style="color:${f.d > 0 ? 'var(--ok)' : 'var(--ko)'}">${sg}</b> pour ${h.e} <b>${esc(h.n)}</b> : ${esc(f.t)}`; }
+  if (f.k === 'gift') return `🎁 <b>${A}</b> offre ${+f.d} points à <b>${esc(P(f.b).p)}</b> : « ${esc(f.t)} »`;
+  if (f.k === 'mission') return `🕵️ <b>${A}</b> a réussi une mission secrète (${sg})`;
+  if (f.k === 'egg') return `✨ <b>${A}</b> a percé un secret du château (${sg})`;
+  return esc(f.k);
+}
+function missionCard(st) {
+  const m = st.me.mission; if (!m || st.frozen) return '';
+  if (m.wait === 'players') return `<div class="card"><h3>🕵️ Mission secrète</h3><p class="mut">Les missions démarrent quand 6 joueurs sont inscrits (encore ${+m.need}).</p></div>`;
+  if (m.wait === 'day') return `<div class="card"><h3>🕵️ Mission secrète</h3><p class="mut">Tes 3 missions du jour sont jouées. La prochaine arrive demain.</p></div>`;
+  if (!m.id) return '';
+  return `<div class="card alert"><h3>🕵️ Ta mission secrète</h3><p>Trouve la personne qui a répondu <b style="color:var(--gold)">« ${esc(m.a)} »</b> à la question « ${esc((Q[m.q] || {}).t || '')} »</p>
+    <p class="mut">Va enquêter, puis désigne-la. ${m.left >= 2 ? '10 points du premier coup, 5 au second essai.' : 'Dernier essai : 5 points.'}</p>
+    ${MS.open ? `<div class="faces">${st.players.filter(p => p.id !== st.me.id).map(p => face(p.id, '', 'msguess')).join('')}</div><p></p><button class="btn sec sm" data-act="msclose">Je n'ai pas encore trouvé</button>` : `<button class="btn" data-act="msopen">J'ai trouvé</button>`}</div>`;
+}
+function giftCard(st) {
+  const g = st.me.gift; if (!g || g.done || st.frozen) return '';
+  if (!g.open) return `<div class="card"><h3>🎁 Ton cadeau</h3><p class="mut">Tu as 3 points à offrir à quelqu'un. Le cadeau se débloque quand 10 joueurs sont inscrits (encore ${+g.need}).</p></div>`;
+  if (!GF.open) return `<div class="card"><h3>🎁 Ton cadeau</h3><p>Tu as 3 points à offrir, une seule fois, à quelqu'un d'une autre maison. Pour un service rendu, un fou rire, un beau geste.</p><button class="btn" data-act="gfopen">Offrir mon cadeau</button></div>`;
+  const me = P(st.me.id), cand = st.players.filter(p => p.id !== me.id && p.h !== me.h && (p.g || 0) < 3);
+  return `<div class="card alert"><h3>🎁 À qui offres-tu tes 3 points ?</h3><p class="mut">Quelqu'un d'une autre maison, qui n'a pas déjà reçu 3 cadeaux.</p><div class="faces">${cand.map(p => face(p.id, GF.sel === p.id ? 'on' : '', 'gfsel')).join('')}</div>
+    <p></p><input type="text" id="gfreason" maxlength="80" placeholder="Pourquoi ? (tout le monde le lira)" value="${esc(GF.reason)}"><p></p>
+    <button class="btn" data-act="gfsend" ${GF.sel && !GF.busy ? '' : 'disabled'}>Offrir</button><p></p><button class="btn sec sm" data-act="gfclose">Plus tard</button></div>`;
 }
 function paintCourList() {
   const el = $('#courList'); if (!el) return; const st = S.st;
-  const hs = HOUSES.map((h, i) => { const l = st.players.filter(p => p.h === i); return { ...h, cnt: l.length, avg: l.length ? Math.round(l.reduce((a, p) => a + p.s, 0) / l.length) : 0 }; });
+  const hs = houseTotals(st);
   let fz = '';
   if (st.frozen) fz = 'Les scores sont figés. Rendez-vous au brunch pour le verdict.';
   else if (st.freeze_at) { const d = new Date(st.freeze_at); if (!isNaN(d)) fz = `Les scores seront figés ${d.toLocaleDateString('fr-FR', { weekday: 'long' })} à ${d.getHours()}h${String(d.getMinutes()).padStart(2, '0')}.`; }
-  el.innerHTML = `<p class="mut">Glisse pour tourner autour de la cour, touche un pantin pour voir qui c'est. Plus le socle est haut, plus le score est élevé. Le premier porte la couronne, suivi de sa cour : chevalier, bouffon, valet.</p>
-    <div class="houses">${hs.map(h => `<div class="house" style="--hc:${h.c}">${h.e}<b>${h.avg}</b><span>${h.cnt ? h.cnt + ' joueur' + (h.cnt > 1 ? 's' : '') : 'vide'}<br>${esc(h.n)}</span></div>`).join('')}</div>
-    <p class="mut">Score d'une maison = moyenne des points de ses membres. ${esc(fz)}</p>
+  el.innerHTML = `<p class="mut">Glisse pour tourner autour de la cour, touche un pantin pour voir qui c'est. Plus le socle est haut, plus le score est élevé. Le premier porte la couronne, suivi de sa cour : chevalier, bouffon, valet. ✨ lève les yeux vers le ciel, 🪩 lance la musique.</p>
+    ${missionCard(st)}${giftCard(st)}
+    <div class="houses">${hs.map(h => `<div class="house" style="--hc:${h.c}">${h.e}<b>${h.tot}</b><span>${h.cnt ? h.cnt + ' joueur' + (h.cnt > 1 ? 's' : '') : 'vide'}<br>${esc(h.n)}${h.b ? `<br><em style="color:${h.b > 0 ? 'var(--ok)' : 'var(--ko)'}">${h.b > 0 ? '+' : ''}${h.b} de maison</em>` : ''}</span></div>`).join('')}</div>
+    <p class="mut">Score d'une maison = moyenne des points de ses membres, plus les points de maison que David donne ou retire. ${esc(fz)}</p>
+    ${st.feed && st.feed.length ? `<div class="card"><h3>📜 Gazette du château</h3>${st.feed.map(f => `<div class="log">${feedLine(f)} <span class="mut">· ${ago(f.at)}</span></div>`).join('')}</div>` : ''}
     ${st.players.map((p, i) => `<div class="rank ${p.id === st.me.id ? 'me' : ''}" style="--hc:${HOUSES[p.h].c}" data-act="card" data-id="${esc(p.id)}"><i>${i + 1}</i>${img(p.id)}<span>${esc(p.p)} ${HOUSES[p.h].e}${i < 4 && p.s > 0 ? `<small>${COUR[i]}</small>` : ''}</span><b>${+p.s}</b></div>`).join('')}
-    <p></p><div class="row"><button class="btn sec sm" data-act="chgselfie">Refaire mon selfie</button><button class="btn sec sm" data-act="logout">Me déconnecter</button></div>`;
+    <p></p><div class="row"><button class="btn sec sm" data-act="chgselfie">Refaire mon selfie</button><button class="btn sec sm" data-act="answers">Mes réponses</button><button class="btn sec sm" data-act="logout">Me déconnecter</button></div>`;
+  const gi = $('#gfreason'); if (gi) gi.addEventListener('input', e => { GF.reason = e.target.value; });
 }
 function playerCard(id) {
   const p = P(id), h = HOUSES[p.h], rank = S.st.players.findIndex(x => x.id === id) + 1;
   modal(`<div class="face big" style="--hc:${h.c}">${img(id)}</div><h2>${esc(p.p)}</h2><span class="chip" style="--hc:${h.c}">${h.e} ${esc(h.n)}</span><p>${rank <= 4 && p.s > 0 ? COUR[rank - 1] + ' · ' : ''}${+p.s} points · ${rank}ᵉ</p>`);
 }
 function modal(html) {
-  const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = html + `<button class="btn sec" style="max-width:240px">Fermer</button>`;
+  const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = html + `<button class="btn sec" style="max-width:240px;flex:0 0 auto">Fermer</button>`;
   const close = () => { if (!m.isConnected) return; m.remove(); try { if (history.state && history.state.evpModal) history.back(); } catch (e) {} };
   m.addEventListener('click', e => { if (e.target === m || e.target.closest('button.btn.sec')) close(); });
   document.body.appendChild(m);
@@ -353,7 +425,7 @@ function modal(html) {
 window.addEventListener('popstate', () => { document.querySelectorAll('.modal').forEach(m => m.remove()); });
 
 // ----------------------------------------------------------------- photo
-const PH = { thumb: null, full: null, sel: new Set(), busy: false };
+const PH = { thumb: null, full: null, sel: new Set(), busy: false, orion: false };
 function viewPhoto() {
   const st = S.st, me = st.me.id, mine = st.photos.filter(p => p.creator === me);
   let h = `<div class="pad"><h2>Photo de groupe</h2><p class="mut">À 3 ou 4 sur la photo. Chacun gagne 5 points par personne avec qui il n'avait jamais posé, plus un bonus si les maisons sont mélangées (2 maisons +2, 3 maisons +5, 4 maisons +10). Tu as posé avec ${+st.me.heads} personne${st.me.heads > 1 ? 's' : ''} sur ${st.players.length - 1}.</p>`;
@@ -361,6 +433,7 @@ function viewPhoto() {
       <label class="btn sec">Choisir dans mes photos<input class="phin" type="file" accept="image/*" hidden></label>`;
   else h += `<div class="card"><img src="${PH.thumb}" alt="" style="width:100%;border-radius:10px"><h3 style="margin-top:10px">Qui est sur la photo avec toi ? (2 ou 3 personnes)</h3>
       <div class="faces">${st.players.filter(p => p.id !== me).map(p => face(p.id, PH.sel.has(p.id) ? 'on' : '', 'phsel')).join('')}</div><p></p>
+      ${st.me.orion ? `<button class="opt ${PH.orion ? 'on' : ''}" data-act="phorion">${PH.orion ? '✅' : '⬜'} ✨ Photo prise dehors, sous Orion : +5 points chacun (une seule fois par personne)</button>` : ''}
       <button class="btn" data-act="phsend" ${PH.sel.size >= 2 && PH.sel.size <= 3 && !PH.busy ? '' : 'disabled'}>${PH.busy ? 'Envoi…' : 'Envoyer : ils devront confirmer'}</button><p></p><button class="btn sec" data-act="phcancel">Annuler</button></div>`;
   if (mine.length) h += `<h3 style="margin-top:18px">En attente de confirmation</h3>` + mine.map(p => `<div class="card">En attente de : <b>${names(p.members.filter(m => m.c !== true).map(m => m.id))}</b>. Dis-leur d'ouvrir l'app.<p></p><button class="btn sm sec" data-act="photono" data-id="${esc(p.id)}">Annuler cette photo</button></div>`).join('');
   $('#view').innerHTML = h + `</div>`;
@@ -395,7 +468,7 @@ async function viewQuiz() {
 const DF = { sel: new Set() };
 function viewDefi() {
   const st = S.st, me = st.me.id;
-  let h = `<div class="pad"><h2>Défi</h2><p class="mut">Billard, ping-pong, pétanque, fléchettes, Mario Kart, ce que vous voulez, à 2, 3 ou 4. Chacun mise 10 points et le gagnant rafle tout. La première fois qu'un même groupe s'affronte, le château ajoute 5 points par joueur. Il te reste ${+st.me.duels_left} défi${st.me.duels_left > 1 ? 's' : ''} aujourd'hui.</p>`;
+  let h = `<div class="pad"><h2>Défi</h2><p class="mut">Billard, ping-pong, pétanque, fléchettes, Mario Kart, ce que vous voulez, à 2, 3 ou 4. Chacun mise 10 points et le gagnant rafle tout. La première fois qu'un même groupe s'affronte, le château ajoute 5 points par joueur. Perdre rapporte quand même 3 points de consolation. Il te reste ${+st.me.duels_left} défi${st.me.duels_left > 1 ? 's' : ''} aujourd'hui.</p>`;
   const live = st.duels.filter(d => d.status !== 'invite' || d.creator === me || d.members.some(m => m.id === me && m.a));
   h += live.map(d => {
     const ids = d.members.map(m => m.id);
@@ -419,25 +492,37 @@ async function viewGalerie(append) {
     if (S.tab !== 'galerie' || !$('#view')) return;
   }
   $('#view').innerHTML = `<div class="pad"><h2>Galerie</h2>${GA.items.length ? '' : '<p class="mut">Aucune photo validée pour l\'instant. À vous de jouer.</p>'}
-    <div class="grid">${GA.items.filter(p => okImg(p.thumb)).map(p => `<figure data-act="full" data-id="${esc(p.id)}"><img src="${p.thumb}" alt="" loading="lazy"><figcaption>${names(p.members.map(m => m.id))}</figcaption></figure>`).join('')}</div>
+    <div class="grid">${GA.items.filter(p => okImg(p.thumb)).map(p => `<figure data-act="full" data-id="${esc(p.id)}"><img src="${p.thumb}" alt="" loading="lazy"><figcaption>${p.orion ? '✨ ' : ''}${names(p.members.map(m => m.id))}</figcaption></figure>`).join('')}</div>
     <p></p>${GA.more ? '<button class="btn sec" data-act="gamore">Plus de photos</button>' : ''}<p></p><button class="btn sec sm" data-act="garefresh">Actualiser</button></div>`;
 }
 
 // ----------------------------------------------------------------- admin
 let AD = null;
+const inviteLink = code => location.origin + location.pathname.replace(/index\.html$/, '') + '#k=' + code;
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); toast('Copié'); }
+  catch (e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e2) {} ta.remove(); toast(ok ? 'Copié' : 'Copie impossible sur ce navigateur'); }
+}
 async function viewAdmin() {
   $('#view').innerHTML = `<div class="pad"><h2>Admin</h2><p class="mut">Chargement…</p></div>`;
   try { AD = await call('admin_state'); } catch (e) { if ($('#view')) $('#view').innerHTML = `<div class="pad">${esc(e.message)}</div>`; return; }
   if (S.tab !== 'admin' || !$('#view')) return;
   const a = AD, nm = id => esc((a.players.find(p => p.id === id) || {}).p || '?');
   const split = k => Q[k].o.map((o, i) => `${esc(o)} : ${a.players.filter(p => p.answers[k] === i).length}`).join(' · ');
-  const arg = o => esc(JSON.stringify(o));
+  const arg = o => esc(JSON.stringify(o)), ht = houseTotals(S.st), live = ht.filter(h => h.cnt), gap = live.length ? Math.max(...live.map(h => h.tot)) - Math.min(...live.map(h => h.tot)) : 0;
   let auto = 'désactivé'; if (a.freeze_at) { const d = new Date(a.freeze_at); if (!isNaN(d)) auto = d.toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }); }
   $('#view').innerHTML = `<div class="pad"><h2>Admin</h2>
     <div class="card"><b>Scores ${a.frozen ? 'figés' : 'ouverts'}</b> · figeage automatique : ${esc(auto)}<p></p>
       <button class="btn sm" data-act="adm" data-a="freeze" data-arg="${arg({ on: !a.frozen })}">${a.frozen ? 'Rouvrir le jeu' : 'Figer les scores maintenant'}</button>
       <button class="btn sm sec" data-act="admphotos">Télécharger toutes les photos</button><p></p>
       <span class="mut">Base : ${+a.db_mb} Mo utilisés sur 500.</span> <button class="btn sm ko" data-act="admreset">Remise à zéro</button></div>
+    <div class="card"><h3>Points de maison</h3><p class="mut">Une bonne action, une punition : de −3 à +3, avec un motif que tout le monde lira dans la gazette. Écart actuel entre la première et la dernière maison : ${gap} points.</p>
+      <input type="text" id="hpreason" maxlength="80" placeholder="Motif (ex. : a fait la vaisselle de tout le monde)">
+      ${ht.map((h, i) => `<div class="log"><b>${h.e} ${esc(h.n)}</b> · ${h.tot} (moyenne ${h.avg}${h.b ? `, maison ${h.b > 0 ? '+' : ''}${h.b}` : ''})<br>${[-3, -2, -1, 1, 2, 3].map(d => `<button class="btn sm ${d < 0 ? 'sec' : ''}" data-act="admhp" data-h="${i}" data-d="${d}">${d > 0 ? '+' : '−'}${Math.abs(d)}</button>`).join(' ')}</div>`).join('')}</div>
+    <div class="card"><h3>Liens personnels</h3><p class="mut">Un lien par invité, à envoyer en message privé : il le reconnaît sans prénom à choisir et le reconnecte tout seul. Pour les autres, <a href="affiche.html" target="_blank" rel="noopener" style="color:var(--gold)">l'affiche QR à imprimer</a> mène à l'accueil commun.</p>
+      <button class="btn sm" data-act="admlinks">Copier tous les messages (non inscrits)</button>
+      ${(a.invites || []).map(v => `<div class="log"><b>${esc(v.p)}</b>${v.pris ? ' · ✓ inscrit' : ''}<br><button class="btn sm sec" data-act="admcopy" data-p="${esc(v.p)}" data-c="${esc(v.code)}">Copier le message</button> <a class="btn sm sec" href="https://wa.me/?text=${encodeURIComponent(INVITE_MSG(v.p, inviteLink(v.code)))}" target="_blank" rel="noopener">WhatsApp</a></div>`).join('')}</div>
+    <div class="card"><h3>Gazette (${(a.feed || []).length})</h3><p class="mut">Retirer une ligne l'efface de la gazette, sans changer les points.</p>${(a.feed || []).map(f => `<div class="log">${feedLine(f)} <button class="btn sm sec" data-act="adm" data-a="feed_hide" data-arg="${arg({ id: f.id })}">Retirer</button></div>`).join('') || '<p class="mut">Rien pour l\'instant.</p>'}</div>
     <div class="card"><h3>Pas encore inscrits (${a.missing.length})</h3><p>${a.missing.map(esc).join(', ') || 'Tout le monde est là.'}</p>
       <div class="row"><input type="text" id="addname" maxlength="30" placeholder="Ajouter un invité (prénom)"><button class="btn sm" style="flex:0 0 auto" data-act="admadd">Ajouter</button></div></div>
     <div class="card"><h3>Défis à arbitrer (${a.disputes.length})</h3>${a.disputes.map(d => `<div class="log">${d.status === 'dispute' ? 'Désaccord' : 'Sans résultat depuis 3h'} : ${d.members.map(m => `${nm(m.id)} vote ${m.v ? nm(m.v) : 'rien'}`).join(' ; ')}<br>
@@ -447,7 +532,7 @@ async function viewAdmin() {
     <div class="card"><h3>Répartition des réponses</h3><p class="mut">${split('q1')}</p><p class="mut">${split('q3')}</p></div>
     <div class="card"><h3>Questions bonus du quiz</h3>${a.seeds.map(s => `<div class="log">${esc(s.q)} → <b>${esc(s.a)}</b> <button class="btn sm ${s.on ? '' : 'sec'}" data-act="adm" data-a="seed" data-arg="${arg({ id: s.id, on: !s.on })}">${s.on ? 'Active' : 'Inactive'}</button></div>`).join('')}</div>
     <div class="card"><h3>Joueurs (${a.players.length})</h3>${a.players.map(p => `<div class="log"><b>${esc(p.p)}</b> ${HOUSES[p.h].e} · ${+p.s} pts${p.fails ? ` · ${+p.fails} codes faux` : ''}<br>
-      ${['q5', 'q6'].map(k => `${esc(Q[k].t)} « ${esc(p.answers[k])} » <button class="btn sm sec" data-act="adm" data-a="${p.hidden.includes(k) ? 'unhide' : 'hide'}" data-arg="${arg({ player: p.id, qkey: k })}">${p.hidden.includes(k) ? 'Masquée, réafficher' : 'Masquer du quiz'}</button>`).join('<br>')}<br>
+      ${TXT.map(k => `${esc(Q[k].t)} « ${esc(p.answers[k] ?? '—')} » <button class="btn sm sec" data-act="adm" data-a="${p.hidden.includes(k) ? 'unhide' : 'hide'}" data-arg="${arg({ player: p.id, qkey: k })}">${p.hidden.includes(k) ? 'Masquée, réafficher' : 'Masquer du quiz'}</button>`).join('<br>')}<br>
       <button class="btn sm sec" data-act="admpin" data-id="${esc(p.id)}">Nouveau code</button> <button class="btn sm sec" data-act="adm" data-a="make_admin" data-arg="${arg({ player: p.id })}">Rendre admin</button> <button class="btn sm sec" data-act="admdel" data-id="${esc(p.id)}" data-p="${esc(p.p)}">Supprimer</button></div>`).join('')}</div></div>`;
 }
 
@@ -482,7 +567,7 @@ const ACT = {
   chgselfie: () => { R.change = true; crop.img = null; if (cour) cour.setActive(false); selfieView(); },
   ans: d => { R.answers[d.k] = +d.i; const y = window.scrollY; questionsView(); window.scrollTo(0, y); },
   register: async (d, el) => {
-    const a = R.answers; if (a.q1 == null || a.q3 == null || !(a.q5 || '').trim() || !(a.q6 || '').trim()) return toast('Réponds aux 4 questions');
+    const a = R.answers; if (a.q1 == null || a.q3 == null || TXT.some(k => !(a[k] || '').trim())) return toast('Réponds aux 6 questions');
     el.disabled = true;
     try {
       const r = await rpc('register', { p_prenom: R.prenom, p_pin: R.pin, p_answers: a, p_selfie: R.selfie }, 30000);
@@ -496,14 +581,65 @@ const ACT = {
   },
   tab: d => go(d.t),
   card: d => playerCard(d.id),
-  photoyes: d => act('respond_photo', { p_photo: d.id, p_ok: true }, r => r.status === 'valid' ? `Photo validée ! +${+r.gained} points` : 'Confirmé, on attend les autres'),
+  resume: async (d, el) => {
+    el.disabled = true;
+    try { const r = await rpc('invite', { p_code: INV.code }); if (r.token) await enter(r.token); else { INV.pris = false; welcome(); } }
+    catch (e) { toast(e.message); el.disabled = false; }
+  },
+  answers: () => answersView(),
+  anssave: async (d, el) => {
+    const o = {}; for (const k of TXT) { const v = (AN[k] || '').trim(); if (!v) return toast('Réponds aux 4 questions'); o[k] = v; }
+    el.disabled = true;
+    try { await call('set_answers', { p_answers: o }); toast('Réponses enregistrées'); await backToGame(); } catch (e) { toast(e.message); el.disabled = false; }
+  },
+  msopen: () => { MS.open = true; paintCourList(); },
+  msclose: () => { MS.open = false; paintCourList(); },
+  msguess: async d => {
+    const m = S.st.me.mission; if (MS.busy || !m || !m.id) return; MS.busy = true;
+    try {
+      const r = await call('mission_guess', { p_id: m.id, p_choice: d.id });
+      if (r.correct) { MS.open = false; toast(`Mission accomplie ! +${+r.pts} points`); }
+      else if (r.left > 0) toast(`Ce n'est pas ${P(d.id).p}. Il te reste un essai.`);
+      else { MS.open = false; toast(`Mission ratée : c'était ${P(r.subject).p}.`); }
+      await refresh(true).catch(() => {});
+    } catch (e) { toast(e.message); }
+    MS.busy = false; if (S.tab === 'cour') paintCourList();
+  },
+  gfopen: () => { GF.open = true; GF.sel = null; paintCourList(); },
+  gfclose: () => { GF.open = false; paintCourList(); },
+  gfsel: d => { GF.sel = GF.sel === d.id ? null : d.id; paintCourList(); },
+  gfsend: async () => {
+    const why = (GF.reason || '').trim(); if (!GF.sel || GF.busy) return; if (why.length < 3) return toast('Dis pourquoi, en quelques mots');
+    GF.busy = true; paintCourList();
+    try { const to = P(GF.sel).p; await call('give_gift', { p_to: GF.sel, p_reason: why }); GF.open = false; GF.sel = null; GF.reason = ''; toast(`Cadeau offert à ${to} 🎁`); await refresh(true).catch(() => {}); }
+    catch (e) { toast(e.message); }
+    GF.busy = false; if (S.tab === 'cour') paintCourList();
+  },
+  sky: () => { if (!cour) return; SKY.on = !SKY.on; if (SKY.on) stopDisco(); cour.lookUp(SKY.on); paintCourBtns(); },
+  disco: () => {
+    if (!cour) return toast('La cour 3D n\'est pas chargée');
+    if (DISCO.on) return stopDisco();
+    DISCO.on = true; SKY.on = false; cour.lookUp(false);
+    const ok = musicStart(); cour.setDisco(true, beat); paintCourBtns();
+    toast(ok ? '🪩 Monte le son (et coupe le mode silencieux)' : '🪩 Pas de son sur ce téléphone, mais ça danse');
+  },
+  egg: async () => {
+    if (!S.st || !S.token) return;
+    if (S.st.me.egg) return toast('✨ Orion veille sur le château');
+    try {
+      const r = await call('claim_egg', { p_egg: 'orion' }); await refresh(true).catch(() => {});
+      modal(`<div style="font-size:4rem;line-height:1">✨</div><h2>Tu as trouvé Orion</h2><p style="max-width:420px;text-align:center">${r.pts ? `+${+r.pts} points. ` : ''}La vraie est dehors, au-dessus du château. De nuit (20h à 4h), une photo de groupe prise sous les étoiles rapporte 5 points de plus à chacun : coche « sous Orion » en l'envoyant.</p><p class="mut">Garde le secret. Ou pas.</p>`);
+    } catch (e) { toast(e.message); }
+  },
+  photoyes: d => act('respond_photo', { p_photo: d.id, p_ok: true }, r => r.status === 'valid' ? `Photo validée ! +${+r.gained} points${r.orion ? ' (dont 5 sous Orion ✨)' : ''}` : 'Confirmé, on attend les autres'),
   photono: d => act('respond_photo', { p_photo: d.id, p_ok: false }, 'Photo annulée'),
   phsel: d => { PH.sel.has(d.id) ? PH.sel.delete(d.id) : (PH.sel.size < 3 && PH.sel.add(d.id)); viewPhoto(); },
-  phcancel: () => { PH.full = PH.thumb = null; PH.sel.clear(); viewPhoto(); },
+  phcancel: () => { PH.full = PH.thumb = null; PH.sel.clear(); PH.orion = false; viewPhoto(); },
+  phorion: () => { PH.orion = !PH.orion; viewPhoto(); },
   phsend: async () => {
     if (PH.busy) return; PH.busy = true; viewPhoto();
-    const r = await act('create_photo', { p_members: [...PH.sel], p_thumb: PH.thumb, p_full: PH.full }, 'Envoyé ! Les autres doivent confirmer sur leur téléphone.', 60000);
-    PH.busy = false; if (r) { PH.full = PH.thumb = null; PH.sel.clear(); GA.loaded = false; } if (S.tab === 'photo' && $('#view')) viewPhoto();
+    const r = await act('create_photo', { p_members: [...PH.sel], p_thumb: PH.thumb, p_full: PH.full, p_orion: !!(PH.orion && S.st.me.orion) }, 'Envoyé ! Les autres doivent confirmer sur leur téléphone.', 60000);
+    PH.busy = false; if (r) { PH.full = PH.thumb = null; PH.sel.clear(); PH.orion = false; GA.loaded = false; } if (S.tab === 'photo' && $('#view')) viewPhoto();
   },
   qzans: async d => { if (!QZ.q || QZ.res) return; try { const r = await call('quiz_answer', { p_qid: QZ.q.qid, p_choice: d.id }); QZ.res = { ...r, choice: d.id }; await refresh(true).catch(() => {}); } catch (e) { toast(e.message); QZ.q = null; } if (S.tab === 'quiz') viewQuiz(); },
   qznext: () => { QZ.q = null; QZ.res = null; viewQuiz(); },
@@ -516,6 +652,9 @@ const ACT = {
   gamore: () => viewGalerie(true),
   garefresh: () => { GA.loaded = false; viewGalerie(); },
   adm: async d => { try { await call('admin_action', { p_action: d.a, p_arg: JSON.parse(d.arg || '{}') }); toast('Fait'); await refresh(true).catch(() => {}); if (S.tab === 'admin') viewAdmin(); } catch (e) { toast(e.message); } },
+  admhp: d => { const why = (($('#hpreason') || {}).value || '').trim(); if (why.length < 3) return toast('Donne un motif (3 caractères au moins)'); ACT.adm({ a: 'house_points', arg: JSON.stringify({ house: +d.h, delta: +d.d, reason: why }) }); },
+  admcopy: d => copyText(INVITE_MSG(d.p, inviteLink(d.c))),
+  admlinks: () => { const l = ((AD && AD.invites) || []).filter(v => !v.pris); if (!l.length) return toast('Tout le monde est inscrit'); copyText(l.map(v => INVITE_MSG(v.p, inviteLink(v.code))).join('\n\n')); },
   admadd: () => { const v = ($('#addname').value || '').trim(); if (v) ACT.adm({ a: 'roster_add', arg: JSON.stringify({ prenom: v }) }); },
   admreset: () => { if (prompt('Remettre TOUS les scores à zéro et supprimer photos, défis et quiz ? C\'est irréversible. Tape RESET pour confirmer :') === 'RESET') ACT.adm({ a: 'reset_scores' }); },
   admpin: d => { const pin = prompt('Nouveau code à 4 chiffres pour ce joueur :'); if (pin) ACT.adm({ a: 'reset_pin', arg: JSON.stringify({ player: d.id, pin }) }); },
@@ -561,8 +700,8 @@ async function refresh(force) {
   }
   if (!$('#top') || (same && !fresh && !force)) return;
   paintChrome();
-  if (cour) cour.update(st.players, S.selfies, st.me.id);
-  if (S.tab === 'cour') paintCourList(); else if (S.tab === 'defi') viewDefi(); else if (S.tab === 'photo' && !PH.busy) viewPhoto();
+  if (cour) cour.update(st.players, S.selfies, st.me.id, st.hb);
+  if (S.tab === 'cour') { if (!GF.open && !MS.open) paintCourList(); } else if (S.tab === 'defi') viewDefi(); else if (S.tab === 'photo' && !PH.busy) viewPhoto();
 }
 async function enter(token) {
   S.token = token; store.set('evp_token', token); stopHall();
@@ -575,7 +714,7 @@ function poll() {
 }
 setInterval(poll, 12000);
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if (cour) cour.setActive(false); return; }
+  if (document.hidden) { stopDisco(); if (cour) cour.setActive(false); return; }
   if (S.token && S.st) { poll(); if (S.tab === 'cour' && $('#courSlot')) mountCour(); }
 });
 
@@ -597,6 +736,60 @@ function debugPanel() {
   });
 }
 
-loadCache();
-if (S.token) enter(S.token).catch(e => { if (S.token) app.innerHTML = `<div class="pad"><h1>EVP</h1><div class="card">${esc(e.message)}<br><br><button class="btn" data-act="reload">Réessayer</button></div></div>`; });
-else welcome();
+// ----------------------------------------------------------------- musique du mode disco
+// Une boucle synthétisée par le téléphone (120 battements par minute) : aucun fichier, aucun morceau existant.
+const MU = { ctx: null, out: null, timer: 0, next: 0, step: 0, t0: 0, on: false, noise: null };
+const BASS = [55, 43.65, 65.41, 49], CHORD = [[220, 261.63, 329.63], [174.61, 220, 261.63], [261.63, 329.63, 392], [196, 246.94, 293.66]];
+function musicStart() {
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+  try {
+    const c = MU.ctx || (MU.ctx = new AC()); if (c.state === 'suspended') c.resume();
+    if (!MU.out) {
+      const comp = c.createDynamicsCompressor(); MU.out = c.createGain(); MU.out.connect(comp); comp.connect(c.destination);
+      const n = c.createBuffer(1, c.sampleRate * 0.4, c.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; MU.noise = n;
+    }
+    MU.out.gain.cancelScheduledValues(c.currentTime); MU.out.gain.setValueAtTime(0.0001, c.currentTime); MU.out.gain.exponentialRampToValueAtTime(0.85, c.currentTime + 0.4);
+    MU.t0 = MU.next = c.currentTime + 0.1; MU.step = 0; MU.on = true;
+    clearInterval(MU.timer); MU.timer = setInterval(musicSched, 50); musicSched(); return true;
+  } catch (e) { MU.on = false; return false; }
+}
+function musicStop() {
+  clearInterval(MU.timer); MU.timer = 0; if (!MU.on) return; MU.on = false;
+  try { const c = MU.ctx; MU.out.gain.cancelScheduledValues(c.currentTime); MU.out.gain.setValueAtTime(MU.out.gain.value, c.currentTime); MU.out.gain.linearRampToValueAtTime(0.0001, c.currentTime + 0.25); } catch (e) {}
+}
+const beat = () => (MU.on && MU.ctx ? Math.max(0, (MU.ctx.currentTime - MU.t0) / 0.5) : performance.now() / 500);
+function musicSched() {
+  const c = MU.ctx; if (!MU.on || !c) return;
+  const env = (g, t, peak, dur) => { g.gain.setValueAtTime(peak, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); };
+  const osc = (type, f, t, dur, peak, lp) => {
+    const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); env(g, t, peak, dur);
+    if (lp) { const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.setValueAtTime(lp, t); fl.frequency.exponentialRampToValueAtTime(lp * 0.35, t + dur); o.connect(fl); fl.connect(g); } else o.connect(g);
+    g.connect(MU.out); o.start(t); o.stop(t + dur + 0.03); return o;
+  };
+  const noise = (t, dur, peak, type, f) => { const s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); s.buffer = MU.noise; fl.type = type; fl.frequency.value = f; env(g, t, peak, dur); s.connect(fl); fl.connect(g); g.connect(MU.out); s.start(t); s.stop(t + dur + 0.03); };
+  while (MU.next < c.currentTime + 0.2) {
+    const t = MU.next, k = MU.step % 16, bar = Math.floor(MU.step / 16) % 4;
+    if (k % 4 === 0) { const o = osc('sine', 150, t, 0.32, 1.0); o.frequency.exponentialRampToValueAtTime(42, t + 0.13); }          // grosse caisse sur chaque temps
+    if (k === 4 || k === 12) noise(t, 0.16, 0.42, 'bandpass', 1700);                                                             // claquement de mains
+    if (k % 2 === 1) noise(t, 0.035, 0.13, 'highpass', 8000); if (k % 4 === 2) noise(t, 0.14, 0.2, 'highpass', 7000);            // charleston, ouvert sur le contretemps
+    if (k % 2 === 0) osc('sawtooth', BASS[bar] * (k % 4 === 2 ? 2 : 1), t, 0.2, 0.36, 520);                                       // basse à l'octave
+    if (k === 3 || k === 6 || k === 11 || k === 14) for (const f of CHORD[bar]) osc('sawtooth', f, t, 0.18, 0.07, 2400);          // accords à contretemps
+    MU.next += 0.125; MU.step++;
+  }
+}
+
+// ----------------------------------------------------------------- démarrage
+async function boot() {
+  loadCache();
+  if (S.token) {
+    try { await enter(S.token); return; }
+    catch (e) { if (S.token) { app.innerHTML = `<div class="pad"><h1>EVP</h1><div class="card">${esc(e.message)}<br><br><button class="btn" data-act="reload">Réessayer</button></div></div>`; return; } }
+    return;   // session expirée : l'accueil est déjà affiché, avec le bandeau du lien personnel s'il y en a un
+  }
+  if (INV.code) {   // lien personnel : un invité déjà inscrit rentre directement
+    try { const r = await rpc('invite', { p_code: INV.code }); INV.p = r.p; INV.pris = !!r.pris; if (r.token) { await enter(r.token); return; } }
+    catch (e) { if (/Lien inconnu/.test(e.message)) { INV.code = null; store.set('evp_code', null); } if (S.token) { S.token = null; store.set('evp_token', null); } }
+  }
+  welcome();
+}
+boot();
