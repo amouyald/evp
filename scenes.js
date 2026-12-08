@@ -1,43 +1,15 @@
-// La cour du château : chaque joueur est un pantin articulé avec son selfie sur la tête.
-import * as THREE from 'three';
+// Les scènes 3D : la cour du château (classement) et le hall d'entrée (accueil).
+import * as THREE from './vendor/three.module.min.js';
 
 const HX = [-7.8, -2.6, 2.6, 7.8];
+const L = c => new THREE.MeshLambertMaterial({ color: c });
 
-export function createCour(canvas, houses, onPick) {
-  let renderer;
-  try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  } catch (e) { return null; }
-  let ratio = Math.min(window.devicePixelRatio || 1, 2);
-  renderer.setPixelRatio(ratio);
-  const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0x3a2f55, 34, 95);
-  const cam = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
-  const orbit = { theta: 0, phi: 1.14, r: 27, auto: true, tx: 0, ty: 4.5 };
-
-  scene.add(new THREE.HemisphereLight(0xb9a8ff, 0x2a3320, 1.25));
-  const sun = new THREE.DirectionalLight(0xffb86b, 2.3); sun.position.set(-14, 9, 16); scene.add(sun);
-  const glow = new THREE.PointLight(0xffc86b, 60, 40); glow.position.set(0, 5, -6); scene.add(glow);
-
-  // sol, étoiles
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 48), new THREE.MeshLambertMaterial({ color: 0x2c4a2c }));
-  ground.rotation.x = -Math.PI / 2; scene.add(ground);
-  const gravel = new THREE.Mesh(new THREE.CircleGeometry(19, 48), new THREE.MeshLambertMaterial({ color: 0x8a7a5e }));
-  gravel.rotation.x = -Math.PI / 2; gravel.position.y = 0.01; scene.add(gravel);
-  const sp = [];
-  for (let i = 0; i < 140; i++) {
-    const a = Math.random() * Math.PI * 2, e = Math.random() * 0.9 + 0.5, R = 90;
-    sp.push(Math.cos(a) * Math.cos(e) * R, Math.sin(e) * R, Math.sin(a) * Math.cos(e) * R);
-  }
-  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
-  scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.45, fog: false })));
-
+function buildChateau() {
   // château de Tharoiseau : corps de logis en pierre blonde, toit d'ardoise à la Mansart avec lucarnes,
   // pavillon d'angle à gauche, tour ronde en poivrière à droite, volets gris-bleu.
-  const L = c => new THREE.MeshLambertMaterial({ color: c });
   const stone = L(0xe0bd82), stone2 = L(0xcfa86c), band = L(0xf0dcae), slate = L(0x3f4658), slate2 = L(0x4b3b3f), brick = L(0xa85a3e), shut = L(0x9fb4c2), frameM = L(0xf4ead2);
   const lit = new THREE.MeshBasicMaterial({ color: 0xffd98a }), unlit = new THREE.MeshBasicMaterial({ color: 0x2c3550 });
-  const chateau = new THREE.Group(); chateau.position.set(0, 0, -17); chateau.scale.setScalar(0.92); scene.add(chateau);
+  const chateau = new THREE.Group();
   const box = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); chateau.add(o); return o; };
   const frustum = (w, d, h, k, m, x, y, z) => { // toit : base w×d, sommet réduit du facteur k
     const g = new THREE.CylinderGeometry(k * Math.SQRT1_2, Math.SQRT1_2, h, 4, 1); g.rotateY(Math.PI / 4);
@@ -86,6 +58,10 @@ export function createCour(canvas, houses, onPick) {
   // petite échauguette au pied de la façade
   const eg = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 2.2, 12), stone); eg.position.set(4.6, 1.1, D / 2 + 0.5); chateau.add(eg);
   const egc = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.1, 12), slate2); egc.position.set(4.6, 2.75, D / 2 + 0.5); chateau.add(egc);
+  return chateau;
+}
+
+function buildPark(scene) {
   // haies, arbres, et la colline de Vézelay au loin
   const hedge = L(0x2f5a2a);
   for (const sx of [-1, 1]) { const h = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.3, 16), hedge); h.position.set(sx * 15.5, 0.65, -6); scene.add(h); }
@@ -96,6 +72,38 @@ export function createCour(canvas, houses, onPick) {
   const hill = new THREE.Mesh(new THREE.SphereGeometry(30, 24, 12), far); hill.scale.set(1.7, 0.42, 0.6); hill.position.set(-34, -2, -78); scene.add(hill);
   const bas = new THREE.Mesh(new THREE.BoxGeometry(5, 2.4, 1.5), far); bas.position.set(-34, 11.2, -78); scene.add(bas);
   const bt = new THREE.Mesh(new THREE.BoxGeometry(1.3, 4.6, 1.3), far); bt.position.set(-36.2, 12.6, -78); scene.add(bt);
+}
+
+export function createCour(canvas, houses, onPick) {
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  } catch (e) { return null; }
+  let ratio = Math.min(window.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(ratio);
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0x3a2f55, 34, 95);
+  const cam = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
+  const orbit = { theta: 0, phi: 1.14, r: 27, auto: true, tx: 0, ty: 5.4 };
+
+  scene.add(new THREE.HemisphereLight(0xb9a8ff, 0x2a3320, 1.25));
+  const sun = new THREE.DirectionalLight(0xffb86b, 2.3); sun.position.set(-14, 9, 16); scene.add(sun);
+  const glow = new THREE.PointLight(0xffc86b, 60, 40); glow.position.set(0, 5, -6); scene.add(glow);
+
+  // sol, étoiles
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 48), new THREE.MeshLambertMaterial({ color: 0x2c4a2c }));
+  ground.rotation.x = -Math.PI / 2; scene.add(ground);
+  const gravel = new THREE.Mesh(new THREE.CircleGeometry(19, 48), new THREE.MeshLambertMaterial({ color: 0x8a7a5e }));
+  gravel.rotation.x = -Math.PI / 2; gravel.position.y = 0.01; scene.add(gravel);
+  const sp = [];
+  for (let i = 0; i < 140; i++) {
+    const a = Math.random() * Math.PI * 2, e = Math.random() * 0.9 + 0.5, R = 90;
+    sp.push(Math.cos(a) * Math.cos(e) * R, Math.sin(e) * R, Math.sin(a) * Math.cos(e) * R);
+  }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+  scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.45, fog: false })));
+
+  const chateau = buildChateau(); chateau.position.set(0, 0, -17); chateau.scale.setScalar(0.92); scene.add(chateau); buildPark(scene);
 
   // bannières des maisons
   const banners = houses.map((h, i) => {
@@ -155,6 +163,7 @@ export function createCour(canvas, houses, onPick) {
   }
 
   function update(players, selfies, meId) {
+    if (fontsDirty) { fontsDirty = false; for (const u of puppets.values()) u.txt = ''; banners.forEach(b => { b.text = ''; }); }
     const max = Math.max(1, ...players.map(p => p.s));
     const seen = new Set();
     const byHouse = [[], [], [], []];
@@ -217,11 +226,16 @@ export function createCour(canvas, houses, onPick) {
     renderer.setSize(w, h, false); cam.aspect = w / h;
     orbit.rMin = w < h ? 1.12 : 0.9; cam.updateProjectionMatrix();
   }
-  new ResizeObserver(resize).observe(canvas); resize();
+  const ro = new ResizeObserver(resize); ro.observe(canvas); resize();
+  let lost = false, fontsDirty = false;
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; });
+  canvas.addEventListener('webglcontextrestored', () => { lost = false; });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { fontsDirty = true; });
 
   let active = false, raf = 0, last = 0, frames = 0, slow = 0;
   function frame(ts) {
     raf = active ? requestAnimationFrame(frame) : 0;
+    if (!ptrs.size && ts - last < 30) return; // 30 images/s au repos, 60 pendant qu'on fait tourner la cour
     const dt = Math.min(0.05, (ts - last) / 1000 || 0.016); last = ts; const t = ts / 1000;
     // garde-fou performance : on baisse la résolution si le téléphone rame
     frames++; if (dt > 0.045) slow++;
@@ -251,5 +265,131 @@ export function createCour(canvas, houses, onPick) {
   return {
     update,
     setActive(on) { if (on === active) return; active = on; if (on) { resize(); raf = requestAnimationFrame(frame); } else if (raf) cancelAnimationFrame(raf); },
+    isLost: () => lost,
+    dispose() { active = false; if (raf) cancelAnimationFrame(raf); ro.disconnect(); renderer.dispose(); },
+  };
+}
+
+function skyTexture() {
+  const c = document.createElement('canvas'); c.width = 4; c.height = 256;
+  const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
+  gr.addColorStop(0, '#141a3c'); gr.addColorStop(0.45, '#4a3566'); gr.addColorStop(0.8, '#c7734f'); gr.addColorStop(1, '#f0b068');
+  g.fillStyle = gr; g.fillRect(0, 0, 4, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+// Le hall d'entrée (page d'accueil) : on arrive devant le château au crépuscule, on entre,
+// puis on monte le grand escalier entre les portraits des invités, jusqu'au grand cadre du palier.
+// portraits : [{ name, cv }] (canvas dessinés par l'app, partagés avec la liste HTML) ; big : canvas du grand cadre.
+export function createHall(canvas, portraits, big, onPick) {
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch (e) { return null; }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const cam = new THREE.PerspectiveCamera(62, 1, 0.1, 220);
+  const veil = document.createElement('div'); veil.className = 'veil'; canvas.after(veil);
+
+  // dehors
+  const ext = new THREE.Scene(); ext.background = skyTexture(); ext.fog = new THREE.Fog(0x4a3566, 40, 120);
+  ext.add(new THREE.HemisphereLight(0xb9a8ff, 0x2a3320, 1.25));
+  const sun = new THREE.DirectionalLight(0xffb86b, 2.3); sun.position.set(-14, 9, 16); ext.add(sun);
+  const lawn = new THREE.Mesh(new THREE.CircleGeometry(70, 40), L(0x2c4a2c)); lawn.rotation.x = -Math.PI / 2; ext.add(lawn);
+  const path = new THREE.Mesh(new THREE.PlaneGeometry(5, 46), L(0x8a7a5e)); path.rotation.x = -Math.PI / 2; path.position.set(0, 0.01, 8); ext.add(path);
+  const ch = buildChateau(); ch.position.set(0, 0, -17); ch.scale.setScalar(0.92); ext.add(ch); buildPark(ext);
+
+  // dedans
+  const hall = new THREE.Scene(); hall.background = new THREE.Color(0x140d08); hall.fog = new THREE.Fog(0x140d08, 7, 30);
+  hall.add(new THREE.HemisphereLight(0xffe6c4, 0x2a1a10, 1.0));
+  const lamp = new THREE.PointLight(0xffc27a, 40, 18, 1.5); hall.add(lamp);
+  const SD = 0.42, SR = 0.2, N = 36, SW = 5.2, LEN = N * SD, TOP = N * SR;
+  const stairY = z => Math.min(N, Math.max(0, -z / SD)) * SR;
+  const stoneM = L(0xd9cdb6), redM = L(0x8e1f2b), wallM = L(0x25483c), woodM = L(0x4a3020);
+  const goldM = new THREE.MeshStandardMaterial({ color: 0xd9b45a, metalness: 0.7, roughness: 0.35, emissive: 0x3a2a08 });
+  const m4 = new THREE.Matrix4();
+  const steps = new THREE.InstancedMesh(new THREE.BoxGeometry(SW, SR, SD), stoneM, N);
+  const runner = new THREE.InstancedMesh(new THREE.BoxGeometry(2.3, SR + 0.02, SD + 0.02), redM, N);
+  for (let i = 0; i < N; i++) {
+    m4.makeTranslation(0, (i + 0.5) * SR, -(i + 0.5) * SD); steps.setMatrixAt(i, m4);
+    m4.makeTranslation(0, (i + 0.5) * SR + 0.012, -(i + 0.5) * SD + 0.012); runner.setMatrixAt(i, m4);
+  }
+  hall.add(steps, runner);
+  const slab = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); hall.add(o); return o; };
+  slab(SW + 1, 0.2, 10, L(0x6d5a48), 0, -0.1, 5); slab(2.3, 0.02, 10, redM, 0, 0.012, 5);
+  slab(SW + 1, 0.2, 6, stoneM, 0, TOP - 0.1, -LEN - 3); slab(2.3, 0.02, 6, redM, 0, TOP + 0.012, -LEN - 3);
+  const hyp = Math.hypot(LEN, TOP), ang = Math.atan2(TOP, LEN);
+  for (const s of [-1, 1]) {
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(44, 26), wallM); w.position.set(s * (SW / 2 + 0.3), 10, -8); w.rotation.y = -s * Math.PI / 2; hall.add(w);
+    slab(0.08, 1.15, hyp, woodM, s * (SW / 2 + 0.26), TOP / 2 + 0.55, -LEN / 2).rotation.x = ang;
+    slab(0.09, 0.09, hyp, goldM, s * (SW / 2 + 0.2), TOP / 2 + 1.17, -LEN / 2).rotation.x = ang;
+  }
+  const endW = new THREE.Mesh(new THREE.PlaneGeometry(SW + 1, 18), wallM); endW.position.set(0, TOP + 7, -LEN - 6); hall.add(endW);
+  // lustres
+  const bulbM = new THREE.MeshBasicMaterial({ color: 0xffe6a8 });
+  for (const z of [-3.5, -10.5]) {
+    const g = new THREE.Group(); g.position.set(0, stairY(z) + 5.3, z); hall.add(g);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.05, 8, 24), goldM); ring.rotation.x = Math.PI / 2; g.add(ring);
+    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 5, 5), goldM); chain.position.y = 2.5; g.add(chain);
+    for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), bulbM); b.position.set(Math.cos(i * 1.047) * 0.75, 0.12, Math.sin(i * 1.047) * 0.75); g.add(b); }
+  }
+  // les portraits, en quinconce le long de la montée
+  const picks = [], byName = new Map(), an = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  const pg = new THREE.PlaneGeometry(1.02, 1.355);
+  portraits.forEach((p, i) => {
+    const s = i % 2 ? 1 : -1, k = Math.floor(i / 2), z = -1.0 - k * 1.1;
+    const tex = new THREE.CanvasTexture(p.cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = an;
+    const m = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ map: tex }));
+    m.position.set(s * (SW / 2 + 0.26), stairY(z) + 2.25 + (k % 2 ? 0.14 : -0.1), z); m.rotation.y = -s * Math.PI / 2; m.userData.name = p.name;
+    hall.add(m); picks.push(m); byName.set(p.name, tex);
+  });
+  const bigT = new THREE.CanvasTexture(big); bigT.colorSpace = THREE.SRGBColorSpace;
+  const bigM = new THREE.Mesh(new THREE.PlaneGeometry(2.26, 3.0), new THREE.MeshBasicMaterial({ map: bigT })); bigM.position.set(0, TOP + 2.9, -LEN - 5.95); hall.add(bigM);
+
+  function resize() {
+    const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
+    renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix();
+  }
+  const ro = new ResizeObserver(resize); ro.observe(canvas); resize();
+
+  // toucher un portrait = choisir ce prénom
+  const ray = new THREE.Raycaster(), v2 = new THREE.Vector2(); let down = null, inside = false;
+  canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+  canvas.addEventListener('pointerup', e => {
+    if (!down || !inside || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 10) return;
+    const r = canvas.getBoundingClientRect(); v2.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(v2, cam); const h = ray.intersectObjects(picks);
+    if (h.length && onPick) onPick(h[0].object.userData.name);
+  });
+
+  const T_EXT = 4.4, T_UP = 15, T_HOLD = 2.8, FADE = 0.55, TOTAL = T_EXT + T_UP + T_HOLD;
+  const still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const ease = x => x * x * (3 - 2 * x), lerp = (a, b, t) => a + (b - a) * t;
+  const A = new THREE.Vector3(5, 3.4, 30), B = new THREE.Vector3(0, 1.7, -10.6);
+  let raf = 0, t0 = 0, alive = true, veilNow = -1;
+  function frame(ts) {
+    if (!alive) return; raf = requestAnimationFrame(frame);
+    if (!t0) t0 = ts;
+    const t = still ? T_EXT + T_UP * 0.35 : ((ts - t0) / 1000) % TOTAL; let fade = 0;
+    if (t < T_EXT) {
+      inside = false; const u = ease(t / T_EXT);
+      cam.position.lerpVectors(A, B, u); cam.lookAt(0, lerp(5, 1.3, u), -14.2);
+      fade = Math.max(1 - t / FADE, (t - (T_EXT - FADE)) / FADE, 0);
+      renderer.render(ext, cam);
+    } else {
+      inside = true; const tt = t - T_EXT, u = Math.min(1, tt / T_UP), e = ease(u), hold = Math.max(0, tt - T_UP) / T_HOLD;
+      const z = lerp(5.4, -LEN - 0.8, e) - hold * 0.5, sway = Math.sin(e * Math.PI * 5) * Math.sin(Math.PI * e), yaw = sway * 0.66;
+      const y = stairY(z) + 1.65 + (u < 1 ? Math.sin(tt * 5.4) * 0.02 : 0);
+      cam.position.set(-sway * 0.6, y, z);
+      const tz = z - Math.cos(yaw) * 4.5;
+      cam.lookAt(cam.position.x + Math.sin(yaw) * 4.5, lerp(stairY(tz) + 2.0, TOP + 1.9, ease(Math.max(0, (u - 0.82) / 0.18))), tz);
+      lamp.position.set(cam.position.x, y + 0.4, z);
+      fade = still ? 0 : Math.max(1 - tt / FADE, (tt - (T_UP + T_HOLD - FADE)) / FADE, 0);
+      renderer.render(hall, cam);
+    }
+    fade = Math.min(1, Math.round(fade * 50) / 50);
+    if (fade !== veilNow) { veilNow = fade; veil.style.opacity = fade; }
+  }
+  raf = requestAnimationFrame(frame);
+  return {
+    touch(name) { const t = byName.get(name); if (t) t.needsUpdate = true; },
+    dispose() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); veil.remove(); renderer.dispose(); if (renderer.forceContextLoss) renderer.forceContextLoss(); },
   };
 }
