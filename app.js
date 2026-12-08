@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '3';
+const V = '4';
 
 const HOUSES = [
   { n: 'La Chasse', e: '🦌', c: '#c8443a', d: 'Les compétiteurs. Un billard, un adversaire, et la nuit est réussie.' },
@@ -20,6 +20,7 @@ const Q = {
   q5: { t: 'Ton tout premier job ?' },
   q6: { t: 'Ton talent caché ou inutile ?' },
 };
+const COUR = ['👑 Sa Majesté', '⚔️ Chevalier', '🃏 Bouffon', '🛎️ Valet'];
 const HOOK = 'La vie pro de David est enterrée. Reste à savoir qui hérite du château.';
 const TITRES = ['Altesse de la Raclette', 'Majesté du Dancefloor', 'Éminence du Bourguignon', 'Excellence du Ping-Pong', 'Légende du Billard', 'Gloire de la Pétanque',
   'Terreur du Mario Kart', 'Mystère du Grenier', 'Mémoire de la Cave', 'Âme de la Flambée', 'Sentinelle de la Pizza de 3h', 'Sommité de l\'Apéro', 'Autorité du Champagne',
@@ -331,15 +332,15 @@ function paintCourList() {
   let fz = '';
   if (st.frozen) fz = 'Les scores sont figés. Rendez-vous au brunch pour le verdict.';
   else if (st.freeze_at) { const d = new Date(st.freeze_at); if (!isNaN(d)) fz = `Les scores seront figés ${d.toLocaleDateString('fr-FR', { weekday: 'long' })} à ${d.getHours()}h${String(d.getMinutes()).padStart(2, '0')}.`; }
-  el.innerHTML = `<p class="mut">Glisse pour tourner autour de la cour, touche un pantin pour voir qui c'est. Plus le socle est haut, plus le score est élevé.</p>
+  el.innerHTML = `<p class="mut">Glisse pour tourner autour de la cour, touche un pantin pour voir qui c'est. Plus le socle est haut, plus le score est élevé. Le premier porte la couronne, suivi de sa cour : chevalier, bouffon, valet.</p>
     <div class="houses">${hs.map(h => `<div class="house" style="--hc:${h.c}">${h.e}<b>${h.avg}</b><span>${h.cnt ? h.cnt + ' joueur' + (h.cnt > 1 ? 's' : '') : 'vide'}<br>${esc(h.n)}</span></div>`).join('')}</div>
     <p class="mut">Score d'une maison = moyenne des points de ses membres. ${esc(fz)}</p>
-    ${st.players.map((p, i) => `<div class="rank ${p.id === st.me.id ? 'me' : ''}" style="--hc:${HOUSES[p.h].c}" data-act="card" data-id="${esc(p.id)}"><i>${i + 1}</i>${img(p.id)}<span>${esc(p.p)} ${HOUSES[p.h].e}</span><b>${+p.s}</b></div>`).join('')}
+    ${st.players.map((p, i) => `<div class="rank ${p.id === st.me.id ? 'me' : ''}" style="--hc:${HOUSES[p.h].c}" data-act="card" data-id="${esc(p.id)}"><i>${i + 1}</i>${img(p.id)}<span>${esc(p.p)} ${HOUSES[p.h].e}${i < 4 && p.s > 0 ? `<small>${COUR[i]}</small>` : ''}</span><b>${+p.s}</b></div>`).join('')}
     <p></p><div class="row"><button class="btn sec sm" data-act="chgselfie">Refaire mon selfie</button><button class="btn sec sm" data-act="logout">Me déconnecter</button></div>`;
 }
 function playerCard(id) {
   const p = P(id), h = HOUSES[p.h], rank = S.st.players.findIndex(x => x.id === id) + 1;
-  modal(`<div class="face big" style="--hc:${h.c}">${img(id)}</div><h2>${esc(p.p)}</h2><span class="chip" style="--hc:${h.c}">${h.e} ${esc(h.n)}</span><p>${+p.s} points · ${rank}ᵉ</p>`);
+  modal(`<div class="face big" style="--hc:${h.c}">${img(id)}</div><h2>${esc(p.p)}</h2><span class="chip" style="--hc:${h.c}">${h.e} ${esc(h.n)}</span><p>${rank <= 4 && p.s > 0 ? COUR[rank - 1] + ' · ' : ''}${+p.s} points · ${rank}ᵉ</p>`);
 }
 function modal(html) {
   const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = html + `<button class="btn sec" style="max-width:240px">Fermer</button>`;
