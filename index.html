@@ -103,12 +103,22 @@ table{width:100%;border-collapse:collapse;font-size:.8rem}td,th{padding:5px 4px;
 a.btn{text-decoration:none}
 .house em{font-style:normal;font-weight:700}
 .modal{overflow-y:auto}
+.btbar{height:10px;border-radius:99px;background:var(--bg2);border:1px solid var(--line);overflow:hidden;margin:6px 0 12px}
+.btbar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--ko),var(--gold));transition:width .2s linear}
+.btchip{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center;font-weight:700}
+.btchip.ok{border-color:var(--ok);color:var(--ok)}
+.btmsg{min-height:1.4em;font-weight:700;color:var(--gold);margin:.5em 0}
+#btin{font-size:1.2rem}#btin:disabled{opacity:.6}
+#btmic.on{background:var(--ko);color:#fff;border-color:var(--ko)}
+.btrev{display:flex;gap:14px;align-items:center;border-color:var(--gold)}.btrev img{width:112px;height:112px;border-radius:10px;object-fit:cover;flex:0 0 auto}.btrev p{margin:0;color:var(--gold);font-size:1.1rem}
+select,textarea{width:100%;background:var(--bg2);border:1px solid var(--line);color:var(--txt);border-radius:12px;padding:11px 8px;font:inherit}
+nav.tabs button{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <div id="app"><div class="pad"><h1>EVP</h1><p class="mut">Chargement…</p></div></div>
 <div id="toast"></div>
-<script type="module" src="app.js?v=5"></script>
+<script type="module" src="app.js?v=6"></script>
 </body>
 </html>

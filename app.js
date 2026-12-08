@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '5';
+const V = '6';
 
 const HOUSES = [
   { n: 'La Chasse', e: '🦌', c: '#c8443a', d: 'Les compétiteurs. Un billard, un adversaire, et la nuit est réussie.' },
@@ -70,7 +70,7 @@ async function act(fn, args, okMsg, ms) {
   try { const r = await call(fn, args, ms); if (okMsg) toast(typeof okMsg === 'function' ? okMsg(r) : okMsg); await refresh(true).catch(() => {}); return r; }
   catch (e) { toast(e.message); return null; }
 }
-function logout() { S.token = null; store.set('evp_token', null); S.st = null; stopDisco(); if (cour) cour.setActive(false); welcome(); }
+function logout() { S.token = null; store.set('evp_token', null); S.st = null; stopDisco(); stopBT(); if (cour) cour.setActive(false); welcome(); }
 
 // La 3D est chargée à part : si elle ne se charge pas, tout le reste du jeu marche quand même.
 let mod3d = null;
@@ -313,6 +313,7 @@ function paintChrome() {
   $('#top').innerHTML = `${img(me.id)}<div><b>${esc(me.p)}</b><br><span class="chip" style="--hc:${h.c}">${h.e} ${esc(h.n)}</span></div>
     <div class="sc">${+me.s}<small>${rank}ᵉ sur ${st.players.length}${st.frozen ? ' · figé' : ''}${S.offline ? ' · hors ligne' : ''}</small></div>`;
   const tabs = [['cour', '🏰', 'Cour', 0], ['photo', '📸', 'Photo', n.ph], ['quiz', '❓', 'Quiz', 0], ['defi', '⚔️', 'Défi', n.du], ['galerie', '🖼️', 'Galerie', 0]];
+  if (st.bt || S.tab === 'bt') tabs.push(['bt', '🎵', 'Blind test', 0]);
   if (st.me.admin) tabs.push(['admin', '🛠️', 'Admin', 0]);
   $('#tabs').innerHTML = tabs.map(t => `<button class="${S.tab === t[0] ? 'on' : ''}" data-act="tab" data-t="${t[0]}"><b>${t[1]}</b>${t[2]}${t[3] ? `<span class="dot">${t[3]}</span>` : ''}</button>`).join('');
   paintAlerts();
@@ -321,6 +322,7 @@ function paintAlerts() {
   const st = S.st, me = st.me.id, n = todo(st); let h = '';
   const miss = TXT.filter(k => !((st.me.answers || {})[k] || '').trim()).length;
   if (miss && !st.frozen) h += `<button class="btn sm" style="width:100%;margin-bottom:8px" data-act="answers">🆕 ${miss} nouvelle${miss > 1 ? 's' : ''} question${miss > 1 ? 's' : ''} pour toi</button>`;
+  if (st.bt && S.tab !== 'bt') h += `<button class="btn sm" style="width:100%;margin-bottom:8px" data-act="tab" data-t="bt">🎵 Blind test en cours (${esc(st.bt.name)}) : viens jouer</button>`;
   if (S.tab !== 'photo' && n.ph) h += `<button class="btn sm" style="width:100%;margin-bottom:8px" data-act="tab" data-t="photo">📸 ${n.ph} photo${n.ph > 1 ? 's' : ''} à confirmer</button>`;
   if (S.tab !== 'defi' && n.du) h += `<button class="btn sm" style="width:100%;margin-bottom:8px" data-act="tab" data-t="defi">⚔️ ${n.du} défi${n.du > 1 ? 's' : ''} t'attend${n.du > 1 ? 'ent' : ''}</button>`;
   for (const p of (S.tab === 'photo' ? st.photos : [])) {
@@ -338,11 +340,12 @@ function paintAlerts() {
   }
   $('#alerts').innerHTML = h;
 }
-function go(tab) { S.tab = tab; paintChrome(); render(); }
+function go(tab) { S.tab = tab; paintChrome(); render(); poll(); }
 function render() {
   if (S.tab !== 'cour') stopDisco();
+  if (S.tab !== 'bt') stopBT();
   if (cour) cour.setActive(S.tab === 'cour' && !document.hidden);
-  ({ cour: viewCour, photo: viewPhoto, quiz: viewQuiz, defi: viewDefi, galerie: viewGalerie, admin: viewAdmin }[S.tab] || viewCour)();
+  ({ cour: viewCour, photo: viewPhoto, quiz: viewQuiz, defi: viewDefi, galerie: viewGalerie, admin: viewAdmin, bt: viewBT }[S.tab] || viewCour)();
 }
 async function backToGame() { shell(); await refresh(true).catch(() => {}); if ($('#top') && S.st) { paintChrome(); render(); } }
 
@@ -516,6 +519,7 @@ async function viewAdmin() {
       <button class="btn sm" data-act="adm" data-a="freeze" data-arg="${arg({ on: !a.frozen })}">${a.frozen ? 'Rouvrir le jeu' : 'Figer les scores maintenant'}</button>
       <button class="btn sm sec" data-act="admphotos">Télécharger toutes les photos</button><p></p>
       <span class="mut">Base : ${+a.db_mb} Mo utilisés sur 500.</span> <button class="btn sm ko" data-act="admreset">Remise à zéro</button></div>
+    <div class="card"><h3>🎵 Blind test</h3><p class="mut">Préparer une playlist, lancer une partie, passer les morceaux : tout se fait dans la régie.</p><button class="btn sm" data-act="tab" data-t="bt">Ouvrir la régie du blind test</button></div>
     <div class="card"><h3>Points de maison</h3><p class="mut">Une bonne action, une punition : de −3 à +3, avec un motif que tout le monde lira dans la gazette. Écart actuel entre la première et la dernière maison : ${gap} points.</p>
       <input type="text" id="hpreason" maxlength="80" placeholder="Motif (ex. : a fait la vaisselle de tout le monde)">
       ${ht.map((h, i) => `<div class="log"><b>${h.e} ${esc(h.n)}</b> · ${h.tot} (moyenne ${h.avg}${h.b ? `, maison ${h.b > 0 ? '+' : ''}${h.b}` : ''})<br>${[-3, -2, -1, 1, 2, 3].map(d => `<button class="btn sm ${d < 0 ? 'sec' : ''}" data-act="admhp" data-h="${i}" data-d="${d}">${d > 0 ? '+' : '−'}${Math.abs(d)}</button>`).join(' ')}</div>`).join('')}</div>
@@ -535,6 +539,244 @@ async function viewAdmin() {
       ${TXT.map(k => `${esc(Q[k].t)} « ${esc(p.answers[k] ?? '—')} » <button class="btn sm sec" data-act="adm" data-a="${p.hidden.includes(k) ? 'unhide' : 'hide'}" data-arg="${arg({ player: p.id, qkey: k })}">${p.hidden.includes(k) ? 'Masquée, réafficher' : 'Masquer du quiz'}</button>`).join('<br>')}<br>
       <button class="btn sm sec" data-act="admpin" data-id="${esc(p.id)}">Nouveau code</button> <button class="btn sm sec" data-act="adm" data-a="make_admin" data-arg="${arg({ player: p.id })}">Rendre admin</button> <button class="btn sm sec" data-act="admdel" data-id="${esc(p.id)}" data-p="${esc(p.p)}">Supprimer</button></div>`).join('')}</div></div>`;
 }
+
+// ----------------------------------------------------------------- blind test
+// Les extraits (30 s) viennent de Deezer et sont joués par l'appareil de la régie. Chacun tape ou dicte sa réponse :
+// elle part toute seule vers le château, qui la compare au titre et à l'artiste (fautes de frappe tolérées). Les réponses ne sont jamais sur les téléphones.
+const BT = { st: null, key: null, timer: 0, clock: 0, n: 0, off: 0, deb: 0, busy: false, again: false, sent: '', msg: '', inflight: false, zero: '', audio: null, next: null, curUrl: null, peeked: '', wake: null, rec: null, mic: false, lists: null, searching: false };
+const SRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+const COVER_RE = /^https:\/\/[a-z0-9-]+\.dzcdn\.net\/images\/cover\/[a-f0-9]{16,64}\/[0-9]{2,4}x[0-9]{2,4}-[0-9a-z-]{1,24}\.jpg$/;
+const PREVIEW_RE = /^https:\/\/[a-z0-9-]+\.dzcdn\.net\/[A-Za-z0-9\/._-]+\.mp3(\?[^\s"'<>]*)?$/;
+const BT_MODE = { both: 'le titre et l\'artiste', title: 'le titre', artist: 'l\'artiste' };
+// L'API publique de Deezer ne se lit depuis une page web que sous cette forme (JSONP).
+function jsonp(url) {
+  return new Promise((res, rej) => {
+    const cb = '__dz' + Math.random().toString(36).slice(2), s = document.createElement('script');
+    const done = (f, v) => { clearTimeout(t); try { delete window[cb]; } catch (e) {} s.remove(); f(v); };
+    const t = setTimeout(() => done(rej, new Error('Deezer ne répond pas')), 10000);
+    window[cb] = d => done(res, d); s.onerror = () => done(rej, new Error('Deezer est injoignable'));
+    s.src = url + (url.includes('?') ? '&' : '?') + 'output=jsonp&callback=' + cb; document.head.appendChild(s);
+  });
+}
+const dzPreview = async id => { const d = await jsonp('https://api.deezer.com/track/' + encodeURIComponent(id)); return d && PREVIEW_RE.test(d.preview || '') ? d.preview : null; };
+
+function viewBT() {
+  $('#view').innerHTML = `<div class="pad" id="btv"><h2>🎵 Blind test</h2><p class="mut">Chargement…</p></div>`;
+  BT.key = null; BT.n = 0; clearInterval(BT.timer); clearInterval(BT.clock);
+  BT.timer = setInterval(() => { BT.n++; if ((BT.st && BT.st.game) || BT.n % 4 === 0) btTick(); }, 1000); BT.clock = setInterval(btClock, 200); btTick();
+}
+function stopBT() {
+  if (!BT.timer) return; clearInterval(BT.timer); clearInterval(BT.clock); BT.timer = BT.clock = 0; btMic(false);
+  if (BT.audio) BT.audio.pause(); if (BT.wake) { try { BT.wake.release(); } catch (e) {} BT.wake = null; }
+}
+async function btTick() {
+  if (S.tab !== 'bt' || document.hidden || BT.inflight || !S.token) return; BT.inflight = true;
+  try { const st = await call('bt_state', {}, 8000); BT.st = st; if (st.now) BT.off = new Date(st.now) - Date.now(); paintBT(); btAdminAudio(); }
+  catch (e) { const m = $('#btnet'); if (m) m.textContent = 'Réseau capricieux, je réessaie…'; }
+  BT.inflight = false;
+}
+function btClock() {
+  const st = BT.st, bar = $('#btbar'); if (!st || !st.game || st.game.phase !== 'play' || !bar) return;
+  const left = Math.max(0, (new Date(st.ends_at) - (Date.now() + BT.off)) / 1000);
+  bar.style.width = Math.min(100, 100 * left / st.game.secs) + '%'; const l = $('#btleft'); if (l) l.textContent = Math.ceil(left) + ' s';
+  if (left <= 0 && BT.zero !== BT.key) { BT.zero = BT.key; btTick(); }
+}
+function btScoresHtml(scores) {
+  if (!scores || !scores.length) return '';
+  const hs = HOUSES.map((h, i) => ({ ...h, s: scores.filter(x => P(x.p).h === i).reduce((a, x) => a + x.pts, 0) }));
+  return `<div class="houses">${hs.map(h => `<div class="house" style="--hc:${h.c}">${h.e}<b>${h.s}</b><span>${esc(h.n)}</span></div>`).join('')}</div>
+    <p class="mut">${scores.slice(0, 6).map(x => `${esc(P(x.p).p)} ${+x.pts}`).join(' · ')}</p>`;
+}
+const btFindsHtml = st => (st.finds || []).map(f => `<div class="log">${f.r === 1 ? '🥇' : '✅'} <b>${esc(P(f.p).p)}</b> a trouvé ${f.k === 'title' ? 'le titre' : 'l\'artiste'}${f.r === 1 ? ' en premier' : ''} <span class="mut">+${+f.pts}</span></div>`).join('');
+function btFrame(st) {
+  const g = st.game, adm = st.admin;
+  if (!g) {
+    let h = `<h2>🎵 Blind test</h2>`;
+    if (st.last) h += `<div class="card"><h3>Résultat : ${esc(st.last.name)}</h3>${btScoresHtml(st.last.scores) || '<p class="mut">Personne n\'a marqué.</p>'}${st.last.hb ? `<p class="mut">La maison en tête gagne ${+st.last.hb} points de maison.</p>` : ''}</div>`;
+    else if (!adm) h += `<p>Pas de blind test en cours. David donnera le signal.</p>`;
+    return h + (adm ? btSetupHtml(st) : '');
+  }
+  const head = `<h2>🎵 ${esc(g.name)}</h2>`, admRow = b => adm ? `<div class="card"><h3>Régie</h3>${b}<p class="mut" id="btaud"></p></div>` : '';
+  const replay = g.audio ? ` <button class="btn sm sec" data-act="btreplay">🔊 Relancer l'extrait</button>` : '';
+  if (g.phase === 'idle') return head + `<div class="card"><p><b>${+g.n} morceaux</b>, ${+g.secs} secondes chacun. Il faut trouver <b>${BT_MODE[g.mode]}</b>.</p>
+      <p>${+g.pf} points pour la première personne qui trouve, ${+g.po} pour les suivantes.${g.hb ? ` La maison qui marque le plus gagne ${+g.hb} points de maison.` : ''}</p>
+      <p class="mut">Tape ta réponse, ou dicte-la avec le micro de ton clavier. Elle est validée toute seule, fautes de frappe comprises : pas de bouton à toucher.</p></div>
+      ${admRow(`<button class="btn" data-act="btnext">▶️ Lancer le premier morceau</button><p></p><button class="btn sm sec" data-act="btfinish">Arrêter ce blind test</button>${g.audio ? '<p class="mut">Le son sort de cet appareil : branche-le sur l\'enceinte et monte le volume. Tu ne vois pas les titres, tu peux jouer.</p>' : '<p class="mut">Pas d\'extraits pour cette liste : lance toi-même chaque morceau sur ta sono, dans l\'ordre.</p>'}`)}<p class="mut" id="btnet"></p>`;
+  if (g.phase === 'play') return head + `<p class="mut">Morceau ${+g.pos} sur ${+g.n} · <b id="btleft"></b></p><div class="btbar"><i id="btbar"></i></div>
+      <div class="row" id="btchips"></div>
+      <div class="row" style="margin-top:10px"><input type="text" id="btin" maxlength="200" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" placeholder="${g.mode === 'both' ? 'Titre ou artiste…' : g.mode === 'title' ? 'Le titre…' : 'L\'artiste…'}">${SRec ? `<button class="btn sm sec" id="btmic" data-act="btmic" style="flex:0 0 auto" aria-label="Dicter">🎤</button>` : ''}</div>
+      <p id="btmsg" class="btmsg"></p><div id="btfound"></div>
+      ${admRow(`<button class="btn sm" data-act="btreveal">Révéler maintenant</button>${replay}`)}<div id="btscores"></div><p class="mut" id="btnet"></p>`;
+  const r = st.reveal || {}, cover = COVER_RE.test(r.cover || '') ? r.cover : '';
+  return head + `<p class="mut">Morceau ${+g.pos} sur ${+g.n}</p><div class="card btrev">${cover ? `<img src="${cover}" alt="" referrerpolicy="no-referrer">` : ''}<div><h2>${esc(r.title)}</h2><p>${esc(r.artist)}</p></div></div>
+    <div id="btfound"></div>${admRow(g.pos >= g.n ? `<button class="btn" data-act="btfinish">🏁 Terminer et annoncer la maison gagnante</button>` : `<button class="btn" data-act="btnext">▶️ Morceau suivant</button><p></p><button class="btn sm sec" data-act="btfinish">Arrêter ici</button>`)}
+    <div id="btscores"></div><p class="mut" id="btnet"></p>`;
+}
+function btSetupHtml(st) {
+  const gs = st.games || [];
+  return `${st.frozen ? '<div class="card">Les scores sont figés : pas de blind test.</div>' : ''}
+    <div class="card"><h3>Blind tests préparés (${gs.length})</h3>${gs.map(x => `<div class="log"><b>${esc(x.name)}</b> · ${+x.n} morceaux · ${esc(BT_MODE[x.mode] || '')} · ${+x.secs} s${x.audio ? '' : ' · sans extraits'}${x.status === 'done' ? ' · <b>déjà joué</b>' : ''}<br>
+      ${x.status === 'done' ? '' : `<button class="btn sm" data-act="btstart" data-id="${+x.id}">Lancer</button> `}<button class="btn sm sec" data-act="btspoil" data-id="${+x.id}">Voir la liste (ça gâche la surprise)</button> <button class="btn sm sec" data-act="btdelete" data-id="${+x.id}" data-name="${esc(x.name)}" data-done="${x.status === 'done' ? 1 : ''}">Supprimer</button></div>`).join('') || '<p class="mut">Aucun pour l\'instant.</p>'}</div>
+    <div class="card"><h3>Nouveau blind test</h3>
+      <input type="text" id="btname" maxlength="40" placeholder="Nom (vide : celui de la playlist)"><p></p>
+      <div class="row"><select id="btmode"><option value="both">Titre et artiste</option><option value="title">Titre seulement</option><option value="artist">Artiste seulement</option></select>
+        <select id="btsecs"><option value="30">30 secondes</option><option value="20">20 secondes</option><option value="15">15 secondes</option></select>
+        <select id="btcount"><option value="20">20 morceaux</option><option value="10">10 morceaux</option><option value="15">15 morceaux</option><option value="30">30 morceaux</option></select></div>
+      <h3 style="margin-top:14px">Depuis une playlist Deezer</h3><p class="mut">Les extraits de 30 secondes sont joués par cet appareil, les morceaux sont tirés au hasard dans la playlist et tu ne vois pas les titres : tu peux jouer.</p>
+      <div class="row"><input type="text" id="btq" maxlength="200" placeholder="Années 90, rock français… ou lien d'une playlist"><button class="btn sm" data-act="btsearch" style="flex:0 0 auto">Chercher</button></div>
+      <div id="btres"></div>
+      <h3 style="margin-top:14px">Ou ta propre liste</h3><p class="mut">Un morceau par ligne, « Titre - Artiste », dans l'ordre où tu les passeras sur ta sono.</p>
+      <textarea id="btlines" rows="5" placeholder="Billie Jean - Michael Jackson&#10;Les lacs du Connemara - Michel Sardou"></textarea><p></p>
+      <button class="btn sm sec" data-act="btmanual">Créer avec cette liste</button></div>`;
+}
+function btResHtml() {
+  if (BT.searching) return '<p class="mut">Je cherche…</p>';
+  if (!BT.lists) return '';
+  return BT.lists.map(x => `<div class="log"><b>${esc(x.title)}</b> · ${+x.n} morceaux${x.by ? ` · ${esc(x.by)}` : ''}<br><button class="btn sm" data-act="btpick" data-id="${esc(x.id)}" data-title="${esc(x.title)}">Créer avec cette playlist</button></div>`).join('') || '<p class="mut">Aucune playlist trouvée.</p>';
+}
+function paintBT() {
+  const el = $('#btv'), st = BT.st; if (!el || !st) return;
+  const g = st.game, key = g ? [g.id, g.pos, g.phase, !!st.admin].join('|') : ['none', !!st.admin, st.last ? st.last.name : '', (st.games || []).map(x => x.id + x.status).join(',')].join('|');
+  if (key !== BT.key) {
+    const keep = !g && $('#btname') ? ['btname', 'btq', 'btlines', 'btmode', 'btsecs', 'btcount'].map(id => [id, ($('#' + id) || {}).value]) : [];
+    if (BT.key && !BT.key.startsWith('none') && !g) refresh(true).catch(() => {});   // la partie vient de finir : scores et gazette à jour
+    BT.key = key; BT.sent = ''; BT.msg = ''; el.innerHTML = btFrame(st);
+    for (const [id, v] of keep) { const x = $('#' + id); if (x && v != null) x.value = v; }
+    const r = $('#btres'); if (r) r.innerHTML = btResHtml();
+    const i = $('#btin');
+    if (i) {
+      i.addEventListener('input', () => { clearTimeout(BT.deb); BT.deb = setTimeout(btSend, 170); });
+      i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(BT.deb); btSend(true); } });
+      try { i.focus({ preventScroll: true }); } catch (e) {}
+    }
+    if (BT.mic && !i) btMic(false);
+    if (st.admin && g && !BT.wake && navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { BT.wake = w; }).catch(() => {});
+  }
+  if (!g) return;
+  const me = S.st && S.st.me.id, mine = k => (st.finds || []).find(f => f.p === me && f.k === k), chips = $('#btchips');
+  if (chips) chips.innerHTML = (g.mode === 'both' ? ['title', 'artist'] : [g.mode]).map(k => { const f = mine(k); return `<div class="btchip ${f ? 'ok' : ''}">${f ? '✅' : '⬜'} ${k === 'title' ? 'Titre' : 'Artiste'}${f ? ` +${+f.pts}${f.r === 1 ? ' 🥇' : ''}` : ''}</div>`; }).join('');
+  const i = $('#btin'); if (i && (g.mode === 'both' ? mine('title') && mine('artist') : mine(g.mode)) && !i.disabled) { i.disabled = true; i.value = ''; i.placeholder = 'Tout trouvé. Bien joué !'; btMic(false); }
+  const fo = $('#btfound'); if (fo) fo.innerHTML = btFindsHtml(st) || (g.phase === 'reveal' ? '<p class="mut">Personne n\'a trouvé.</p>' : '');
+  const sc = $('#btscores'); if (sc) sc.innerHTML = btScoresHtml(st.scores);
+  const m = $('#btmsg'); if (m) m.textContent = BT.msg; const nt = $('#btnet'); if (nt) nt.textContent = '';
+  const mb = $('#btmic'); if (mb) mb.classList.toggle('on', BT.mic);
+}
+async function btSend(force) {
+  const i = $('#btin'), st = BT.st; if (!i || i.disabled || !st || !st.game || st.game.phase !== 'play') return;
+  const text = i.value.trim(); if (text.length < 2 || (force !== true && text === BT.sent)) return;
+  if (BT.busy) { BT.again = true; return; }
+  BT.busy = true; BT.sent = text; const g = st.game, k0 = BT.key;
+  try {
+    const r = await call('bt_guess', { p_game: g.id, p_pos: g.pos, p_text: text.slice(0, 280) }, 8000);
+    if (k0 !== BT.key) { /* le morceau a changé entre-temps */ }
+    else if (r.got && r.got.length) {
+      try { if (navigator.vibrate) navigator.vibrate(90); } catch (e) {}
+      const x = $('#btin'); if (x) x.value = ''; BT.sent = '';
+      BT.msg = r.got.map(x2 => `✅ ${x2.k === 'title' ? 'Titre' : 'Artiste'} trouvé${x2.r === 1 ? ' en premier' : ''} : +${+x2.pts}`).join(' · ');
+      BT.inflight = false; btTick(); refresh().catch(() => {});
+    } else if (r.late) BT.msg = 'Trop tard pour ce morceau.';
+    else if (r.title === 1 || r.artist === 1) BT.msg = '🔥 Presque !';
+    else BT.msg = force === true ? 'Non, ce n\'est pas ça.' : '';
+  } catch (e) { BT.msg = e.message; }
+  const m = $('#btmsg'); if (m) m.textContent = BT.msg;
+  BT.busy = false; if (BT.again) { BT.again = false; btSend(); }
+}
+// Dictée intégrée, là où le navigateur la propose. Ailleurs, le micro du clavier fait le même travail.
+function btMic(on) {
+  if (!on) { BT.mic = false; const r = BT.rec; BT.rec = null; if (r) { try { r.stop(); } catch (e) {} } const b = $('#btmic'); if (b) b.classList.remove('on'); return; }
+  if (!SRec) return;
+  try {
+    const r = new SRec(); r.lang = 'fr-FR'; r.interimResults = true; r.continuous = true; r.maxAlternatives = 3;
+    r.onresult = e => {
+      let t = ''; for (let k = Math.max(0, e.results.length - 2); k < e.results.length; k++) for (let a = 0; a < e.results[k].length; a++) t += ' ' + e.results[k][a].transcript;
+      const i = $('#btin'); if (i && !i.disabled) { i.value = t.trim().slice(-200); clearTimeout(BT.deb); BT.deb = setTimeout(btSend, 120); }
+    };
+    r.onerror = e => { if (e.error === 'no-speech' || e.error === 'aborted') return; toast(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'Micro refusé : utilise le micro de ton clavier' : 'La dictée ne marche pas ici : utilise le micro de ton clavier'); btMic(false); };
+    r.onend = () => { if (BT.mic && BT.rec === r) { try { r.start(); } catch (e) { btMic(false); } } };
+    r.start(); BT.rec = r; BT.mic = true; const b = $('#btmic'); if (b) b.classList.add('on');
+  } catch (e) { toast('La dictée ne marche pas ici : utilise le micro de ton clavier'); btMic(false); }
+}
+// Régie : on prépare l'adresse de l'extrait suivant pour que le son parte dès que David touche « suivant ».
+async function btAdminAudio() {
+  const st = BT.st; if (!st || !st.admin || !st.game || !st.game.audio) return;
+  const g = st.game, tag = g.id + ':' + g.pos; if (BT.peeked === tag) return; BT.peeked = tag;
+  try {
+    const r = await call('bt_admin', { p_action: 'peek', p_arg: { game: g.id } });
+    if (r.next) { const url = await dzPreview(r.next); BT.next = { tag: g.id + ':' + (g.pos + 1), url }; if (url) { const pre = new Audio(); pre.preload = 'auto'; pre.muted = true; pre.src = url; } }
+    if (!BT.curUrl && r.cur && g.phase === 'play') BT.curUrl = await dzPreview(r.cur);
+  } catch (e) { BT.peeked = ''; }
+}
+function btPlay(url) {
+  const a = BT.audio || (BT.audio = new Audio()); a.src = url; a.currentTime = 0; BT.curUrl = url;
+  return a.play().then(() => { const x = $('#btaud'); if (x) x.textContent = ''; }).catch(() => { const x = $('#btaud'); if (x) x.textContent = 'Le navigateur a bloqué le son : touche « Relancer l\'extrait ».'; });
+}
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+async function btCreate(name, tracks) {
+  const v = id => ($('#' + id) || {}).value;
+  const r = await call('bt_admin', { p_action: 'create', p_arg: { name: name.slice(0, 40), mode: v('btmode') || 'both', secs: +(v('btsecs') || 30), tracks } }, 20000);
+  toast(`Blind test créé : ${+r.n} morceaux`); BT.lists = null; const q = $('#btq'); if (q) q.value = ''; const n = $('#btname'); if (n) n.value = ''; const l = $('#btlines'); if (l) l.value = '';
+  BT.inflight = false; await btTick();
+}
+const BTACT = {
+  btmic: () => btMic(!BT.mic),
+  btstart: async d => { try { await call('bt_admin', { p_action: 'start', p_arg: { game: +d.id } }); BT.next = null; BT.curUrl = null; BT.peeked = ''; BT.inflight = false; await btTick(); refresh(true).catch(() => {}); } catch (e) { toast(e.message); } },
+  btnext: async (d, el) => {
+    const st = BT.st, g = st && st.game; if (!g) return; el.disabled = true;
+    let url = BT.next && BT.next.tag === g.id + ':' + (g.pos + 1) ? BT.next.url : null;
+    if (g.audio && url) btPlay(url);                      // dans le geste : le son part tout de suite
+    try {
+      const r = await call('bt_admin', { p_action: 'next', p_arg: { game: g.id } });
+      if (r.end) return BTACT.btfinish({ sure: 1 });
+      if (g.audio && !url) {                               // pas préparé (premier morceau, réseau lent) : on le charge maintenant
+        const pk = await call('bt_admin', { p_action: 'peek', p_arg: { game: g.id } }); url = pk.cur ? await dzPreview(pk.cur) : null;
+        if (url) btPlay(url); else toast('Pas d\'extrait pour ce morceau : passe au suivant');
+      }
+    } catch (e) { toast(e.message); if (BT.audio) BT.audio.pause(); el.disabled = false; }
+    BT.inflight = false; await btTick();
+  },
+  btreplay: () => { if (BT.curUrl) btPlay(BT.curUrl); else toast('Extrait pas encore chargé'); },
+  btreveal: async () => { try { await call('bt_admin', { p_action: 'reveal', p_arg: { game: BT.st.game.id } }); BT.inflight = false; await btTick(); } catch (e) { toast(e.message); } },
+  btfinish: async d => {
+    const g = BT.st && BT.st.game; if (!g) return;
+    if (!d.sure && g.pos < g.n && !confirm('Arrêter ce blind test maintenant ? Les points déjà gagnés restent.')) return;
+    try { await call('bt_admin', { p_action: 'finish', p_arg: { game: g.id } }); if (BT.audio) BT.audio.pause(); BT.inflight = false; await btTick(); refresh(true).catch(() => {}); } catch (e) { toast(e.message); }
+  },
+  btdelete: async d => {
+    if (!confirm(d.done ? `Supprimer « ${d.name} » ? Les points gagnés dans ce blind test seront retirés.` : `Supprimer « ${d.name} » ?`)) return;
+    try { await call('bt_admin', { p_action: 'delete', p_arg: { game: +d.id } }); BT.inflight = false; await btTick(); refresh(true).catch(() => {}); } catch (e) { toast(e.message); }
+  },
+  btspoil: async d => {
+    if (!confirm('Voir la liste des morceaux ? Si tu joues, tu te gâches la surprise.')) return;
+    try { const r = await call('bt_admin', { p_action: 'answers', p_arg: { game: +d.id } }); modal(`<div class="card" style="max-height:70vh;overflow:auto;width:100%;max-width:520px">${r.tracks.map(t => `<div class="log">${+t.pos}. <b>${esc(t.t)}</b> · ${esc(t.a)}</div>`).join('')}</div>`); } catch (e) { toast(e.message); }
+  },
+  btsearch: async () => {
+    const q = (($('#btq') || {}).value || '').trim(); if (!q) return toast('Tape une recherche ou colle un lien de playlist');
+    const m = /playlist\/(\d{3,15})/.exec(q) || /^(\d{5,15})$/.exec(q);
+    BT.searching = true; BT.lists = null; const res = $('#btres'); if (res) res.innerHTML = btResHtml();
+    try {
+      if (m) { const p = await jsonp('https://api.deezer.com/playlist/' + m[1]); if (!p || p.error) throw new Error('Playlist introuvable ou privée'); BT.lists = [{ id: String(p.id), title: String(p.title || 'Playlist'), n: +p.nb_tracks || 0, by: p.creator && p.creator.name }]; }
+      else { const r = await jsonp('https://api.deezer.com/search/playlist?limit=12&q=' + encodeURIComponent(q)); if (!r || r.error) throw new Error('Recherche impossible'); BT.lists = (r.data || []).filter(x => x.nb_tracks >= 10).map(x => ({ id: String(x.id), title: String(x.title || ''), n: +x.nb_tracks || 0, by: x.user && x.user.name })); }
+    } catch (e) { toast(e.message); BT.lists = []; }
+    BT.searching = false; const r2 = $('#btres'); if (r2) r2.innerHTML = btResHtml();
+  },
+  btpick: async (d, el) => {
+    el.disabled = true; el.textContent = 'Je prépare…';
+    try {
+      let all = [];
+      for (let page = 0; page < 3; page++) { const r = await jsonp('https://api.deezer.com/playlist/' + encodeURIComponent(d.id) + '/tracks?limit=200&index=' + page * 200); if (!r || r.error) throw new Error('Playlist illisible'); all = all.concat(r.data || []); if ((r.data || []).length < 200) break; }
+      const ok = all.filter(x => x && x.readable !== false && PREVIEW_RE.test(x.preview || '') && x.artist && x.artist.name), want = +(($('#btcount') || {}).value || 20), per = {}, pick = [];
+      for (const x of shuffle(ok)) { const a = x.artist.name; per[a] = (per[a] || 0) + 1; if (per[a] > 2) continue; pick.push({ t: String(x.title_short || x.title || ''), a: String(a), d: String(x.id), c: (x.album && x.album.cover_medium) || '' }); if (pick.length >= want) break; }
+      if (pick.length < 3) throw new Error('Pas assez de morceaux avec un extrait dans cette playlist');
+      await btCreate((($('#btname') || {}).value || '').trim() || d.title || 'Blind test', pick);
+    } catch (e) { toast(e.message); el.disabled = false; el.textContent = 'Créer avec cette playlist'; }
+  },
+  btmanual: async (d, el) => {
+    const lines = (($('#btlines') || {}).value || '').split('\n').map(x => x.trim()).filter(Boolean), tr = [];
+    for (const l of lines) { const k = l.lastIndexOf(' - '); if (k < 1) return toast(`Ligne à corriger : « ${l.slice(0, 40)} » (il faut « Titre - Artiste »)`); tr.push({ t: l.slice(0, k).trim(), a: l.slice(k + 3).trim() }); }
+    if (tr.length < 1) return toast('Écris au moins un morceau'); const name = (($('#btname') || {}).value || '').trim(); if (!name) return toast('Donne un nom au blind test');
+    el.disabled = true; try { await btCreate(name, tr); } catch (e) { toast(e.message); el.disabled = false; }
+  },
+};
 
 // ----------------------------------------------------------------- actions
 let loginBusy = false;
@@ -671,6 +913,7 @@ const ACT = {
     } catch (e) { toast(e.message); }
   },
 };
+Object.assign(ACT, BTACT);
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el || el.disabled) return;
   const f = ACT[el.dataset.act]; if (f) f(el.dataset, el);
@@ -714,7 +957,8 @@ function poll() {
 }
 setInterval(poll, 12000);
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { stopDisco(); if (cour) cour.setActive(false); return; }
+  if (document.hidden) { stopDisco(); btMic(false); if (cour) cour.setActive(false); return; }
+  if (S.tab === 'bt') btTick();
   if (S.token && S.st) { poll(); if (S.tab === 'cour' && $('#courSlot')) mountCour(); }
 });
 
