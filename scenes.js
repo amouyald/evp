@@ -586,14 +586,26 @@ export function createCour(canvas, houses, onPick, onEgg) {
 
   // caméra : glisser pour tourner, pincer pour zoomer
   const ptrs = new Map(); let moved = 0, pinch = 0;
-  canvas.addEventListener('pointerdown', e => { wake(); ptrs.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; orbit.auto = false; orbit.thTo = null; try { canvas.setPointerCapture(e.pointerId); } catch (er) {} });
+  // Au doigt, hors du mode ciel, la page défile verticalement sur l'image : tant que le geste ne s'est pas déclaré horizontal (9 px, plus large que haut), la caméra ne bouge pas,
+  // et elle ne s'incline jamais au doigt. Sinon le début d'un défilement faisait tourner la cour une demi-seconde avant que la page ne parte.
+  canvas.addEventListener('pointerdown', e => {
+    const free = e.pointerType === 'mouse' || orbit.sky || ptrs.size > 0; wake(); ptrs.set(e.pointerId, [e.clientX, e.clientY, e.clientX, e.clientY, free ? 'go' : '']); moved = 0;
+    if (free) { orbit.auto = false; orbit.thTo = null; if (ptrs.size > 1) for (const q of ptrs.values()) q[4] = 'go'; }
+    try { canvas.setPointerCapture(e.pointerId); } catch (er) {}
+  });
   canvas.addEventListener('pointermove', e => {
     const p = ptrs.get(e.pointerId);
     if (!p) {   // souris qui survole la ceinture d'Orion : l'étoile visée gagne en éclat
       if (e.pointerType === 'mouse' && !ptrs.size) { const n = beltNear(e.clientX, e.clientY, 30), hv = n.length ? n[0][1] : -1; if (hv !== hover) { hover = hv; canvas.style.cursor = hv >= 0 ? 'pointer' : ''; wake(60); } }
       return;
     }
-    const dx = e.clientX - p[0], dy = e.clientY - p[1]; ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+    const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY;
+    if (ptrs.size === 1 && p[4] !== 'go') {   // geste au doigt pas encore déclaré, ou déclaré vertical : la page s'en charge
+      moved += Math.abs(dx) + Math.abs(dy); const tx = Math.abs(e.clientX - p[2]), ty = Math.abs(e.clientY - p[3]);
+      if (!p[4] && Math.hypot(tx, ty) >= 9) { p[4] = tx > ty * 1.3 ? 'turn' : 'scroll'; if (p[4] === 'turn') { orbit.auto = false; orbit.thTo = null; } }
+      if (p[4] === 'turn' && !orbit.sky) orbit.theta -= dx * 0.006;
+      return;
+    }
     if (ptrs.size === 1) {
       if (orbit.sky) { const s = cam.fov * 0.0174533 / (canvas.clientHeight || 400); sk.azT -= dx * s / Math.max(0.3, Math.cos(sk.elT)); sk.elT = Math.min(1.52, Math.max(-0.04, sk.elT + dy * s)); }   // le ciel suit le doigt
       else { orbit.theta -= dx * 0.006; orbit.phi = Math.min(1.5, Math.max(0.55, orbit.phi - dy * 0.004)); }
@@ -800,7 +812,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
     meteor() { met.next = 0; met.t = 0; }, ghost() { return { on: gh.t > 0, knock: gh.knock }; },
     litWindow() { const r = canvas.getBoundingClientRect(); for (let j = 4; j < 20; j++) for (let i = 2; i < 22; i++) { v2.set(i / 12 - 1, 1 - j / 12); ray.setFromCamera(v2, cam); if (ray.intersectObjects([...puppets.values()].map(u => u.hit)).length) continue; const w = ray.intersectObject(chateau, true)[0]; if (w && w.object.material === litM) return { x: r.left + (v2.x + 1) / 2 * r.width, y: r.top + (1 - v2.y) / 2 * r.height }; } return null; },
     look(az, el) { if (orbit.sky) { sk.azT = az; sk.elT = el; wake(120); } },
-    skyView() { return { az: sk.az, el: sk.el, fov: sk.fov, lim: sU.uLim.value, n: NS, k: orbit.skyK }; },
+    skyView() { return { az: sk.az, el: sk.el, fov: sk.fov, lim: sU.uLim.value, n: NS, k: orbit.skyK, th: orbit.theta, ph: orbit.phi, auto: orbit.auto }; },
     orion() { const r = canvas.getBoundingClientRect(); return belt.map((st, i) => { beltW(i).project(cam); return { lit: beltLit[i], x: r.left + (v3.x + 1) / 2 * r.width, y: r.top + (1 - v3.y) / 2 * r.height }; }); },
     stats() { return { n: pfN, ms: pfN ? Math.round(pfSum / pfN) : 0, slow: pfN ? Math.round(100 * pfSlow / pfN) : 0, ratio, eco, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },
     setActive(on) {
@@ -1075,7 +1087,10 @@ export function createHall(canvas, portraits, big, onPick, opt = {}) {
   const onMouse = e => { if (e.pointerType !== 'mouse') return; look.touch = false; const on = e.target === canvas, cy = aimPx != null ? aimPx * 0.55 : innerHeight / 2;
     look.tx = on ? cU((e.clientX / innerWidth) * 2 - 1) : 0; look.ty = on ? cU((e.clientY - cy) / (innerHeight * 0.5)) : 0; dirty = 3; };
   window.addEventListener('pointermove', onMouse, { passive: true });
-  canvas.addEventListener('pointermove', e => { if (!look.drag || e.pointerType === 'mouse') return; const r = canvas.getBoundingClientRect(); look.tx = cU(look.drag[2] - (e.clientX - look.drag[0]) / (r.width * 0.45)); look.ty = cU(look.drag[3] - (e.clientY - look.drag[1]) / (r.height * 0.45)); dirty = 3; });
+  // au doigt, le regard ne tourne que de gauche à droite, et seulement une fois le geste déclaré horizontal : le vertical fait défiler la page, il ne doit pas faire bouger la scène
+  canvas.addEventListener('pointermove', e => { if (!look.drag || e.pointerType === 'mouse') return; const mx = e.clientX - look.drag[0], my = e.clientY - look.drag[1];
+    if (!look.drag[4]) { if (Math.hypot(mx, my) < 9) return; look.drag[4] = Math.abs(mx) > Math.abs(my) * 1.3 ? 'turn' : 'scroll'; look.drag[0] = e.clientX; return; }
+    if (look.drag[4] !== 'turn') return; const r = canvas.getBoundingClientRect(); look.tx = cU(look.drag[2] - mx / (r.width * 0.45)); dirty = 3; });
   const endDrag = () => { look.drag = null; };
   canvas.addEventListener('pointercancel', endDrag); canvas.addEventListener('pointerleave', endDrag);
   canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; if (e.pointerType !== 'mouse') { look.touch = true; look.drag = [e.clientX, e.clientY, look.tx, look.ty]; } });
