@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '14';
+const V = '15';
 
 const HOUSES = [
   { n: 'La Chasse', e: '🦌', c: '#c8443a', d: 'Les compétiteurs. Un billard, un adversaire, et la nuit est réussie.' },

@@ -174,10 +174,40 @@ export function createCour(canvas, houses, onPick, onEgg) {
   const glow = new THREE.PointLight(0xffc86b, 60, 40); glow.position.set(0, 5, -6); scene.add(glow);
 
   // sol, étoiles
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 48), new THREE.MeshLambertMaterial({ color: 0x2c4a2c }));
+  // Les matières du sol, peintes une fois : une pelouse tondue (bandes à peine visibles, touffes), un gravier clair semé de cailloux dont le bord se perd dans l'herbe.
+  let sr = 7919; const rs = () => { sr = (sr * 1664525 + 1013904223) >>> 0; return sr / 4294967296; };
+  function lawnTex() {
+    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#d9dcd2'; g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 4; i++) { g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(i * 64, 0, 32, 256); }                                 // passages de la tondeuse
+    for (let i = 0; i < 5200; i++) { const v = rs(); g.fillStyle = v < 0.5 ? `rgba(40,70,30,${0.1 + rs() * 0.22})` : `rgba(235,255,200,${0.06 + rs() * 0.16})`; g.fillRect(rs() * 256, rs() * 256, 1 + rs() * 2, 2 + rs() * 4); }
+    for (let i = 0; i < 26; i++) { const x = rs() * 256, y = rs() * 256, r = 14 + rs() * 30, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${rs() < 0.5 ? '30,55,25' : '225,235,170'},.2)`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(22, 22); t.anisotropy = 4; return t;
+  }
+  function gravelTex() {
+    const S = Math.min(window.innerWidth, window.innerHeight) < 700 ? 512 : 1024, c = document.createElement('canvas');   // téléphone : image deux fois plus petite
+    const K = S / 1024; c.width = c.height = S; const g = c.getContext('2d'); g.fillStyle = '#e4e0d6'; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 46000 * K * K; i++) { const v = rs(), k = v < 0.45 ? `120,104,84,${0.1 + rs() * 0.25}` : v < 0.9 ? `255,250,236,${0.12 + rs() * 0.3}` : `70,62,58,${0.15 + rs() * 0.25}`; g.fillStyle = `rgba(${k})`; const d = (1 + rs() * 2.4) * Math.max(0.7, K); g.fillRect(rs() * S, rs() * S, d, d * (0.7 + rs() * 0.6)); }
+    for (let i = 0; i < 60; i++) { const x = rs() * S, y = rs() * S, r = (40 + rs() * 120) * K, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${rs() < 0.5 ? '90,78,60' : '255,246,224'},.13)`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+    // le bord : il se perd dans l'herbe au lieu de finir net (un masque dégradé, grignoté par endroits)
+    g.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < 70; i++) { const a = rs() * 6.2832, d = S * (0.455 + rs() * 0.03), x = S / 2 + Math.cos(a) * d, y = S / 2 + Math.sin(a) * d, r = S * (0.015 + rs() * 0.03), gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(0,0,0,.9)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+    g.globalCompositeOperation = 'destination-in'; const mk = g.createRadialGradient(S / 2, S / 2, S * 0.43, S / 2, S / 2, S * 0.475); mk.addColorStop(0, 'rgba(0,0,0,1)'); mk.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = mk; g.fillRect(0, 0, S, S);
+    g.globalCompositeOperation = 'source-over';
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  }
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 48), new THREE.MeshLambertMaterial({ color: 0x3b6137, map: lawnTex() }));
   ground.rotation.x = -Math.PI / 2; scene.add(ground);
-  const gravel = new THREE.Mesh(new THREE.CircleGeometry(19, 48), new THREE.MeshLambertMaterial({ color: 0x8a7a5e }));
-  gravel.rotation.x = -Math.PI / 2; gravel.position.y = 0.01; scene.add(gravel);
+  const gravel = new THREE.Mesh(new THREE.CircleGeometry(20.5, 48), new THREE.MeshLambertMaterial({ color: 0x9a8a6c, map: gravelTex(), transparent: true, depthWrite: false }));
+  gravel.rotation.x = -Math.PI / 2; gravel.position.y = 0.01; gravel.renderOrder = -6; scene.add(gravel);
+  // Les ombres de contact : une tache douce, étirée à l'opposé du soleil couchant. Pas de carte d'ombres : la cour reste légère sur les petits téléphones.
+  function blobTex() { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(12,8,22,.74)'); gr.addColorStop(0.35, 'rgba(12,8,22,.46)'); gr.addColorStop(0.7, 'rgba(12,8,22,.12)'); gr.addColorStop(1, 'rgba(12,8,22,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); }
+  const blobM = new THREE.MeshBasicMaterial({ map: blobTex(), transparent: true, depthWrite: false, fog: false }), blobG = new THREE.PlaneGeometry(1, 1); blobG.rotateX(-Math.PI / 2);
+  const SUNA = Math.atan2(14, -16);   // direction des ombres au sol (le soleil est devant à gauche)
+  function blob(parent, x, z, w, len, op = 1) {
+    const m = new THREE.Mesh(blobG, op === 1 ? blobM : Object.assign(blobM.clone(), { opacity: op })); m.rotation.y = SUNA; m.scale.set(w, 1, len);
+    m.position.set(x + Math.sin(SUNA) * len * 0.28, 0.03, z + Math.cos(SUNA) * len * 0.28); m.renderOrder = -5; parent.add(m); return m;
+  }
 
   // ---- Le ciel : le vrai ciel d'hiver au-dessus de Tharoiseau (47,5° nord) vers 1 h du matin à la mi-décembre. Orion est plein sud, au-dessus du château.
   // Les étoiles du catalogue sont rangées de la plus brillante à la plus faible : azimut, hauteur, magnitude, couleur. Au-delà de la magnitude 6,5,
@@ -303,6 +333,11 @@ export function createCour(canvas, houses, onPick, onEgg) {
 
   const chateau = buildChateau(); chateau.position.set(0, 0, -17); chateau.scale.setScalar(0.92); scene.add(chateau); buildPark(scene);
   const litM = chateau.userData.lit, litBase = litM.color.clone();
+  blob(scene, 0, -13.2, 34, 9, 0.9); blob(scene, 13.5, -12, 9, 9, 0.8); blob(scene, -12, -12.5, 9, 8, 0.7);
+  for (const [x, z, w] of [[15.5, -11, 9], [18.5, -6, 6.5], [-18, -9, 7.5], [-20, -2, 5.5], [15.5, -6, 4], [-15.5, -6, 4]]) blob(scene, x, z, w, w * 1.5, 0.75);
+  const poolT = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); for (let i = 0; i < 7; i++) { const x = 52 + i * 25.3, gr = g.createRadialGradient(x, 0, 0, x, 0, 50); gr.addColorStop(0, 'rgba(255,196,110,.5)'); gr.addColorStop(1, 'rgba(255,196,110,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 64); } return new THREE.CanvasTexture(c); })();
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(27, 7), new THREE.MeshBasicMaterial({ map: poolT, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, opacity: 0.55 }));
+  pool.rotation.x = -Math.PI / 2; pool.position.set(0, 0.04, -9.3); pool.renderOrder = -4; scene.add(pool);
 
   // bannières des maisons, avec leur emblème
   const banners = houses.map((h, i) => {
@@ -399,6 +434,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
     const hc = new THREE.MeshLambertMaterial({ color: houses[p.h].c });
     const root = new THREE.Group();
     const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.85, 1, 20), hc); root.add(ped);
+    const shadow = blob(root, 0, 0, 2.5, 3.6);
     const fig = new THREE.Group(); fig.scale.setScalar(1.5); root.add(fig);
     const add = (parent, geo, mat, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); parent.add(o); return o; };
     const leg = s => { const hip = new THREE.Group(); hip.position.set(s * 0.12, 0.68, 0); fig.add(hip); add(hip, G.thigh, dark);

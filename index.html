@@ -96,6 +96,7 @@ table{width:100%;border-collapse:collapse;font-size:.8rem}td,th{padding:5px 4px;
 .pcard:active canvas{transform:scale(.96)}
 .pcard small{display:block;font-weight:600;font-size:.72rem;color:var(--ok)}
 #courSlot{position:relative}
+#courSlot::after{content:"";position:absolute;top:0;left:0;right:0;bottom:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,rgba(0,0,0,0) 56%,rgba(6,6,16,.38) 100%)}
 #cour.disco{background:linear-gradient(#05030f 0%,#1a0b33 60%,#0b0716 100%)}
 .courbtn{position:absolute;right:10px;bottom:10px;display:flex;gap:8px;z-index:2}
 .courbtn button{width:46px;height:46px;border-radius:50%;background:rgba(13,20,36,.72);border:1px solid var(--line);font-size:1.35rem;line-height:1}
@@ -222,6 +223,6 @@ html.intro .hero.stage canvas{touch-action:none}
 })();
 </script>
 <script nomodule>window.__evpFail && window.__evpFail('navigateur trop ancien (pas de modules)');</script>
-<script type="module" src="app.js?v=14"></script>
+<script type="module" src="app.js?v=15"></script>
 </body>
 </html>
