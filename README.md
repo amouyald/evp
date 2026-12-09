@@ -9,3 +9,7 @@ Monter le numéro de version aux trois endroits, sinon les téléphones déjà o
 1. `const V = '14'` dans `app.js`
 2. `app.js?v=14` dans `index.html`
 3. `{ "v": 14 }` dans `version.json` (c'est ce fichier que les téléphones consultent toutes les 3 minutes pour se mettre à jour tout seuls)
+
+## Crédits
+
+Les positions, magnitudes et couleurs des étoiles du ciel de la cour viennent du catalogue Hipparcos, repris du fichier `data/stars.8.json` du projet [d3-celestial](https://github.com/ofrohn/d3-celestial) d'Olaf Frohn (licence BSD 3 clauses). Elles sont recalculées pour le ciel de Tharoiseau et réduites aux étoiles de magnitude 6,5 ou plus brillantes.
