@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '27';
+const V = '28';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -518,7 +518,7 @@ function reveal(house, depart) {
   let i = 0, delay = 70;
   const tick = () => {
     const h = HOUSES[i % 4]; el.style.setProperty('--hc', h.c);
-    el.innerHTML = `<p class="mut">Le château délibère…</p><div class="em">${h.e}</div><h1>${esc(h.n)}</h1>`;
+    el.innerHTML = `<p class="mut">Quatre corporations, une par étape de la carrière de David. Le château délibère…</p><div class="em">${h.e}</div><h1>${esc(h.n)}</h1>`;
     i++; delay *= 1.09;
     if (delay < 420 || (i - 1) % 4 !== house) setTimeout(tick, Math.min(delay, 420)); else fin();
   };
@@ -526,7 +526,7 @@ function reveal(house, depart) {
     const h = HOUSES[house]; el.classList.add('fin'); el.style.setProperty('--hc', h.c);
     let conf = '';
     for (let k = 0; k < 60; k++) conf += `<i class="conf" style="left:${Math.random() * 100}%;background:${[h.c, '#e7c36a', '#fff'][k % 3]};animation-duration:${2 + Math.random() * 3}s;animation-delay:${Math.random() * 1.5}s"></i>`;
-    el.innerHTML = `${conf}<p>${esc(R.prenom || '')}, tu rejoins</p><div class="em">${h.e}</div><h1>${esc(h.n)}</h1><p>${esc(h.d)}</p>
+    el.innerHTML = `${conf}<p>${esc(R.prenom || '')}, tu rejoins la corporation des</p><div class="em">${h.e}</div><h1>${esc(h.n)}</h1><p>${esc(h.d)}</p>
       <p class="mut">Tu démarres avec ${+depart} points.</p><button class="btn" style="max-width:320px">Entrer dans la cour</button>`;
     el.querySelector('button').addEventListener('click', () => { el.remove(); setTimeout(() => rulesShow(false), 400); });
   };
@@ -749,7 +749,7 @@ const crierVoice = (t, id) => `🔔 Oyez, oyez ! ${String(t).trim()}\n${CRIER_EN
 // La gazette : un parchemin qui se déroule sous les corporations, écrit à la plume. Tout ce qui se lit dans la cour y tient, en sections titrées :
 // « À ton nom » (ce qui t'attend, toi), « Avis » (annonces, paris ouverts), « Nouvelles » (les brèves : l'heure en marge, un filet entre deux) et « La cour » (les quatre premiers).
 // Pas d'icône, pas de mode d'emploi : une rubrique à l'encre rouge, une heure, une phrase.
-const NEWS = { house: 'Corporations', gift: 'Largesses', mission: 'Mission', egg: 'Secret', ann: 'Le Crieur', gos: 'Indiscrétion', pil: 'Pilori', qr: 'Parchemin', bet: 'Paris', betwin: 'Paris' };
+const NEWS = { house: 'Corporations', gift: 'Largesses', mission: 'Mission', egg: 'Secret', ann: 'Le Crieur', gos: 'Indiscrétion', badge: 'Corporations', pil: 'Pilori', qr: 'Parchemin', bet: 'Paris', betwin: 'Paris' };
 const GZ = { open: false, user: false, all: false, head: false, last: +store.get('evp_gz') || 0, io: null };
 const h2m = x => { const d = ts(x); return isNaN(d) ? '' : d.getHours() + ' h ' + String(d.getMinutes()).padStart(2, '0'); };
 const nb = s => String(s).replace(/ ([:;!?»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');   // espaces insécables : jamais de « : » ni de « ? » seul en début de ligne
@@ -767,6 +767,7 @@ function feedLine(f) {
   if (f.k === 'mission') return `<b>${A}</b> a réussi une mission secrète : ${pts(f.d)}`;
   if (f.k === 'egg') return `<b>${A}</b> a percé un secret du château : ${pts(f.d)}`;
   if (f.k === 'ann') return `Oyez, oyez ! ${esc(f.t)}`;
+  if (f.k === 'badge') { const hh = HOUSES[f.h] || HOUSES[0]; return `Les <b>${esc(hh.n)}</b> ont posé au complet : ${pts(f.d || 10)} chacun, et l'insigne de la corporation pour tous ses membres`; }
   if (f.k === 'gos') return f.a ? `C'était <b>${A}</b> : ${esc(f.t)}` : `On murmure que quelqu'un, ici, ${esc(f.t)} Qui ?`;
   if (f.k === 'pil') return `<b>${A}</b> est mis au pilori : « ${esc(f.t)} »${f.d < 0 ? `, amende de ${pts(Math.abs(f.d))}` : ''}`;
   if (f.k === 'bet') return `Les paris sont ouverts : « ${esc(f.t)} »`;
@@ -807,7 +808,6 @@ function gzMine(st) {
         <input type="text" id="gfreason" maxlength="80" placeholder="Pourquoi ? Tout le monde le lira" value="${esc(GF.reason)}"><div class="gzbs">${gzBtn(`data-act="gfsend" ${GF.sel && !GF.busy ? '' : 'disabled'}`, 'Offrir')}${gzBtn('data-act="gfclose"', 'Plus tard')}</div></div>`);
     }
   }
-  if (me.qr && !+me.qr.n && !st.frozen) L.push(gzPli('Des parchemins sont cachés dans le château. Vise leur code avec l\'appareil photo.'));
   for (const b of (st.bets || [])) if (b.mine != null && (b.st === 'done' || b.st === 'void'))
     L.push(gzPli(b.st === 'void' ? `Pari « ${esc(b.t)} » annulé : ta mise est rendue.` : !b.share ? `Pari « ${esc(b.t)} » : personne n'avait vu juste, ta mise est rendue.` : b.mine === b.w ? `Pari « ${esc(b.t)} » : bien vu, ${pts(b.share)} pour toi.` : `Pari « ${esc(b.t)} » : raté, ta mise de ${pts(b.s)} part dans la cagnotte.`));
   return L;
@@ -869,7 +869,7 @@ function paintCourList() {
   const gi = $('#gfreason'); if (gi) gi.addEventListener('input', e => { GF.reason = e.target.value; });
   gzAfter();
 }
-const rankRow = (p, i, me) => `<div class="rank ${p.id === me ? 'me' : ''}" style="--hc:${HOUSES[p.h].c}" data-act="card" data-id="${esc(p.id)}"><i>${i + 1}</i>${img(p.id)}<span>${esc(p.p)}${pilOf(p) ? ' · au pilori' : ''}${i < 4 && p.s > 0 ? `<small>${COUR[i].replace(/^\S+\s/, '')}</small>` : ''}</span><b>${+p.s}</b></div>`;
+const rankRow = (p, i, me) => `<div class="rank ${p.id === me ? 'me' : ''}" style="--hc:${HOUSES[p.h].c}" data-act="card" data-id="${esc(p.id)}"><i>${i + 1}</i>${img(p.id)}<span>${esc(p.p)}${p.bdg ? ' ' + HOUSES[p.h].e : ''}${pilOf(p) ? ' · au pilori' : ''}${i < 4 && p.s > 0 ? `<small>${COUR[i].replace(/^\S+\s/, '')}</small>` : ''}</span><b>${+p.s}</b></div>`;
 function playerCard(id) {
   const p = P(id), h = HOUSES[p.h], rank = S.st.players.findIndex(x => x.id === id) + 1, jail = pilOf(p), me = id === S.st.me.id, q = S.st.me.qr;
   sheet(`<div class="face big" style="--hc:${h.c}">${img(id)}</div><h2>${esc(p.p)}</h2><span class="chip" style="--hc:${h.c}">${esc(h.n)}</span><p>${rank <= 4 && p.s > 0 ? COUR[rank - 1].replace(/^\S+\s/, '') + ' · ' : ''}${pts(p.s)} · ${rank}ᵉ sur ${S.st.players.length}</p>
@@ -882,9 +882,9 @@ function playerCard(id) {
 function rulesShow(force) {
   if (!S.st || (!force && store.get('evp_rules'))) return; if ($('#rules')) return;
   let fz = 'dimanche'; if (S.st.freeze_at) { const d = ts(S.st.freeze_at); if (!isNaN(d)) fz = `${d.toLocaleDateString('fr-FR', { weekday: 'long' })} à ${h2m(d)}`; }
-  const R = [['Ta corporation', 'Son score est la moyenne de ses membres. Chaque point que tu gagnes la fait monter.'], ['Les rencontres', 'Une photo à trois ou quatre : 5 points par personne avec qui tu n\'avais jamais posé.'],
+  const R = [['Les corporations', 'Quatre corporations, une par étape de la carrière de David : les Salmons (le conseil), les Cookies (la pub en ligne), les Kbis (le droit), les Ultrasons (l\'échographie). Le score de la tienne est la moyenne de ses membres.'], ['Les rencontres', 'Une photo à trois ou quatre : 5 points par personne avec qui tu n\'avais jamais posé.'],
     ['Les devinettes', 'Quiz et missions : devine qui a répondu quoi. Juste, tu gagnes. Faux, tu perds 2 points.'], ['Les défis', 'Défie qui tu veux, à ce que tu veux. Chacun mise, le gagnant rafle la cagnotte.'],
-    ['Les trésors', 'Des parchemins sont cachés dans le château. Le premier qui en scanne un porte son objet dans la cour. Le ciel aussi a ses secrets.'], ['Le verdict', `Les scores se figent ${fz}. Les coups bas sont permis, le pilori aussi.`]];
+    ['Les trésors', 'Le château cache des choses. Il ne dira pas où, ni quoi.'], ['Le verdict', `Les scores se figent ${fz}. Les coups bas sont permis, le pilori aussi.`]];
   const el = document.createElement('div'); el.id = 'rules'; el.className = 'gz open';
   el.innerHTML = `<div class="gzin"><header class="gzh"><h2>Les règles du château</h2><p>six sceaux à rompre</p></header>
     ${R.map((r, i) => `<div class="rule" data-i="${i}"><button class="wax" data-act="rule" aria-label="Rompre le sceau ${ROM[i] || i + 1}">${['I', 'II', 'III', 'IV', 'V', 'VI'][i]}</button><div><span class="rub">${r[0]}</span><p>${nb(r[1])}</p></div></div>`).join('')}
@@ -909,13 +909,13 @@ window.addEventListener('popstate', () => { document.querySelectorAll('.modal').
 const PH = { thumb: null, full: null, sel: new Set(), busy: false, orion: false };
 function viewPhoto() {
   const st = S.st, me = st.me.id, mine = st.photos.filter(p => p.creator === me);
-  let h = `<div class="pad"><h2>Photo de groupe</h2><p class="mut">À 3 ou 4 sur la photo. Chacun gagne 5 points par personne avec qui il n'avait jamais posé, plus un bonus si les corporations sont mélangées (2 corporations +2, 3 corporations +5, 4 corporations +10). Tu as posé avec ${+st.me.heads} personne${st.me.heads > 1 ? 's' : ''} sur ${st.players.length - 1}.</p>`;
-  if (!PH.full) h += `<label class="btn">📸 Prendre la photo<input class="phin" type="file" accept="image/*" capture="environment" hidden></label><p></p>
+  let h = `<div class="pad"><h2>Photo</h2><p class="mut">Seul, à deux, à dix : plus vous êtes nombreux à poser ensemble pour la première fois, plus ça rapporte.</p>`;
+  if (!PH.full) h += `<label class="btn">Prendre la photo<input class="phin" type="file" accept="image/*" capture="environment" hidden></label><p></p>
       <label class="btn sec">Choisir dans mes photos<input class="phin" type="file" accept="image/*" hidden></label>`;
-  else h += `<div class="card"><img src="${PH.thumb}" alt="" style="width:100%;border-radius:10px"><h3 style="margin-top:10px">Qui est sur la photo avec toi ? (2 ou 3 personnes)</h3>
-      <div class="faces">${st.players.filter(p => p.id !== me).map(p => face(p.id, PH.sel.has(p.id) ? 'on' : '', 'phsel')).join('')}</div><p></p>
-      ${st.me.orion ? `<button class="opt ${PH.orion ? 'on' : ''}" data-act="phorion">${PH.orion ? '✅' : '⬜'} ✨ Photo prise dehors, sous Orion : +5 points chacun (une seule fois par personne)</button>` : ''}
-      <button class="btn" data-act="phsend" ${PH.sel.size >= 2 && PH.sel.size <= 3 && !PH.busy ? '' : 'disabled'}>${PH.busy ? 'Envoi…' : 'Envoyer : ils devront confirmer'}</button><p></p><button class="btn sec" data-act="phcancel">Annuler</button></div>`;
+  else h += `<div class="card"><img src="${PH.thumb}" alt="" style="width:100%;border-radius:10px"><h3 style="margin-top:10px">Qui est sur la photo avec toi ?</h3>
+      ${HOUSES.map((H, k) => { const L = st.players.filter(p => p.id !== me && p.h === k); return L.length ? `<div class="phh" style="--hc:${H.c}"><button class="chip" data-act="phall" data-h="${k}">${H.e} ${esc(H.n)} : tous</button><div class="faces">${L.map(p => face(p.id, PH.sel.has(p.id) ? 'on' : '', 'phsel')).join('')}</div></div>` : ''; }).join('')}
+      ${st.me.orion ? `<button class="opt ${PH.orion ? 'on' : ''}" data-act="phorion">${PH.orion ? '✅' : '⬜'} Photo prise dehors, sous Orion</button>` : ''}
+      <button class="btn" data-act="phsend" ${!PH.busy ? '' : 'disabled'}>${PH.busy ? 'Envoi…' : PH.sel.size ? `Envoyer (${PH.sel.size + 1} sur la photo) : ils devront confirmer` : 'Envoyer mon selfie'}</button><p></p><button class="btn sec" data-act="phcancel">Annuler</button></div>`;
   if (mine.length) h += `<h3 style="margin-top:18px">En attente de confirmation</h3>` + mine.map(p => `<div class="card">En attente de : <b>${names(p.members.filter(m => m.c !== true).map(m => m.id))}</b>. Dis-leur d'ouvrir l'app.<p></p><button class="btn sm sec" data-act="photono" data-id="${esc(p.id)}">Annuler cette photo</button></div>`).join('');
   $('#view').innerHTML = h + `</div>`;
   document.querySelectorAll('.phin').forEach(inp => inp.addEventListener('change', async e => {
@@ -1096,6 +1096,7 @@ async function viewAdmin() {
     ${betAdminCard(S.st)}${cerAdminCard(CE)}${qrCard(QA)}
     ${healthCard(HL)}
     <div class="card"><h3>🎵 Blind test</h3><p class="mut">Préparer une playlist, lancer une partie, passer les morceaux : tout se fait dans la régie.</p><button class="btn sm" data-act="tab" data-t="bt">Ouvrir la régie du blind test</button></div>
+    <div class="card"><h3>Ouverture du jeu</h3><p class="mut">Allumé, le jeu n'ouvre aux joueurs que lorsque chaque corporation a un membre et qu'ils sont au moins cinq. En attendant ils voient la file devant le château. Aujourd'hui : ${S.st.gate ? 'allumé' : 'éteint, le jeu est ouvert à tous'}.</p><button class="btn sm" data-act="adm" data-a="gate" data-arg="${arg({ on: !S.st.gate })}">${S.st.gate ? 'Ouvrir à tous' : 'Attendre cinq joueurs et les quatre corporations'}</button></div>
     <div class="card"><h3>Points de corporation</h3><p class="mut">Une bonne action, une punition : de −3 à +3, avec un motif que tout le monde lira dans la gazette. Écart actuel entre la première et la dernière corporation : ${gap} points.</p>
       <input type="text" id="hpreason" maxlength="80" placeholder="Motif (ex. : a fait la vaisselle de tout le monde)">
       ${ht.map((h, i) => `<div class="log"><b>${h.e} ${esc(h.n)}</b> · ${h.tot} (moyenne ${h.avg}${h.b ? `, corporation ${h.b > 0 ? '+' : ''}${h.b}` : ''})<br>${[-3, -2, -1, 1, 2, 3].map(d => `<button class="btn sm ${d < 0 ? 'sec' : ''}" data-act="admhp" data-h="${i}" data-d="${d}">${d > 0 ? '+' : '−'}${Math.abs(d)}</button>`).join(' ')}</div>`).join('')}</div>
@@ -1511,12 +1512,13 @@ const ACT = {
   },
   photoyes: d => act('respond_photo', { p_photo: d.id, p_ok: true }, r => r.status === 'valid' ? `Photo validée ! +${+r.gained} points${r.orion ? ' (dont 5 sous Orion ✨)' : ''}` : 'Confirmé, on attend les autres'),
   photono: d => act('respond_photo', { p_photo: d.id, p_ok: false }, 'Photo annulée'),
-  phsel: d => { PH.sel.has(d.id) ? PH.sel.delete(d.id) : (PH.sel.size < 3 && PH.sel.add(d.id)); viewPhoto(); },
+  phsel: d => { PH.sel.has(d.id) ? PH.sel.delete(d.id) : PH.sel.add(d.id); viewPhoto(); },
+  phall: d => { const L = S.st.players.filter(p => p.id !== S.st.me.id && p.h === +d.h), all = L.every(p => PH.sel.has(p.id)); L.forEach(p => { all ? PH.sel.delete(p.id) : PH.sel.add(p.id); }); viewPhoto(); },   // toute une corporation d'un coup
   phcancel: () => { PH.full = PH.thumb = null; PH.sel.clear(); PH.orion = false; viewPhoto(); },
   phorion: () => { PH.orion = !PH.orion; viewPhoto(); },
   phsend: async () => {
     if (PH.busy) return; PH.busy = true; viewPhoto();
-    const r = await act('create_photo', { p_members: [...PH.sel], p_thumb: PH.thumb, p_full: PH.full, p_orion: !!(PH.orion && S.st.me.orion) }, 'Envoyé ! Les autres doivent confirmer sur leur téléphone.', 60000);
+    const r = await act('create_photo', { p_members: [...PH.sel], p_thumb: PH.thumb, p_full: PH.full, p_orion: !!(PH.orion && S.st.me.orion) }, r => r.status === 'valid' ? `Selfie validé : ${pts(r.gained || 0)}` : 'Envoyé ! Les autres doivent confirmer sur leur téléphone.', 60000);
     PH.busy = false; if (r) { PH.full = PH.thumb = null; PH.sel.clear(); PH.orion = false; GA.loaded = false; } if (S.tab === 'photo' && $('#view')) viewPhoto();
   },
   qzans: async d => { if (!QZ.q || QZ.res) return; try { const r = await call('quiz_answer', { p_qid: QZ.q.qid, p_choice: d.id }); QZ.res = { ...r, choice: d.id }; await refresh(true).catch(() => {}); } catch (e) { toast(e.message); QZ.q = null; } if (S.tab === 'quiz') viewQuiz(); },
@@ -1575,7 +1577,7 @@ const ACT = {
   qrprint: () => {
     if (!QA) return; const old = $('#sheet'); if (old) old.remove();
     const el = document.createElement('div'); el.id = 'sheet';
-    el.innerHTML = `<div class="noprint"><p><b>La planche des ${QA.items.length} parchemins.</b> Imprime-la en A4, découpe les cartes et cache-les dans le château. Ne la laisse pas traîner : chaque code vaut des points.</p><div class="row"><button class="btn sm" data-act="qrdoprint">Imprimer</button><button class="btn sm sec" data-act="qrclose">Fermer</button></div></div>
+    el.innerHTML = `<div class="noprint"><p><b>La planche des ${QA.items.length} parchemins.</b> Deux pages A4, quatre par page : le dessin de l'objet, son code au pied. Découpe et cache-les dans le château. Ne la laisse pas traîner : chaque code vaut des points.</p><div class="row"><button class="btn sm" data-act="qrdoprint">Imprimer</button><button class="btn sm sec" data-act="qrclose">Fermer</button></div></div>
       <div class="qsheet">${QA.items.map(x => `<div class="qcard"><b>${esc(lootName(x.n).replace(/^(le |la |l')/, '').replace(/^./, c => c.toUpperCase()))}</b><img class="qobj" data-n="${+x.n}" alt="">${qrSvg(x.bits)}<span>Au premier qui vise ce code avec son téléphone : ${esc(lootName(x.n))} est à lui. Laisse le parchemin en place.</span></div>`).join('')}</div>`;
     document.body.appendChild(el);
     load3d().then(m => { if (m && m.lootImage) el.querySelectorAll('.qobj').forEach(im => { const u = m.lootImage(+im.dataset.n, 600); if (u) im.src = u; else im.remove(); }); });   // le dessin de chaque objet, au-dessus de son code
@@ -1662,13 +1664,13 @@ async function refresh(force) {
   if (my < applied || !S.token) return;   // une réponse plus récente est déjà affichée
   applied = my;
   const sig = JSON.stringify(st), same = sig === S.sig && !S.offline;
-  S.st = st; S.sig = sig; S.offline = false;
+  S.st = st; S.sig = sig; S.offline = false; markBadges(st);
   syncFaces(st);   // les têtes arrivent ensuite, sans retarder l'affichage
   if (!$('#top') || (same && !force)) return;
   repaint();
 }
 function repaint() {
-  const st = S.st; if (!st || !$('#top')) return;
+  const st = S.st; if (!st || !$('#top')) return; paintWait();
   cerSync();
   paintChrome();
   if (cour) cour.update(crowd(st.players), pics(), st.me.id, st.hb, { egg: !!st.me.egg, eggs: st.me.eggs || [] });
@@ -1701,11 +1703,18 @@ async function syncFaces(st) {
   } catch (e) {}
   facesBusy = false;
 }
+const markBadges = st => { const B = st.badges || []; (st.players || []).forEach(p => { p.bdg = B.includes(p.h); }); };   // corporation photographiée au complet : ses membres portent son insigne
+// Le jeu n'ouvre que quand chaque corporation a un membre et qu'on est au moins cinq (réglage de l'admin, éteint par défaut). En attendant : la file devant le château.
+function paintWait() {
+  const w = S.st && S.st.wait, old = $('#wait'); if (!w || (S.st.me && S.st.me.admin)) { if (old) old.remove(); return; }
+  const el = old || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'wait', className: 'gz open' }));
+  el.innerHTML = `<div class="gzin"><header class="gzh"><h2>Le château n'a pas encore ouvert</h2><p>la file s'allonge devant la grille</p></header><div class="queue">${Array.from({ length: Math.max(5, +w.n) }, (_, i) => `<i class="${i < w.n ? 'in' : ''}"></i>`).join('')}</div><div class="houses">${HOUSES.map((H, k) => `<div class="house ${(w.h || [])[k] ? '' : 'off'}" style="--hc:${H.c}">${H.e}<span>${esc(H.n)}</span></div>`).join('')}</div><p class="gznote">${nb(`${+w.n} dans la file. Il en faut cinq, et un par corporation.`)}</p></div>`;
+}
 async function enter(token) {
   S.token = token; store.set('evp_token', token); stopHall();
-  S.st = await call('state'); S.sig = '';
+  S.st = await call('state'); S.sig = ''; markBadges(S.st);
   if (okImg(R.selfie) && !pic(S.st.me.id)) S.small[S.st.me.id] = R.selfie;   // on vient de s'inscrire : sa propre tête est déjà là
-  shell(); cerSync(); paintChrome(); render(); debugPanel();   // le jeu s'affiche dès que le château a répondu ; les têtes et la 3D suivent
+  shell(); cerSync(); paintChrome(); render(); debugPanel(); paintWait();   // le jeu s'affiche dès que le château a répondu ; les têtes et la 3D suivent
   syncFaces(S.st);
   claimQr();
   if (!S.tv) setTimeout(() => { if (S.token && $('#top') && !document.querySelector('.modal,.reveal,#cer')) rulesShow(false); }, 1200);

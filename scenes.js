@@ -754,7 +754,8 @@ export function createCour(canvas, houses, onPick, onEgg) {
         for (let r = 0; r < 4; r++) { if (r === role && !u.roles[r]) u.roles[r] = dress(u, r); if (u.roles[r]) for (const o of u.roles[r]) o.visible = r === role; }
         u.ring.visible = p.id === meId;
         const txt = p.p + '|' + p.s + '|' + (j >= 0 ? 1 : 0);
-        if (txt !== u.txt) { u.txt = txt; if (j >= 0) drawLabel(u.label, p.p, 'AU PILORI', '#ef6b6b'); else drawLabel(u.label, p.p, String(p.s)); }
+        if (!!p.bdg !== !!u.bdg) { u.bdg = !!p.bdg; u.txt = ''; }   // l'insigne de sa corporation : une étoile devant le prénom
+        if (txt !== u.txt) { u.txt = txt; if (j >= 0) drawLabel(u.label, p.p, 'AU PILORI', '#ef6b6b'); else drawLabel(u.label, (p.bdg ? '✦ ' : '') + p.p, String(p.s)); }
         const img = selfies[p.id];
         if (img && img !== u.img) {
           u.img = img;
