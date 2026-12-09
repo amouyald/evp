@@ -210,18 +210,21 @@ export function createCour(canvas, houses, onPick, onEgg) {
   // La ceinture d'Orion (Alnitak, Alnilam, Mintaka) : trois étoiles un peu plus vives, qui palpitent. Chacune s'allume quand on la touche et le reste ; les trois allumées, le secret est trouvé.
   const belt = [14, 13, 39], beltLit = [false, false, false], beltLv = [0, 0, 0];
   belt.forEach((s, i) => { sDat[s * 4 + 3] = i; });
-  const sU = { uT: { value: 0 }, uLim: { value: 5 }, uA: { value: 1 }, uDeg: { value: 12 }, uFlash: { value: 0 }, uVis: { value: 0 }, uBelt: { value: new THREE.Vector3() } };
+  // Autres secrets du ciel : l'étoile Polaire (il faut parcourir le ciel vers le nord), la grande nébuleuse d'Orion (il faut zoomer), un vœu sur une étoile filante.
+  const POL = 22, NEB = SN + FILL, found = { polaire: false, nebuleuse: false }, fLv = { polaire: 0, nebuleuse: 0 }; sDat[POL * 4 + 3] = 3;
+  const sU = { uT: { value: 0 }, uLim: { value: 5 }, uA: { value: 1 }, uDeg: { value: 12 }, uFlash: { value: 0 }, uVis: { value: 0 }, uPol: { value: 0 }, uNeb: { value: 0 }, uBelt: { value: new THREE.Vector3() } };
   const sGeo = new THREE.BufferGeometry();
   sGeo.setAttribute('position', new THREE.BufferAttribute(sPos, 3)); sGeo.setAttribute('color', new THREE.BufferAttribute(sCol, 3)); sGeo.setAttribute('dat', new THREE.BufferAttribute(sDat, 4));
   // Chaque étoile a la même tache de lumière, comme sur une photo : un cœur très fin et des ailes douces. Seul son éclat change ; les plus brillantes saturent au centre et paraissent plus larges.
   const starM = new THREE.ShaderMaterial({ uniforms: sU, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, premultipliedAlpha: true,
-    vertexShader: `attribute vec3 color; attribute vec4 dat; uniform float uT, uLim, uA, uDeg, uFlash, uVis; uniform vec3 uBelt; varying vec3 vC; varying vec4 vP;
+    vertexShader: `attribute vec3 color; attribute vec4 dat; uniform float uT, uLim, uA, uDeg, uFlash, uVis, uPol, uNeb; uniform vec3 uBelt; varying vec3 vC; varying vec4 vP;
       void main() {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); vC = color;
-        if (dat.w > 9.5) { gl_PointSize = max(2.0, (dat.w - 10.0) * 2.0 * uDeg); vP = vec4(dat.x * uVis, 1.0, 0.0, -1.0); return; }
+        if (dat.w > 9.5) { gl_PointSize = max(2.0, (dat.w - 10.0) * 2.0 * uDeg); vP = vec4(dat.x * uVis * (abs(dat.w - 10.55) < 0.01 ? 1.0 + 1.6 * uNeb : 1.0), 1.0, 0.0, -1.0); return; }
         float m = dat.x, lv = 0.0, sp = clamp((1.3 - dat.x) * 0.1, 0.0, 0.26);
         float tw = 1.0 + dat.z * (0.6 * sin(uT * (4.0 + dat.y) + dat.y * 40.0) + 0.4 * sin(uT * 9.7 + dat.y * 91.0));
-        if (dat.w > -0.5) {
+        if (dat.w > 2.5) { lv = uPol; float on = min(1.0, lv); m -= 1.5 * lv; tw = mix(tw, 1.0, on); vC = mix(color, vec3(1.0, 0.84, 0.5), on * 0.8); sp = max(sp, 0.7 * on); }
+        else if (dat.w > -0.5) {
           lv = dat.w < 0.5 ? uBelt.x : (dat.w < 1.5 ? uBelt.y : uBelt.z); float on = min(1.0, lv);
           m -= 0.7 + 0.9 * lv + 0.8 * uFlash; tw = 1.0 + (1.0 - on) * 0.22 * sin(uT * 2.6 + dat.w * 2.1);
           vC = mix(color, vec3(1.0, 0.84, 0.5), on * 0.8); sp = 0.2 + 0.5 * on + 0.3 * uFlash;
@@ -278,7 +281,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
       }` });
   const dome = new THREE.Mesh(new THREE.SphereGeometry(SKYR * 1.03, 40, 24), domeM); dome.frustumCulled = false; dome.renderOrder = -2; dome.visible = false; sky.add(dome);
   // Une étoile filante de temps en temps : les Géminides, dont le maximum tombe ce week-end là, partent d'un point proche de Castor.
-  const RAD = new THREE.Vector3(-0.416, 0.892, -0.177), met = { t: 0, next: 7, dur: 1, len: 0.2, a: new THREE.Vector3(), ax: new THREE.Vector3() };
+  const RAD = new THREE.Vector3(-0.416, 0.892, -0.177), met = { t: 0, next: 7, dur: 1, len: 0.2, until: 0, a: new THREE.Vector3(), ax: new THREE.Vector3() };
   const mGeo = new THREE.BufferGeometry(); mGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)); mGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 0.9, 0.95, 1]), 3));
   const mLine = new THREE.Line(mGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); mLine.frustumCulled = false; mLine.visible = false; sky.add(mLine);
   // Le regard dans le ciel : on se tient au bord de la cour, on tourne la tête (azimut, hauteur) et on zoome (champ de vision, en degrés).
@@ -286,6 +289,17 @@ export function createCour(canvas, houses, onPick, onEgg) {
   const sk = { az: AZ0, el: EL0, fov: 40, azT: AZ0, elT: EL0, fovT: 40, f0: 40 }, qO = new THREE.Quaternion(), pO = new THREE.Vector3(), fogNight = new THREE.Color(0x0e101c);
   const zoomSky = f => { sk.fovT = Math.min(FMAX, Math.max(FMIN, sk.fovT * f)); };
   let hover = -1, oFlash = 0;
+  // Le fantôme du château : frapper trois fois à une fenêtre éclairée le fait sortir. C'est la vie pro de David : elle a gardé sa cravate.
+  function ghostTex() {
+    const c = document.createElement('canvas'); c.width = 160; c.height = 208; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 208);
+    gr.addColorStop(0, 'rgba(255,255,255,.96)'); gr.addColorStop(0.7, 'rgba(214,228,255,.82)'); gr.addColorStop(1, 'rgba(190,210,255,0)'); g.fillStyle = gr;
+    g.beginPath(); g.moveTo(20, 196); g.lineTo(20, 80); g.bezierCurveTo(20, -4, 140, -4, 140, 80); g.lineTo(140, 196); g.quadraticCurveTo(125, 172, 110, 196); g.quadraticCurveTo(95, 172, 80, 196); g.quadraticCurveTo(65, 172, 50, 196); g.quadraticCurveTo(35, 172, 20, 196); g.fill();
+    g.fillStyle = '#1b2238'; g.beginPath(); g.ellipse(60, 70, 9, 13, 0, 0, 7); g.ellipse(100, 70, 9, 13, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(80, 100, 8, 10, 0, 0, 7); g.fill();
+    g.fillStyle = '#a3262f'; g.beginPath(); g.moveTo(72, 118); g.lineTo(88, 118); g.lineTo(84, 128); g.lineTo(90, 160); g.lineTo(80, 172); g.lineTo(70, 160); g.lineTo(76, 128); g.closePath(); g.fill();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  const ghost = new THREE.Sprite(new THREE.SpriteMaterial({ map: ghostTex(), transparent: true, opacity: 0, depthWrite: false, fog: false })); ghost.visible = false; ghost.renderOrder = 5; scene.add(ghost);
+  const gh = { t: 0, from: new THREE.Vector3(), knock: 0, at: 0, flash: 0 }, white = new THREE.Color(0xffffff);
 
   const chateau = buildChateau(); chateau.position.set(0, 0, -17); chateau.scale.setScalar(0.92); scene.add(chateau); buildPark(scene);
   const litM = chateau.userData.lit, litBase = litM.color.clone();
@@ -491,7 +505,8 @@ export function createCour(canvas, houses, onPick, onEgg) {
 
   function update(players, selfies, meId, hb, opt) {
     wake(60);
-    if (opt && opt.egg && !beltLit.every(Boolean)) beltLit.fill(true);   // secret déjà trouvé : la ceinture reste allumée
+    if (opt && opt.egg && !beltLit.every(Boolean)) beltLit.fill(true);
+    if (opt && opt.eggs) for (const k of opt.eggs) if (k in found) found[k] = true;   // secrets du ciel déjà trouvés : ils restent allumés   // secret déjà trouvé : la ceinture reste allumée
     if (fontsDirty) { fontsDirty = false; for (const u of puppets.values()) u.txt = ''; banners.forEach(b => { b.text = ''; }); }
     const max = Math.max(1, ...players.map(p => p.s));
     const seen = new Set();
@@ -574,14 +589,28 @@ export function createCour(canvas, houses, onPick, onEgg) {
     ray.setFromCamera(v2, cam);
     const hits = ray.intersectObjects([...puppets.values()].map(u => u.hit));
     if (hits.length) { if (onPick) onPick(hits[0].object.userData.id); return; }
+    if (!orbit.sky && !disco.on) {   // toc, toc, toc à une fenêtre éclairée
+      const w = ray.intersectObject(chateau, true)[0];
+      if (w && w.object.material === litM) {
+        const now = performance.now(); gh.knock = now - gh.at < 5000 ? gh.knock + 1 : 1; gh.at = now; gh.flash = 0.28; wake(60);
+        if (gh.knock >= 3 && gh.t <= 0) { gh.knock = 0; gh.t = 6.5; gh.from.copy(w.point); ghost.visible = true; wake(420); if (onEgg) onEgg('fantome'); }
+        return;
+      }
+    }
     // un toucher sur la ceinture d'Orion : l'étoile s'allume et le reste. Sous un doigt les trois sont serrées :
     // si la plus proche brille déjà, c'est sa voisine encore éteinte qui s'allume.
     const near = beltNear(e.clientX, e.clientY, Math.max(34, r.height * 0.075));
-    if (!near.length) return;
+    if (!near.length) {   // ailleurs dans le ciel : la Polaire, la nébuleuse (seulement de près), ou un vœu pendant qu'une étoile filante passe
+      if (!orbit.sky || orbit.skyK < 0.9) return;
+      const tol = Math.max(30, r.height * 0.065), dist = i => { v3.fromArray(sPos, i * 3).add(sky.position).project(cam); return v3.z > 1 ? 1e9 : Math.hypot((v3.x - v2.x) * r.width / 2, (v3.y - v2.y) * r.height / 2); };
+      const k = dist(POL) < tol ? 'polaire' : (sk.fov < 24 && dist(NEB) < tol * 1.3) ? 'nebuleuse' : met.until > performance.now() ? 'voeu' : '';
+      if (k) { if (k in found) found[k] = true; if (k === 'voeu') met.until = 0; oFlash = Math.max(oFlash, 0.5); wake(120); if (onEgg) onEgg(k); }
+      return;
+    }
     const i = (near.find(x => !beltLit[x[1]]) || near[0])[1];
     wake(120);
     if (!beltLit[i]) { beltLit[i] = true; oFlash = 0.7; }
-    if (beltLit.every(Boolean)) { oFlash = 2.2; if (onEgg) onEgg(); }
+    if (beltLit.every(Boolean)) { oFlash = 2.2; if (onEgg) onEgg('orion'); }
   }
 
   let need = 0;   // images encore à dessiner en mode économe (déclaré avant le premier calcul de taille)
@@ -697,6 +726,13 @@ export function createCour(canvas, houses, onPick, onEgg) {
     sU.uLim.value = 3.0 + ks * (Math.max(4.1, Math.min(7.0, 5.0 + 1.15 * lz)) - 3.0); sU.uFlash.value = Math.min(1, oFlash);
     belt.forEach((s, i) => { beltLv[i] += ((beltLit[i] ? 1 : hover === i ? 0.5 : 0) - beltLv[i]) * Math.min(1, dt * 7); }); sU.uBelt.value.set(beltLv[0], beltLv[1], beltLv[2]);
     domeM.uniforms.uO.value = ks; dome.visible = ks > 0.004;
+    for (const k in found) fLv[k] += ((found[k] ? 1 : 0) - fLv[k]) * Math.min(1, dt * 5); sU.uPol.value = fLv.polaire; sU.uNeb.value = fLv.nebuleuse;
+    if (gh.flash > 0 && !dOn) { gh.flash -= dt; litM.color.copy(litBase).lerp(white, Math.max(0, gh.flash) / 0.28 * 0.85); }
+    if (gh.t > 0) {
+      gh.t -= dt; const u = 1 - Math.max(0, gh.t) / 6.5;
+      ghost.position.set(gh.from.x + Math.sin(u * 9) * 0.5, gh.from.y + 0.4 + u * 6.5, gh.from.z + 0.9 + u * 2.2); const sc = 3.4 + u * 1.8; ghost.scale.set(sc, sc * 1.3, 1);
+      ghost.material.opacity = Math.min(1, u * 6) * Math.min(1, (1 - u) * 3) * 0.92; if (gh.t <= 0) ghost.visible = false;
+    }
     if (met.t > 0) {
       met.t -= dt; const u = 1 - Math.max(0, met.t) / met.dur, pa = mGeo.attributes.position;
       v3.copy(met.a).applyAxisAngle(met.ax, Math.max(0, u * met.len - 0.09)).multiplyScalar(SKYR * 0.97); pa.setXYZ(0, v3.x, v3.y, v3.z);
@@ -705,7 +741,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
     } else if (ks > 0.95 && !eco && (met.next -= dt) < 0) {
       met.next = 9 + Math.random() * 14; v3.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).cross(RAD).normalize();
       met.a.copy(RAD).applyAxisAngle(v3, 0.3 + Math.random() * 0.8); met.ax.copy(v3); met.len = 0.14 + Math.random() * 0.2; met.dur = 0.45 + Math.random() * 0.4;
-      if (met.a.y > 0.2 && v3.copy(met.a).applyAxisAngle(met.ax, met.len).y > 0.15) { met.t = met.dur; mLine.visible = true; } else met.next = 1;
+      if (met.a.y > 0.2 && v3.copy(met.a).applyAxisAngle(met.ax, met.len).y > 0.15) { met.t = met.dur; met.until = performance.now() + (met.dur + 1.4) * 1000; mLine.visible = true; } else met.next = 1;
     }
     if (oFlash > 0) oFlash = Math.max(0, oFlash - dt * 0.55);
     renderer.render(scene, cam);
@@ -719,6 +755,11 @@ export function createCour(canvas, houses, onPick, onEgg) {
       wake(120);
     },
     zoom(f) { if (orbit.sky) { zoomSky(f); wake(60); } },
+    // pour les essais : où se trouve un secret du ciel à l'écran, faire passer une étoile filante tout de suite, où en est le fantôme
+    secretAt(k) { const r = canvas.getBoundingClientRect(); v3.fromArray(sPos, (k === 'polaire' ? POL : NEB) * 3).add(sky.position).project(cam); return { x: r.left + (v3.x + 1) / 2 * r.width, y: r.top + (1 - v3.y) / 2 * r.height, front: v3.z < 1, lit: !!found[k] }; },
+    meteor() { met.next = 0; met.t = 0; }, ghost() { return { on: gh.t > 0, knock: gh.knock }; },
+    litWindow() { const r = canvas.getBoundingClientRect(); for (let j = 4; j < 20; j++) for (let i = 2; i < 22; i++) { v2.set(i / 12 - 1, 1 - j / 12); ray.setFromCamera(v2, cam); if (ray.intersectObjects([...puppets.values()].map(u => u.hit)).length) continue; const w = ray.intersectObject(chateau, true)[0]; if (w && w.object.material === litM) return { x: r.left + (v2.x + 1) / 2 * r.width, y: r.top + (1 - v2.y) / 2 * r.height }; } return null; },
+    look(az, el) { if (orbit.sky) { sk.azT = az; sk.elT = el; wake(120); } },
     skyView() { return { az: sk.az, el: sk.el, fov: sk.fov, lim: sU.uLim.value, n: NS, k: orbit.skyK }; },
     orion() { const r = canvas.getBoundingClientRect(); return belt.map((st, i) => { beltW(i).project(cam); return { lit: beltLit[i], x: r.left + (v3.x + 1) / 2 * r.width, y: r.top + (1 - v3.y) / 2 * r.height }; }); },
     stats() { return { n: pfN, ms: pfN ? Math.round(pfSum / pfN) : 0, slow: pfN ? Math.round(100 * pfSlow / pfN) : 0, ratio, eco, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },

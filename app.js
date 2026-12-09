@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '13';
+const V = '14';
 
 const HOUSES = [
   { n: 'La Chasse', e: '🦌', c: '#c8443a', d: 'Les compétiteurs. Un billard, un adversaire, et la nuit est réussie.' },
@@ -504,7 +504,7 @@ function setTv(on) {
   if ($('#top') && S.st) { paintChrome(); render(); }
 }
 function paintCourBtns() { const a = $('#skyb'), b = $('#discob'), cb = $('.courbtn'); if (cb) cb.classList.toggle('sky', SKY.on); if (a) a.classList.toggle('on', SKY.on); if (b) b.classList.toggle('on', DISCO.on); }
-function stopDisco() { if (!DISCO.on) return; DISCO.on = false; musicStop(); if (cour) cour.setDisco(false); paintCourBtns(); }
+function stopDisco() { if (!DISCO.on) return; DISCO.on = false; clearTimeout(DISCO.egg); musicStop(); if (cour) cour.setDisco(false); paintCourBtns(); }
 async function mountCour() {
   if (cour && cour.isLost()) { cour.dispose(); if (courCanvas) courCanvas.remove(); cour = null; courCanvas = null; }
   if (!cour && !courBusy) {
@@ -513,13 +513,13 @@ async function mountCour() {
     courBusy = true;
     await idle(1500);   // d'abord le classement et les cartes, ensuite la 3D
     const m = await load3d();
-    if (m) { const cv = document.createElement('canvas'); cv.id = 'cour'; const c = m.createCour(cv, HOUSES, id => playerCard(id), () => ACT.egg()); if (c) { cour = c; courCanvas = cv; } }
+    if (m) { const cv = document.createElement('canvas'); cv.id = 'cour'; const c = m.createCour(cv, HOUSES, id => playerCard(id), k => ACT.egg({ e: k || 'orion' })); if (c) { cour = c; courCanvas = cv; } }
     courBusy = false;
   }
   const slot = $('#courSlot');
   if (!cour || !S.st) return;
   if (slot && courCanvas.parentNode !== slot) slot.appendChild(courCanvas);
-  cour.update(S.st.players, pics(), S.st.me.id, S.st.hb, { egg: !!S.st.me.egg }); cour.setActive(S.tab === 'cour' && !!slot && !document.hidden);
+  cour.update(S.st.players, pics(), S.st.me.id, S.st.hb, { egg: !!S.st.me.egg, eggs: S.st.me.eggs || [] }); cour.setActive(S.tab === 'cour' && !!slot && !document.hidden);
 }
 const houseTotals = st => HOUSES.map((h, i) => { const l = st.players.filter(p => p.h === i), avg = l.length ? Math.round(l.reduce((a, p) => a + p.s, 0) / l.length) : 0, b = (st.hb && +st.hb[i]) || 0; return { ...h, cnt: l.length, avg, b, tot: avg + b }; });
 const ts = x => new Date(typeof x === 'string' ? x.replace(/(\.\d{3})\d+/, '$1') : x);   // le château envoie 6 décimales de secondes, certains navigateurs n'en lisent que 3
@@ -557,13 +557,50 @@ function qrHuntCard(st) {
   const q = st.me.qr; if (!q || st.frozen) return '';
   return `<div class="card"><h3>🗝️ Parchemins cachés : ${+q.n} sur ${+q.tot}</h3><p class="mut">Des parchemins sont cachés dans le château. Tu en trouves un ? Vise son code avec l'appareil photo de ton téléphone : 3 points pour le premier à le dénicher, 2 pour le deuxième, 1 ensuite.</p></div>`;
 }
+// Un fichier zip sans compression (les photos sont déjà des JPEG) : un en-tête par fichier, le répertoire central, la fin.
+function zipStore(files) {
+  const T = zipStore.t || (zipStore.t = Uint32Array.from({ length: 256 }, (_, k) => { let c = k; for (let b = 0; b < 8; b++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; }));
+  const crc = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = T[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  const enc = new TextEncoder(), parts = [], cen = []; let off = 0, cs = 0;
+  for (const f of files) {
+    const nm = enc.encode(f.name), c = crc(f.data), L = new DataView(new ArrayBuffer(30)), C = new DataView(new ArrayBuffer(46));
+    L.setUint32(0, 0x04034b50, true); L.setUint16(4, 20, true); L.setUint16(6, 0x0800, true); L.setUint16(12, 0x21, true); L.setUint32(14, c, true); L.setUint32(18, f.data.length, true); L.setUint32(22, f.data.length, true); L.setUint16(26, nm.length, true);
+    C.setUint32(0, 0x02014b50, true); C.setUint16(4, 20, true); C.setUint16(6, 20, true); C.setUint16(8, 0x0800, true); C.setUint16(14, 0x21, true); C.setUint32(16, c, true); C.setUint32(20, f.data.length, true); C.setUint32(24, f.data.length, true); C.setUint16(28, nm.length, true); C.setUint32(42, off, true);
+    parts.push(L.buffer, nm, f.data); cen.push(C.buffer, nm); off += 30 + nm.length + f.data.length; cs += 46 + nm.length;
+  }
+  const E = new DataView(new ArrayBuffer(22)); E.setUint32(0, 0x06054b50, true); E.setUint16(8, files.length, true); E.setUint16(10, files.length, true); E.setUint32(12, cs, true); E.setUint32(16, off, true);
+  return new Blob([...parts, ...cen, E.buffer], { type: 'application/zip' });
+}
+// Les secrets du château. Orion était le premier ; les autres récompensent ceux qui explorent : parcourir le ciel, zoomer, guetter, frapper aux fenêtres, danser.
+const EGG = { busy: {} }, EGGS = {
+  orion: { ic: '✨', t: 'Tu as trouvé Orion', again: '✨ Orion veille sur le château', d: 'La vraie est dehors, au-dessus du château. De nuit (20h à 4h), une photo de groupe prise sous les étoiles rapporte 5 points de plus à chacun : coche « sous Orion » en l\'envoyant.' },
+  polaire: { ic: '🧭', t: 'Tu as trouvé l\'étoile Polaire', again: '🧭 La Polaire indique toujours le nord', d: 'Elle ne bouge pas : tout le ciel tourne autour d\'elle. Dehors, prolonge cinq fois le bord de la casserole de la Grande Ourse et tu tombes dessus.' },
+  nebuleuse: { ic: '🌌', t: 'La grande nébuleuse d\'Orion', again: '🌌 La nébuleuse fabrique toujours ses étoiles', d: 'Une pouponnière d\'étoiles à environ 1 300 années-lumière, sous la ceinture. Elle se voit à l\'œil nu par nuit noire : une petite tache floue dans l\'épée d\'Orion.' },
+  voeu: { ic: '🌠', t: 'Vœu enregistré', again: '🌠 Un seul vœu par personne, le château est strict', d: 'C\'était une Géminide : elles semblent partir des Gémeaux et leur maximum tombe autour du 13 décembre. Le château garde ton vœu pour lui.' },
+  fantome: { ic: '👻', t: 'Le fantôme du château', again: '👻 Il est reparti hanter les couloirs', wait: 2600, d: 'C\'est la vie pro de David. Elle est enterrée, mais elle a gardé sa cravate et elle répond encore quand on frappe trois fois.' },
+  piste: { ic: '🕺', t: 'Pilier de la piste', again: '🕺 La piste te connaît déjà', d: 'Une minute entière de musique sans faiblir. Le château apprécie l\'endurance.' },
+};
+const myEggs = st => (st.me.eggs && st.me.eggs.length ? st.me.eggs : st.me.egg ? ['orion'] : []);
+// « Quoi faire maintenant ? » : trois pistes au plus, choisies d'après ce qu'il reste à jouer. Pour le joueur qui ouvre le jeu sans savoir par où commencer.
+function nextCard(st) {
+  if (st.frozen) return '';
+  const me = st.me, L = [], go = (t, ic, txt) => L.push(`<button class="todo" data-act="tab" data-t="${t}"><i>${ic}</i><span>${txt}</span><b>›</b></button>`);
+  if (+me.quiz_left > 0) go('quiz', '❓', `<b>${+me.quiz_left} question${+me.quiz_left > 1 ? 's' : ''}</b> du quiz à jouer aujourd'hui : qui a répondu quoi ?`);
+  if (me.mission && me.mission.id) L.push(`<button class="todo" data-act="msopen"><i>🕵️</i><span>Ta <b>mission secrète</b> attend : jusqu'à 10 points</span><b>›</b></button>`);
+  go('photo', '📸', 'Une <b>photo de groupe</b> rapporte des points à chacun de ceux qui sont dessus');
+  if (+me.duels_left > 0) go('defi', '⚔️', `Lance un <b>défi</b> : fléchettes, cartes, bras de fer… (${+me.duels_left} possible${+me.duels_left > 1 ? 's' : ''} aujourd'hui)`);
+  const vl = 3 - (me.pv || []).length; if (vl > 0) go('galerie', '⭐', `Il te reste <b>${vl} voix</b> pour élire la photo du week-end`);
+  const ne = myEggs(st).length;
+  const secret = ne < 6 ? `<p class="mut" style="margin:.5em 0 0">🤫 Secrets du château : <b style="color:var(--gold)">${ne} sur 6</b> trouvés. Ils se cachent dans la cour et dans le ciel : lève les yeux, parcours, zoome, guette, frappe aux fenêtres, danse.</p>` : `<p class="mut" style="margin:.5em 0 0">🤫 Secrets du château : <b style="color:var(--gold)">6 sur 6</b>. Le château n'a plus rien à te cacher.</p>`;
+  return `<div class="card" id="nextcard"><h3>🧭 Quoi faire maintenant ?</h3>${L.slice(0, 3).join('')}${secret}</div>`;
+}
 function paintCourList() {
   const el = $('#courList'); if (!el) return; const st = S.st;
   const hs = houseTotals(st);
   let fz = '';
   if (st.frozen) fz = 'Les scores sont figés. Rendez-vous au brunch pour le verdict.';
   else if (st.freeze_at) { const d = ts(st.freeze_at); if (!isNaN(d)) fz = `Les scores seront figés ${d.toLocaleDateString('fr-FR', { weekday: 'long' })} à ${d.getHours()}h${String(d.getMinutes()).padStart(2, '0')}.`; }
-  el.innerHTML = `<p class="mut">Glisse pour tourner autour de la cour, touche un pantin pour voir qui c'est. Plus le socle est haut, plus le score est élevé. Le premier porte la couronne, suivi de sa cour : chevalier, bouffon, valet. ✨ lève les yeux vers le vrai ciel d'hiver de Tharoiseau : glisse pour le parcourir, pince (ou molette, ou + et −) pour zoomer. 🪩 lance la musique.</p>
+  el.innerHTML = `${nextCard(st)}<p class="mut">Glisse pour tourner autour de la cour, touche un pantin pour voir qui c'est. Plus le socle est haut, plus le score est élevé. Le premier porte la couronne, suivi de sa cour : chevalier, bouffon, valet. ✨ lève les yeux vers le vrai ciel d'hiver de Tharoiseau : glisse pour le parcourir, pince (ou molette, ou + et −) pour zoomer. 🪩 lance la musique.</p>
     ${missionCard(st)}${giftCard(st)}${qrHuntCard(st)}
     <div class="houses">${hs.map(h => `<div class="house" style="--hc:${h.c}">${h.e}<b>${h.tot}</b><span>${h.cnt ? h.cnt + ' joueur' + (h.cnt > 1 ? 's' : '') : 'vide'}<br>${esc(h.n)}${h.b ? `<br><em style="color:${h.b > 0 ? 'var(--ok)' : 'var(--ko)'}">${h.b > 0 ? '+' : ''}${h.b} de maison</em>` : ''}</span></div>`).join('')}</div>
     <p class="mut">Score d'une maison = moyenne des points de ses membres, plus les points de maison que David donne ou retire. ${esc(fz)}</p>
@@ -762,7 +799,7 @@ async function viewAdmin() {
     ${crierCard(CR)}
     <div class="card"><b>Scores ${a.frozen ? 'figés' : 'ouverts'}</b> · figeage automatique : ${esc(auto)}<p></p>
       <button class="btn sm" data-act="adm" data-a="freeze" data-arg="${arg({ on: !a.frozen })}">${a.frozen ? 'Rouvrir le jeu' : 'Figer les scores maintenant'}</button>
-      <button class="btn sm sec" data-act="admphotos">Télécharger toutes les photos</button><p></p>
+      <button class="btn sm sec" data-act="admphotos">Télécharger toutes les photos (un fichier zip)</button><p></p>
       <span class="mut">Base : ${+a.db_mb} Mo utilisés sur 500.</span> <button class="btn sm ko" data-act="admreset">Remise à zéro</button></div>
     ${cerAdminCard(CE)}${qrCard(QA)}
     ${healthCard(HL)}
@@ -1124,15 +1161,19 @@ const ACT = {
     if (DISCO.on) return stopDisco();
     DISCO.on = true; SKY.on = false; cour.lookUp(false);
     const ok = musicStart(); cour.setDisco(true, beat); paintCourBtns();
+    clearTimeout(DISCO.egg); DISCO.egg = setTimeout(() => { if (DISCO.on && S.tab === 'cour' && !document.hidden) ACT.egg({ e: 'piste' }); }, 60000);   // une minute entière sur la piste : un secret
     toast(ok ? '🪩 Monte le son (et coupe le mode silencieux)' : '🪩 Pas de son sur ce téléphone, mais ça danse');
   },
-  egg: async () => {
-    if (!S.st || !S.token) return;
-    if (S.st.me.egg) return toast('✨ Orion veille sur le château');
+  egg: async d => {
+    const k = (d && d.e) || 'orion', E = EGGS[k]; if (!S.st || !S.token || !E) return;
+    if (myEggs(S.st).includes(k)) return toast(E.again);
+    if (EGG.busy[k]) return; EGG.busy[k] = true;
     try {
-      const r = await call('claim_egg', { p_egg: 'orion' }); await refresh(true).catch(() => {});
-      modal(`<div style="font-size:4rem;line-height:1">✨</div><h2>Tu as trouvé Orion</h2><p style="max-width:420px;text-align:center">${r.pts ? `+${+r.pts} points. ` : ''}La vraie est dehors, au-dessus du château. De nuit (20h à 4h), une photo de groupe prise sous les étoiles rapporte 5 points de plus à chacun : coche « sous Orion » en l'envoyant.</p><p class="mut">Garde le secret. Ou pas.</p>`);
+      const r = await call('claim_egg', { p_egg: k }); await refresh(true).catch(() => {});
+      if (!r.already) { await new Promise(z => setTimeout(z, E.wait || 0));   // le fantôme : on le laisse d'abord sortir
+        modal(`<div style="font-size:4rem;line-height:1">${E.ic}</div><h2>${E.t}</h2><p style="max-width:420px;text-align:center">${r.pts ? `+${+r.pts} points. ` : ''}${E.d}</p><p class="mut">${r.n && r.tot ? `Secrets du château : ${+r.n} sur ${+r.tot}. ` : ''}Garde le secret. Ou pas.</p>`); }
     } catch (e) { toast(e.message); }
+    EGG.busy[k] = false;
   },
   photoyes: d => act('respond_photo', { p_photo: d.id, p_ok: true }, r => r.status === 'valid' ? `Photo validée ! +${+r.gained} points${r.orion ? ' (dont 5 sous Orion ✨)' : ''}` : 'Confirmé, on attend les autres'),
   photono: d => act('respond_photo', { p_photo: d.id, p_ok: false }, 'Photo annulée'),
@@ -1223,16 +1264,23 @@ const ACT = {
   admreset: () => { if (prompt('Remettre TOUS les scores à zéro et supprimer photos, défis et quiz ? C\'est irréversible. Tape RESET pour confirmer :') === 'RESET') return ACT.adm({ a: 'reset_scores' }); },
   admpin: d => { const pin = prompt('Nouveau code à 4 chiffres pour ce joueur :'); if (pin) return ACT.adm({ a: 'reset_pin', arg: JSON.stringify({ player: d.id, pin }) }); },
   admdel: d => { if (confirm(`Supprimer ${d.p} et tous ses points ?`)) return ACT.adm({ a: 'delete_player', arg: JSON.stringify({ player: d.id }) }); },
-  admphotos: async () => {
-    let off = 0, n = 0;
+  admphotos: async (d, el) => {   // toutes les photos validées, en taille réelle, dans un seul fichier zip
+    let off = 0; const files = [], lab = el && el.textContent;
     try {
       for (;;) {
         const page = await call('gallery', { p_offset: off }, 30000); if (!page.length) break;
-        for (const p of page) { const r = await call('photo_full', { p_photo: p.id }, 45000); const s = okImg(r && r.img); if (!s) continue; const a = document.createElement('a'); a.href = s; a.download = `evp-${String(++n).padStart(3, '0')}.jpg`; a.click(); await new Promise(z => setTimeout(z, 350)); }
+        for (const p of page) {
+          const r = await call('photo_full', { p_photo: p.id }, 45000); const s = okImg(r && r.img); if (!s) continue;
+          const who = (p.members || []).map(m => (P(m.id) || {}).p).filter(Boolean).join('-').normalize('NFD').replace(/[^\w-]/g, '').slice(0, 60);
+          files.push({ name: `evp-${String(files.length + 1).padStart(3, '0')}${who ? '_' + who : ''}.jpg`, data: Uint8Array.from(atob(s.slice(s.indexOf(',') + 1)), ch => ch.charCodeAt(0)) });
+          if (el) el.textContent = files.length + ' photos…';
+        }
         off += page.length; if (page.length < 12) break;
       }
-      toast(n + ' photos téléchargées');
+      if (!files.length) toast('Aucune photo pour l\'instant');
+      else { const u = URL.createObjectURL(zipStore(files)), l = document.createElement('a'); l.href = u; l.download = 'evp-photos.zip'; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); toast(files.length + ' photos dans evp-photos.zip'); }
     } catch (e) { toast(e.message); }
+    if (el && lab) el.textContent = lab;
   },
 };
 Object.assign(ACT, BTACT);
@@ -1275,7 +1323,7 @@ function repaint() {
   const st = S.st; if (!st || !$('#top')) return;
   cerSync();
   paintChrome();
-  if (cour) cour.update(st.players, pics(), st.me.id, st.hb, { egg: !!st.me.egg });
+  if (cour) cour.update(st.players, pics(), st.me.id, st.hb, { egg: !!st.me.egg, eggs: st.me.eggs || [] });
   if (S.tv) paintTv();
   else if (S.tab === 'cour') { if (!GF.open && !MS.open) paintCourList(); }
   else if (S.tab === 'defi') { const a = document.activeElement; if (!(a && a.id === 'dfdetail')) viewDefi(); }   // on ne coupe pas quelqu'un qui écrit le sujet de son défi
