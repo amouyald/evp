@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '21';
+const V = '22';
 
 const HOUSES = [
   { n: 'La Chasse', e: '🦌', c: '#c8443a', d: 'Les compétiteurs. Un billard, un adversaire, et la nuit est réussie.' },
@@ -456,6 +456,14 @@ function voteBox(d) {
     ${sel ? `<div class="row" style="margin-top:10px"><button class="btn sm" data-act="votego">Valider : ${esc(P(sel).p)} a gagné</button><button class="btn sm sec" style="flex:0 0 auto" data-act="votecancel">Annuler</button></div>` : '<p class="mut" style="margin:8px 0 0">Touche le gagnant, puis valide.</p>'}`;
 }
 const topicOf = d => d.topic ? `<b style="color:var(--gold)">${esc(d.topic)}</b>` : '';
+// Les vignettes des photos à confirmer : demandées une seule fois chacune, puis gardées en mémoire. Avant, elles voyageaient dans
+// chaque rafraîchissement : 20 à 40 ko toutes les 12 secondes, par photo en attente, pour chaque joueur tagué.
+const THUMB = { got: {}, asked: new Set() };   // got[id] : l'image, ou '' si le château n'en a pas
+async function thumbGet(id) {
+  if (THUMB.asked.has(id)) return; THUMB.asked.add(id);
+  try { const r = await call('photo_thumb', { p_photo: id }); THUMB.got[id] = okImg(r && r.thumb); if (S.tab === 'photo' && S.st && $('#alerts')) paintAlerts(); }
+  catch (e) { THUMB.asked.delete(id); }   // réseau en panne : on redemandera au prochain rafraîchissement
+}
 function paintAlerts() {
   const st = S.st, me = st.me.id, n = todo(st), bt = S.tab === 'bt', el = $('#alerts'); let h = '';
   if (!el) return;
@@ -470,10 +478,12 @@ function paintAlerts() {
   if (st.bt && !bt) h += wide('data-act="tab" data-t="bt"', `🎵 Blind test en cours (${esc(st.bt.name)}) : viens jouer`);
   if (S.tab !== 'photo' && !bt && n.ph) h += wide('data-act="tab" data-t="photo"', `📸 ${n.ph} photo${n.ph > 1 ? 's' : ''} à confirmer`);
   if (S.tab !== 'defi' && !bt && n.du) h += wide('data-act="tab" data-t="defi"', `⚔️ ${n.du} défi${n.du > 1 ? 's' : ''} t'attend${n.du > 1 ? 'ent' : ''}`);
+  for (const id in THUMB.got) if (!st.photos.some(p => p.id === id)) { delete THUMB.got[id]; THUMB.asked.delete(id); }   // photo validée ou annulée : on oublie sa vignette
   for (const p of (S.tab === 'photo' ? st.photos : [])) {
-    const mine = p.members.find(m => m.id === me), th = okImg(p.thumb);
+    const mine = p.members.find(m => m.id === me), th = okImg(p.thumb) || THUMB.got[p.id];   // undefined : pas encore reçue
+    if (mine && mine.c === null && th === undefined) thumbGet(p.id);
     if (mine && mine.c === null) h += `<div class="card alert"><b>${esc(P(p.creator).p)}</b> t'a tagué sur une photo${p.orion ? ' prise sous Orion ✨' : ''} avec ${names(p.members.filter(m => m.id !== me && m.id !== p.creator).map(m => m.id)) || 'vous deux'}.
-      ${th ? `<img class="shot" src="${th}" alt="">` : ''}<div class="row"><button class="btn sm" data-act="photoyes" data-id="${esc(p.id)}">Oui, j'y suis</button><button class="btn sm sec" data-act="photono" data-id="${esc(p.id)}">Non</button></div></div>`;
+      ${th ? `<img class="shot" src="${th}" alt="">` : th === undefined ? '<div class="shot" style="aspect-ratio:4/3;background:rgba(255,255,255,.06)"></div>' : ''}<div class="row"><button class="btn sm" data-act="photoyes" data-id="${esc(p.id)}">Oui, j'y suis</button><button class="btn sm sec" data-act="photono" data-id="${esc(p.id)}">Non</button></div></div>`;
   }
   for (const d of (S.tab === 'defi' ? st.duels : [])) {
     const mine = d.members.find(m => m.id === me), others = d.members.filter(m => m.id !== me).map(m => m.id), stake = +d.stake || 10;

@@ -42,6 +42,10 @@ try {
 
     await tab('photo'); await p.waitForSelector('#alerts .card.alert', { timeout: 5000 }).catch(() => {});
     ok('photo : la demande de confirmation s\'affiche', /t'a tagué/.test(await p.locator('#alerts').innerText()));
+    await p.waitForSelector('#alerts img.shot', { timeout: 5000 }).catch(() => {});
+    ok('photo : la vignette de la photo à confirmer arrive, demandée à part', await p.locator('#alerts img.shot').count() === 1);
+    await p.waitForTimeout(400); await tab('cour'); await tab('photo'); await p.waitForTimeout(400);
+    ok('photo : la vignette n\'est demandée qu\'une fois', db.photoThumbCalls === 1, db.photoThumbCalls + ' appels');
     await tab('quiz'); await p.waitForSelector('#view .face.big', { timeout: 5000 }).catch(() => {});
     ok('quiz : une question et quatre têtes', await p.locator('#view .face.big').count() === 4);
     await tab('defi');
