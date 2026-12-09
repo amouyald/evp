@@ -1,0 +1,18 @@
+{
+  "name": "evp",
+  "private": true,
+  "type": "module",
+  "description": "Outils de vérification du jeu EVP. Le site lui-même n'a besoin de rien : ces outils ne servent qu'avant une mise en ligne.",
+  "scripts": {
+    "lint": "eslint app.js scenes.js tools",
+    "versions": "node tools/check-version.mjs",
+    "smoke": "node tools/smoke.mjs",
+    "check": "npm run -s lint && npm run -s versions && npm run -s smoke",
+    "bump": "node tools/bump.mjs"
+  },
+  "devDependencies": {
+    "eslint": "^10.0.0",
+    "globals": "^17.0.0",
+    "playwright-core": "^1.50.0"
+  }
+}

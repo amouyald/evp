@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '19';
+const V = '20';
 
 const HOUSES = [
   { n: 'La Chasse', e: '🦌', c: '#c8443a', d: 'Les compétiteurs. Un billard, un adversaire, et la nuit est réussie.' },
@@ -267,7 +267,7 @@ async function welcome() {
   window.scrollTo(0, 0); window.addEventListener('scroll', hallScroll, { passive: true }); window.addEventListener('resize', aimHall);
   const cards0 = $('#cards');   // survol ou clavier : le portrait visé prend place dans le grand cadre
   cards0.addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const b = e.target.closest && e.target.closest('.pcard'); if (b) bigShow(b.dataset.p); });
-  cards0.addEventListener('pointerleave', () => bigShow(null)); cards0.addEventListener('focusin', e => { const b = e.target.closest && e.target.closest('.pcard'); if (b && b.matches(':focus-visible')) bigShow(b.dataset.p); }); cards0.addEventListener('focusout', () => bigShow(null));
+  cards0.addEventListener('pointerleave', () => bigShow(null)); cards0.addEventListener('focusin', e => { const b = e.target.closest && e.target.closest('.pcard'); let kb = true; try { kb = !b || b.matches(':focus-visible'); } catch (er) {} if (b && kb) bigShow(b.dataset.p); }); cards0.addEventListener('focusout', () => bigShow(null));
   if (intro) {
     IN.on = true; IN.mode = intro; document.documentElement.classList.add('intro');
     IN.timer = setTimeout(() => { if (my === wSeq && IN.on && !IN.ready) endIntro(); }, 4500);   // la 3D tarde : on n'attend pas, la liste arrive
@@ -277,7 +277,8 @@ async function welcome() {
   catch (e) { if (my === wSeq && $('#cards')) { endIntro(); $('#cards').innerHTML = `<div class="card" style="grid-column:1/-1">Impossible de joindre le château : ${esc(e.message)}<br><br><button class="btn" data-act="home">Réessayer</button></div>`; } return; }
   if (my !== wSeq || !$('#cards')) return;
   PT.clear();
-  $('#cards').replaceChildren(...list.map((x, i) => {
+  const box = $('#cards'); box.textContent = '';   // (replaceChildren manque aux navigateurs d'avant fin 2020 : l'accueil y restait bloqué)
+  box.append(...list.map((x, i) => {
     const cv = document.createElement('canvas'); cv.width = 256; cv.height = 340; drawPortrait(cv, x.p, null);
     PT.set(x.p, { cv, pris: !!x.pris, i });
     const b = document.createElement('button'); b.className = 'pcard'; b.dataset.act = 'who'; b.dataset.p = x.p; b.setAttribute('aria-label', x.p);
@@ -902,7 +903,11 @@ const dzPreview = async id => { const d = await jsonp('https://api.deezer.com/tr
 function viewBT() {
   $('#view').innerHTML = `<div class="pad" id="btv"><h2>🎵 Blind test</h2><p class="mut">Chargement…</p></div>`;
   BT.key = null; BT.n = 0; clearInterval(BT.timer); clearInterval(BT.clock);
-  BT.timer = setInterval(() => { BT.n++; const g = BT.st && BT.st.game; if (g ? (g.phase === 'play' || BT.n % 2 === 0) : BT.n % 4 === 0) btTick(); }, 1000);   // 1 appel par seconde pendant un morceau, 1 toutes les 2 secondes sinon BT.clock = setInterval(btClock, 200); btTick();
+  // Tant qu'une partie est en cours, un appel par seconde : chaque téléphone apprend le départ d'un morceau à une seconde près
+  // (à deux secondes, les premiers servis prenaient de l'avance sur les autres). Sans partie, un appel toutes les 4 secondes suffit.
+  BT.timer = setInterval(() => { BT.n++; if ((BT.st && BT.st.game) || BT.n % 4 === 0) btTick(); }, 1000);
+  BT.clock = setInterval(btClock, 200);   // le compte à rebours
+  btTick();                               // et l'état tout de suite, sans attendre le premier battement
 }
 function stopBT() {
   if (!BT.timer) return; clearInterval(BT.timer); clearInterval(BT.clock); BT.timer = BT.clock = 0; btMic(false);

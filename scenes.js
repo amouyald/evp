@@ -411,7 +411,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
   const skin = new THREE.MeshLambertMaterial({ color: 0xe8c9a6 });
   const dark = new THREE.MeshLambertMaterial({ color: 0x23293a });
   const gold = new THREE.MeshStandardMaterial({ color: 0xe7c36a, metalness: 0.6, roughness: 0.3, emissive: 0x6b5211 });
-  const capeM = L(0xb3202e), yellowM = L(0xf2c230), whiteM = L(0xf1efe9), steelM = new THREE.MeshStandardMaterial({ color: 0xaab4c0, metalness: 0.7, roughness: 0.35 });
+  const yellowM = L(0xf2c230), whiteM = L(0xf1efe9), steelM = new THREE.MeshStandardMaterial({ color: 0xaab4c0, metalness: 0.7, roughness: 0.35 });
   const loader = new THREE.TextureLoader();
   // Corps du pantin : géométries partagées (cuisse, tibia, bras en deux segments, torse cintré) et tissus.
   const cyl = (rt, rb, len, seg = 12) => { const g = new THREE.CylinderGeometry(rt, rb, len, seg); g.translate(0, -len / 2, 0); return g; };
@@ -434,7 +434,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
     const hc = new THREE.MeshLambertMaterial({ color: houses[p.h].c });
     const root = new THREE.Group();
     const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.85, 1, 20), hc); root.add(ped);
-    const shadow = blob(root, 0, 0, 2.5, 3.6);
+    blob(root, 0, 0, 2.5, 3.6);
     const fig = new THREE.Group(); fig.scale.setScalar(1.5); root.add(fig);
     const add = (parent, geo, mat, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); parent.add(o); return o; };
     const leg = s => { const hip = new THREE.Group(); hip.position.set(s * 0.12, 0.68, 0); fig.add(hip); add(hip, G.thigh, dark);
@@ -1110,8 +1110,8 @@ export function createHall(canvas, portraits, big, onPick, opt = {}) {
   });
 
   // la caméra : on approche, on attend que la porte s'ouvre, puis on marche tout droit, à pas d'homme, jusqu'au palier
-  let T_AP, T_WAIT, T_WALK, T_HOLD, T0, TOTAL, once = false, arrived = false, tOff = 0, fadeOutAt = 0, tNow = 0;
-  const setTimes = (ap, wait, wk, hold) => { T_AP = ap; T_WAIT = wait; T_WALK = wk; T_HOLD = hold; T0 = ap + wait; TOTAL = T0 + wk + hold; };
+  let T_AP, T_WALK, T0, TOTAL, once = false, arrived = false, tOff = 0, fadeOutAt = 0, tNow = 0;
+  const setTimes = (ap, wait, wk, hold) => { T_AP = ap; T_WALK = wk; T0 = ap + wait; TOTAL = T0 + wk + hold; };
   // 'rest' : pas de film, on est déjà sur le palier (le film se revoit avec replay())
   if (opt.mode === 'intro' || opt.mode === 'rest') { setTimes(3.0, 0.3, 6.7, 0); once = true; } else if (opt.mode === 'short') { setTimes(1.3, 0.2, 3.1, 0); once = true; } else setTimes(3.8, 0.7, 16.5, 2.8);
   let clk = opt.mode === 'rest' ? T0 + T_WALK : 0, started = !!opt.raw, warm = 0, paused = false, shiftTo = 0, shiftNow = 0, aimPx = null;
