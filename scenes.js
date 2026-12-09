@@ -585,11 +585,12 @@ export function createCour(canvas, houses, onPick, onEgg) {
   }
 
   // caméra : glisser pour tourner, pincer pour zoomer
-  const ptrs = new Map(); let moved = 0, pinch = 0;
+  const ptrs = new Map(); let moved = 0, pinch = 0, freeTouch = false;
+  const applyTA = () => { canvas.style.touchAction = (orbit.sky || freeTouch) ? 'none' : ''; };   // ciel ou exploration en grand : tous les gestes vont à la scène
   // Au doigt, hors du mode ciel, la page défile verticalement sur l'image : tant que le geste ne s'est pas déclaré horizontal (9 px, plus large que haut), la caméra ne bouge pas,
   // et elle ne s'incline jamais au doigt. Sinon le début d'un défilement faisait tourner la cour une demi-seconde avant que la page ne parte.
   canvas.addEventListener('pointerdown', e => {
-    const free = e.pointerType === 'mouse' || orbit.sky || ptrs.size > 0; wake(); ptrs.set(e.pointerId, [e.clientX, e.clientY, e.clientX, e.clientY, free ? 'go' : '']); moved = 0;
+    const free = e.pointerType === 'mouse' || orbit.sky || freeTouch || ptrs.size > 0; wake(); ptrs.set(e.pointerId, [e.clientX, e.clientY, e.clientX, e.clientY, free ? 'go' : '']); moved = 0;
     if (free) { orbit.auto = false; orbit.thTo = null; if (ptrs.size > 1) for (const q of ptrs.values()) q[4] = 'go'; }
     try { canvas.setPointerCapture(e.pointerId); } catch (er) {}
   });
@@ -662,12 +663,13 @@ export function createCour(canvas, houses, onPick, onEgg) {
   }
 
   let need = 0;   // images encore à dessiner en mode économe (déclaré avant le premier calcul de taille)
-  let szW = 0, szH = 0, szR = 0, drawn = false;
+  let szW = 0, szH = 0, szR = 0, drawn = false, fovB = 50;
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
     const same = w === szW && h === szH && renderer.getPixelRatio() === szR; szW = w; szH = h; szR = renderer.getPixelRatio(); if (same) return;
     renderer.setSize(w, h, false); cam.aspect = w / h;
-    orbit.rMin = w < h ? 1.12 : 0.9; cam.updateProjectionMatrix(); need = Math.max(need, 5);
+    const asp = w / h; fovB = asp < 0.8 ? 50 + 12 * Math.min(1, (0.8 - asp) / 0.35) : 50;
+    orbit.rMin = w < h ? 1.12 * Math.min(1.5, Math.max(1, 0.87 / asp * 0.4663 / Math.tan(fovB * 0.0087266))) : 0.9; cam.updateProjectionMatrix(); need = Math.max(need, 5);
     sk.f0 = Math.max(30, Math.min(46, h * 0.0805)); if (!orbit.sky) sk.fov = sk.fovT = sk.f0;
     if (drawn) renderer.render(scene, cam);
   }
@@ -706,7 +708,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
       cam.lookAt(SKYP.x + Math.sin(sk.az) * ce, SKYP.y + Math.sin(sk.el), SKYP.z - Math.cos(sk.az) * ce);
       cam.quaternion.slerpQuaternions(qO, cam.quaternion.clone(), ks); cam.position.lerpVectors(pO, SKYP, ks);
     }
-    const fv = 50 + (sk.fov - 50) * ks; if (Math.abs(fv - cam.fov) > 0.005) { cam.fov = fv; cam.updateProjectionMatrix(); }
+    const fv = fovB + (sk.fov - fovB) * ks; if (Math.abs(fv - cam.fov) > 0.005) { cam.fov = fv; cam.updateProjectionMatrix(); }
     sky.position.copy(cam.position); starP.rotation.x = -TILT * (1 - ks);   // le ciel est à l'infini : il suit l'œil
     // disco : fondu d'entrée et de sortie, tout est calé sur le tempo
     disco.k += ((disco.on ? 1 : 0) - disco.k) * Math.min(1, dt * 3);
@@ -802,11 +804,12 @@ export function createCour(canvas, houses, onPick, onEgg) {
     update,
     setDisco(on, beat) { wake(90); disco.on = !!on; disco.beat = on ? beat : null; canvas.classList.toggle('disco', !!on); },
     lookUp(on) {   // lever les yeux : la vue se pose sur Orion ; ensuite on parcourt et on zoome librement
-      orbit.sky = on ? 1 : 0; orbit.intro = 0; canvas.style.touchAction = on ? 'none' : ''; if (on) paintMilky();
+      orbit.sky = on ? 1 : 0; orbit.intro = 0; applyTA(); if (on) paintMilky();
       if (on) { orbit.auto = false; orbit.thTo = 0; sk.az = Math.atan2(Math.sin(sk.az), Math.cos(sk.az)); sk.azT = AZ0; sk.elT = EL0; sk.fovT = sk.f0; }
       wake(120);
     },
     zoom(f) { if (orbit.sky) { zoomSky(f); wake(60); } },
+    setFree(on) { freeTouch = !!on; applyTA(); wake(30); },   // exploration en grand : un doigt tourne et incline, la page ne défile plus dessous
     // pour les essais : où se trouve un secret du ciel à l'écran, faire passer une étoile filante tout de suite, où en est le fantôme
     secretAt(k) { const r = canvas.getBoundingClientRect(); starW(k === 'polaire' ? POL : NEB).project(cam); return { x: r.left + (v3.x + 1) / 2 * r.width, y: r.top + (1 - v3.y) / 2 * r.height, front: v3.z < 1, lit: !!found[k] }; },
     meteor() { met.next = 0; met.t = 0; }, ghost() { return { on: gh.t > 0, knock: gh.knock }; },

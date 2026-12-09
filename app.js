@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '18';
+const V = '19';
 
 const HOUSES = [
   { n: 'La Chasse', e: '🦌', c: '#c8443a', d: 'Les compétiteurs. Un billard, un adversaire, et la nuit est réussie.' },
@@ -116,7 +116,7 @@ async function act(fn, args, okMsg, ms) {
   try { const r = await call(fn, args, ms); if (okMsg) toast(typeof okMsg === 'function' ? okMsg(r) : okMsg); await refresh(true).catch(() => {}); return r; }
   catch (e) { toast(e.message); return null; }
 }
-function logout() { S.token = null; store.set('evp_token', null); S.st = null; stopDisco(); stopBT(); if (cour) cour.setActive(false); welcome(); }
+function logout() { XP.on = false; document.body.classList.remove('xp'); S.token = null; store.set('evp_token', null); S.st = null; stopDisco(); stopBT(); if (cour) cour.setActive(false); welcome(); }
 
 // La 3D est chargée à part : si elle ne se charge pas, tout le reste du jeu marche quand même.
 let mod3d = null;
@@ -469,7 +469,7 @@ function paintAlerts() {
 }
 function go(tab) { if (S.tv) return; S.tab = tab; paintChrome(); render(); poll(); tryUpdate(); }
 function render() {
-  if (S.tab !== 'cour') stopDisco();
+  if (S.tab !== 'cour') { stopDisco(); if (XP.on) setXp(false); }
   if (S.tab !== 'bt') stopBT();
   if (cour) cour.setActive(S.tab === 'cour' && !document.hidden);
   ({ cour: viewCour, photo: viewPhoto, quiz: viewQuiz, defi: viewDefi, galerie: viewGalerie, admin: viewAdmin, bt: viewBT }[S.tab] || viewCour)();
@@ -483,7 +483,8 @@ function viewCour() {
     $('#view').innerHTML = `<div id="courSlot"></div><div id="tvl"></div><div id="tvr"></div><div class="tvx"><button data-act="tvfull" aria-label="Plein écran">⛶</button><button data-act="disco" id="discob" aria-label="Musique">🪩</button><button data-act="tvoff" aria-label="Quitter le grand écran">✕</button></div>`;
     paintTv(); mountCour(); paintCourBtns(); return;
   }
-  $('#view').innerHTML = `<div id="courSlot"><div class="courbtn"><button data-act="skyin" class="skyz" aria-label="Zoomer dans le ciel">+</button><button data-act="skyout" class="skyz" aria-label="Dézoomer">−</button><button data-act="sky" id="skyb" aria-label="Lever les yeux vers le ciel">✨</button><button data-act="disco" id="discob" aria-label="Musique">🪩</button></div></div><div class="pad" id="courList"></div>`;
+  const hint = coarse() && !XP.on && !store.get('evp_h3d'); if (hint) store.set('evp_h3d', '1');
+  $('#view').innerHTML = `<div id="courSlot"><div class="courtop"><button data-act="tvon" class="tvb" aria-label="Affichage pour une télé ou un ordinateur" title="Affichage télé"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v12H3zM8 21h8M12 17v4"/></svg></button><button data-act="xp" id="xpb" aria-label="Explorer la cour en grand" title="Explorer en grand"><svg class="e" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>${hint ? '<div class="courhint">Glisse de côté pour tourner. Le bouton en haut à droite ouvre la cour en grand : là, tous les gestes sont à toi.</div>' : ''}<div class="courbtn"><button data-act="skyin" class="skyz" aria-label="Zoomer dans le ciel">+</button><button data-act="skyout" class="skyz" aria-label="Dézoomer">−</button><button data-act="sky" id="skyb" aria-label="Lever les yeux vers le ciel">✨</button><button data-act="disco" id="discob" aria-label="Musique">🪩</button></div></div><div class="pad" id="courList"></div>`;
   paintCourList(); mountCour(); paintCourBtns();
 }
 function paintTv() {
@@ -498,11 +499,31 @@ function paintTv() {
 }
 let tvWake = null;
 function setTv(on) {
+  if (on && XP.on) setXp(false);
   S.tv = !!on; document.body.classList.toggle('tv', S.tv);
   if (S.tv) { S.tab = 'cour'; try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { tvWake = w; }).catch(() => {}); } catch (e) {} }
   else { stopDisco(); try { if (tvWake) tvWake.release(); } catch (e) {} tvWake = null; try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {} }
   if ($('#top') && S.st) { paintChrome(); render(); }
 }
+// La 3D dans la page et le défilement. Dans la page, le cadre garde une hauteur fixe en pixels : sur téléphone, la barre du navigateur se replie quand on fait défiler
+// et changeait la hauteur du cadre, donc le cadrage (un saut de zoom). Elle n'est recalculée que si la largeur change (téléphone tourné), ou à la souris.
+const coarse = () => { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } };
+const CH = { w: 0, h: 0 };
+function fitCour() {
+  if (CH.w === innerWidth && (coarse() || CH.h === innerHeight)) return; CH.w = innerWidth; CH.h = innerHeight;
+  document.documentElement.style.setProperty('--courh', Math.round(Math.max(320, innerHeight * 0.56)) + 'px');
+}
+fitCour(); window.addEventListener('resize', fitCour);
+// Explorer en grand : la cour prend tout l'écran, la page ne défile plus dessous, un doigt tourne et incline, deux doigts zooment. C'est la règle des cartes intégrées :
+// dans la page le défilement passe d'abord, en plein écran tous les gestes vont à la scène. Sur téléphone, le ciel s'ouvre dans ce mode.
+const XP = { on: false };
+function setXp(on) {
+  on = !!on && S.tab === 'cour' && !S.tv; XP.on = on; document.body.classList.toggle('xp', on); if (cour && cour.setFree) cour.setFree(on);
+  if (!on && SKY.on && coarse()) { SKY.on = false; if (cour) cour.lookUp(false); }
+  const b = $('#xpb'); if (b) b.setAttribute('aria-label', on ? 'Revenir à la page' : 'Explorer la cour en grand');
+  const hi = document.querySelector('.courhint'); if (hi && on) hi.remove(); paintCourBtns();
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && XP.on) setXp(false); });
 function paintCourBtns() { const a = $('#skyb'), b = $('#discob'), cb = $('.courbtn'); if (cb) cb.classList.toggle('sky', SKY.on); if (a) a.classList.toggle('on', SKY.on); if (b) b.classList.toggle('on', DISCO.on); }
 function stopDisco() { if (!DISCO.on) return; DISCO.on = false; clearTimeout(DISCO.egg); musicStop(); if (cour) cour.setDisco(false); paintCourBtns(); }
 async function mountCour() {
@@ -638,7 +659,7 @@ function paintCourList() {
     ${st.players.map((p, i) => `<div class="rank ${p.id === st.me.id ? 'me' : ''}" style="--hc:${HOUSES[p.h].c}" data-act="card" data-id="${esc(p.id)}"><i>${i + 1}</i>${img(p.id)}<span>${esc(p.p)} ${HOUSES[p.h].e}${pilOf(p) ? ' ⛓️' : ''}${i < 4 && p.s > 0 ? `<small>${COUR[i]}</small>` : ''}</span><b>${+p.s}</b></div>`).join('')}
     <p class="mut" style="margin-top:14px">Glisse pour tourner autour de la cour, touche un pantin pour voir qui c'est : plus le socle est haut, plus le score est élevé. Score d'une maison = moyenne des points de ses membres, plus les points de maison que David donne ou retire. ${esc(fz)}</p>
     <p></p><div class="row"><button class="btn sec sm" data-act="chgselfie">Refaire mon selfie</button><button class="btn sec sm" data-act="answers">Mes réponses</button><button class="btn sec sm" data-act="logout">Me déconnecter</button></div>
-    <p></p><button class="btn sec sm" data-act="tvon">📺 Grand écran (télé, ordinateur)</button>`;
+`;
   const gi = $('#gfreason'); if (gi) gi.addEventListener('input', e => { GF.reason = e.target.value; });
 }
 function playerCard(id) {
@@ -1181,8 +1202,10 @@ const ACT = {
   },
   want3d: () => { S.want3d = true; const w = $('#want3d'); if (w) w.remove(); mountCour(); },
   update: () => doUpdate(true),
+  xp: () => setXp(!XP.on),
   sky: () => {
-    if (!cour) return; SKY.on = !SKY.on; if (SKY.on) stopDisco(); cour.lookUp(SKY.on); paintCourBtns();
+    if (!cour) return; if (!SKY.on && coarse() && !XP.on && !S.tv) setXp(true);   // au doigt, le ciel se parcourt en grand
+    SKY.on = !SKY.on; if (SKY.on) stopDisco(); cour.lookUp(SKY.on); paintCourBtns();
     if (SKY.on && !SKY.told) { SKY.told = true; toast('Le ciel de Tharoiseau : glisse pour le parcourir, pince ou molette pour zoomer'); }
   },
   skyin: () => { if (cour && cour.zoom) cour.zoom(0.7); },
