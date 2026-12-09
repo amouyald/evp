@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '15';
+const V = '16';
 
 const HOUSES = [
   { n: 'La Chasse', e: '🦌', c: '#c8443a', d: 'Les compétiteurs. Un billard, un adversaire, et la nuit est réussie.' },
@@ -532,6 +532,8 @@ function feedLine(f) {
   if (f.k === 'egg') return `✨ <b>${A}</b> a percé un secret du château (${sg})`;
   if (f.k === 'ann') return `📣 <b>Annonce</b> : ${esc(f.t)}`;
   if (f.k === 'pil') return `⛓️ <b>${A}</b> est mis au pilori : « ${esc(f.t)} »${f.d < 0 ? ` (${+f.d} points)` : ''}`;
+  if (f.k === 'bet') return `🎲 Les paris sont ouverts : « ${esc(f.t)} » (mise de ${+f.d} points, dans la cour)`;
+  if (f.k === 'betwin') return `🎲 Pari réglé. ${esc(f.t)}${f.d > 0 ? ` : ${+f.d} points pour chacun de ceux qui avaient vu juste` : ' : personne n\'avait vu juste, les mises sont rendues'}`;
   if (f.k === 'qr') return `🗝️ <b>${A}</b> a déniché le parchemin n° ${esc(f.t)} en premier (${sg})`;
   return esc(f.k);
 }
@@ -581,6 +583,29 @@ const EGG = { busy: {} }, EGGS = {
   piste: { ic: '🕺', t: 'Pilier de la piste', again: '🕺 La piste te connaît déjà', d: 'Une minute entière de musique sans faiblir. Le château apprécie l\'endurance.' },
 };
 const myEggs = st => (st.me.eggs && st.me.eggs.length ? st.me.eggs : st.me.egg ? ['orion'] : []);
+// Les paris sur les vrais jeux. L'admin ouvre un pari avant une partie ; chacun mise une fois sur un choix ; la cagnotte et la prime du château vont à ceux qui ont vu juste.
+function betCard(b) {
+  const o = b.o || [], mine = b.mine, open = b.st === 'open', done = b.st === 'done', nb = `${+b.n} mise${b.n > 1 ? 's' : ''}`;
+  if (open) return `<div class="card ${mine == null ? 'alert' : ''}" data-bet="${+b.id}"><h3>🎲 ${esc(b.t)}</h3>
+    <p class="mut">Mise : <b>${+b.s} points</b>, une seule fois. La cagnotte, plus ${2 * b.s} points offerts par le château, est partagée entre ceux qui voient juste (au plus ${8 * b.s} points chacun). ${mine == null ? 'À toi de choisir.' : 'Ton choix est noté : tu peux en changer sans frais tant que les mises sont ouvertes.'} ${nb} pour l'instant.</p>
+    <div class="bopts">${o.map((x, i) => `<button class="bopt ${mine === i ? 'on' : ''}" data-act="betpick" data-b="${+b.id}" data-o="${i}">${esc(x)}</button>`).join('')}</div></div>`;
+  const res = b.st === 'void' ? 'Pari annulé : les mises sont rendues.' : !done ? `Les jeux sont faits : mises fermées (${nb}), résultat à venir.` : b.share ? `Résultat : <b>${esc(o[b.w])}</b>. ${+b.share} points pour chacun de ceux qui avaient vu juste.` : `Résultat : <b>${esc(o[b.w])}</b>. Personne n'avait vu juste : les mises sont rendues.`;
+  const me = done && mine != null && b.share ? `<p style="margin:.5em 0 0"><b style="color:${mine === b.w ? 'var(--ok)' : 'var(--ko)'}">${mine === b.w ? `Bien vu : +${+b.share} points` : `Raté : ta mise de ${+b.s} points part dans la cagnotte`}</b></p>` : '';
+  return `<div class="card" data-bet="${+b.id}"><h3>🎲 ${esc(b.t)}</h3><p class="mut">${res}</p>
+    <div class="bopts">${o.map((x, i) => `<div class="bopt ro ${mine === i ? 'on' : ''} ${done && b.w === i ? 'win' : ''}">${esc(x)}${b.by ? `<small>${+b.by[i]}</small>` : ''}</div>`).join('')}</div>${me}</div>`;
+}
+const betCards = st => (st.bets || []).filter(b => !(st.frozen && b.st === 'open')).map(betCard).join('');
+function betAdminCard(st) {
+  const live = ((st && st.bets) || []).filter(b => b.st === 'open' || b.st === 'closed');
+  return `<div class="card" id="betadm"><h3>🎲 Paris sur les vrais jeux</h3><p class="mut">Avant une partie (fléchettes, jeu de société, pétanque…), ouvre un pari : il apparaît en tête de la cour de chacun, qui mise une fois sur un choix. Ferme les mises quand la partie commence, puis désigne le gagnant : la cagnotte, plus deux mises offertes par le château, est partagée entre ceux qui ont vu juste, au plus 8 fois la mise chacun. Si personne n'a vu juste, tout le monde est remboursé. Trois paris en cours au plus.</p>
+    ${live.map(b => `<div class="log"><b>${esc(b.t)}</b> · ${b.st === 'open' ? 'mises ouvertes' : 'mises fermées'} · ${+b.n} mise${b.n > 1 ? 's' : ''} de ${+b.s} points<p></p>
+      ${b.st === 'open' ? `<button class="btn sm" data-act="betclose" data-b="${+b.id}">Fermer les mises</button>` : `Gagnant : ${(b.o || []).map((x, i) => `<button class="btn sm" data-act="betwin" data-b="${+b.id}" data-o="${i}" data-n="${esc(x)}">${esc(x)}${b.by ? ` (${+b.by[i]})` : ''}</button>`).join(' ')}`}
+      <button class="btn sm sec" data-act="betvoid" data-b="${+b.id}">Annuler et rembourser</button></div>`).join('')}
+    <p></p><label class="mut">Question du pari</label><input type="text" id="bett" maxlength="80" placeholder="ex. : Qui gagne la partie de fléchettes ?">
+    <label class="mut">Choix, un par ligne (de 2 à 8)</label><textarea id="beto" rows="4" placeholder="Les Rouges&#10;Les Bleus"></textarea>
+    <label class="mut">Mise de chaque joueur</label><select id="bets"><option value="2">2 points</option><option value="3" selected>3 points</option><option value="5">5 points</option></select>
+    <p></p><button class="btn sm" data-act="betnew">Ouvrir le pari</button></div>`;
+}
 // « Quoi faire maintenant ? » : trois pistes au plus, choisies d'après ce qu'il reste à jouer. Pour le joueur qui ouvre le jeu sans savoir par où commencer.
 function nextCard(st) {
   if (st.frozen) return '';
@@ -600,7 +625,7 @@ function paintCourList() {
   let fz = '';
   if (st.frozen) fz = 'Les scores sont figés. Rendez-vous au brunch pour le verdict.';
   else if (st.freeze_at) { const d = ts(st.freeze_at); if (!isNaN(d)) fz = `Les scores seront figés ${d.toLocaleDateString('fr-FR', { weekday: 'long' })} à ${d.getHours()}h${String(d.getMinutes()).padStart(2, '0')}.`; }
-  el.innerHTML = `${nextCard(st)}<p class="mut">Glisse pour tourner autour de la cour, touche un pantin pour voir qui c'est. Plus le socle est haut, plus le score est élevé. Le premier porte la couronne, suivi de sa cour : chevalier, bouffon, valet. ✨ lève les yeux vers le vrai ciel d'hiver de Tharoiseau : glisse pour le parcourir, pince (ou molette, ou + et −) pour zoomer. 🪩 lance la musique.</p>
+  el.innerHTML = `${betCards(st)}${nextCard(st)}<p class="mut">Glisse pour tourner autour de la cour, touche un pantin pour voir qui c'est. Plus le socle est haut, plus le score est élevé. Le premier porte la couronne, suivi de sa cour : chevalier, bouffon, valet. ✨ lève les yeux vers le vrai ciel d'hiver de Tharoiseau : glisse pour le parcourir, pince (ou molette, ou + et −) pour zoomer. 🪩 lance la musique.</p>
     ${missionCard(st)}${giftCard(st)}${qrHuntCard(st)}
     <div class="houses">${hs.map(h => `<div class="house" style="--hc:${h.c}">${h.e}<b>${h.tot}</b><span>${h.cnt ? h.cnt + ' joueur' + (h.cnt > 1 ? 's' : '') : 'vide'}<br>${esc(h.n)}${h.b ? `<br><em style="color:${h.b > 0 ? 'var(--ok)' : 'var(--ko)'}">${h.b > 0 ? '+' : ''}${h.b} de maison</em>` : ''}</span></div>`).join('')}</div>
     <p class="mut">Score d'une maison = moyenne des points de ses membres, plus les points de maison que David donne ou retire. ${esc(fz)}</p>
@@ -801,7 +826,7 @@ async function viewAdmin() {
       <button class="btn sm" data-act="adm" data-a="freeze" data-arg="${arg({ on: !a.frozen })}">${a.frozen ? 'Rouvrir le jeu' : 'Figer les scores maintenant'}</button>
       <button class="btn sm sec" data-act="admphotos">Télécharger toutes les photos (un fichier zip)</button><p></p>
       <span class="mut">Base : ${+a.db_mb} Mo utilisés sur 500.</span> <button class="btn sm ko" data-act="admreset">Remise à zéro</button></div>
-    ${cerAdminCard(CE)}${qrCard(QA)}
+    ${betAdminCard(S.st)}${cerAdminCard(CE)}${qrCard(QA)}
     ${healthCard(HL)}
     <div class="card"><h3>🎵 Blind test</h3><p class="mut">Préparer une playlist, lancer une partie, passer les morceaux : tout se fait dans la régie.</p><button class="btn sm" data-act="tab" data-t="bt">Ouvrir la régie du blind test</button></div>
     <div class="card"><h3>Points de maison</h3><p class="mut">Une bonne action, une punition : de −3 à +3, avec un motif que tout le monde lira dans la gazette. Écart actuel entre la première et la dernière maison : ${gap} points.</p>
@@ -1248,6 +1273,18 @@ const ACT = {
   qrdoprint: () => window.print(),
   qrclose: () => { const el = $('#sheet'); if (el) el.remove(); },
   // cérémonie
+  betpick: d => act('bet', { p_action: 'pick', p_arg: { bet: +d.b, opt: +d.o } }, r => r.changed ? 'Choix modifié' : `Mise de ${+r.paid} points placée`),
+  betnew: async () => {
+    const t = (($('#bett') || {}).value || '').trim(), o = (($('#beto') || {}).value || '').split('\n').map(x => x.trim()).filter(Boolean);
+    if (t.length < 3) return toast('Écris la question du pari'); if (o.length < 2 || o.length > 8) return toast('Il faut de 2 à 8 choix, un par ligne');
+    const r = await act('bet', { p_action: 'create', p_arg: { title: t, options: o, stake: +$('#bets').value } }, 'Pari ouvert : il est en tête de la cour de chacun'); if (r && S.tab === 'admin' && !S.tv) viewAdmin();
+  },
+  betclose: async d => { const r = await act('bet', { p_action: 'close', p_arg: { bet: +d.b } }, 'Mises fermées'); if (r && S.tab === 'admin' && !S.tv) viewAdmin(); },
+  betwin: async d => {
+    if (!confirm(`Gagnant : « ${d.n} » ? Les points sont versés tout de suite, sans retour possible.`)) return;
+    const r = await act('bet', { p_action: 'settle', p_arg: { bet: +d.b, winner: +d.o } }, x => x.winners ? `${+x.winners} gagnant${x.winners > 1 ? 's' : ''} : ${+x.share} points chacun` : 'Personne n\'avait vu juste : mises rendues'); if (r && S.tab === 'admin' && !S.tv) viewAdmin();
+  },
+  betvoid: async d => { if (!confirm('Annuler ce pari et rendre les mises ?')) return; const r = await act('bet', { p_action: 'void', p_arg: { bet: +d.b } }, 'Pari annulé, mises rendues'); if (r && S.tab === 'admin' && !S.tv) viewAdmin(); },
   cerstart: () => { if (CE && !CE.frozen && !confirm('Les scores ne sont pas encore figés. Lancer quand même ? Tout le monde verra la cérémonie sur son téléphone.')) return; return ACT.cerset({ s: 1 }); },
   cerset: async d => { try { CE = await call('ceremony', { p_action: 'set', p_arg: { step: +d.s } }); await refresh(true).catch(() => {}); if (S.tab === 'admin' && !S.tv) viewAdmin(); } catch (e) { toast(e.message); } },
   cerhide: () => { CER.hidden = true; const el = $('#cer'); if (el) el.remove(); if ($('#top') && S.st) paintAlerts(); },
@@ -1286,7 +1323,7 @@ const ACT = {
 Object.assign(ACT, BTACT);
 // Verrou anti double clic : tant qu'une action est en route vers le château, et un court instant après le réaffichage,
 // les autres actions qui changent quelque chose sont ignorées (un second toucher ne tombe plus sur le bouton apparu sous le doigt). La navigation reste libre.
-const LOCKED = new Set(['login', 'register', 'selfok', 'resume', 'anssave', 'msguess', 'gfsend', 'photoyes', 'photono', 'phsend', 'qzans', 'dfsend', 'duelyes', 'duelno', 'votego', 'vph',
+const LOCKED = new Set(['betpick', 'betnew', 'betclose', 'betwin', 'betvoid', 'login', 'register', 'selfok', 'resume', 'anssave', 'msguess', 'gfsend', 'photoyes', 'photono', 'phsend', 'qzans', 'dfsend', 'duelyes', 'duelno', 'votego', 'vph',
   'adm', 'admhp', 'admadd', 'admreset', 'admpin', 'admdel', 'cri', 'criwa', 'anngo', 'pilgo', 'pilfree', 'qron', 'cerset', 'cerstart']);
 const LK = { n: 0, until: 0, timer: 0 };
 function unlock(quick) { LK.n = 0; LK.until = quick ? 0 : performance.now() + 450; clearTimeout(LK.timer); document.body.classList.remove('busy'); document.querySelectorAll('.wait').forEach(x => x.classList.remove('wait')); }

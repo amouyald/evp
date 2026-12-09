@@ -775,9 +775,9 @@ export function createCour(canvas, houses, onPick, onEgg) {
       v3.copy(met.a).applyAxisAngle(met.ax, u * met.len).multiplyScalar(SKYR * 0.97); pa.setXYZ(1, v3.x, v3.y, v3.z); pa.needsUpdate = true;
       mLine.material.opacity = Math.sin(Math.PI * u) * ks; if (met.t <= 0) mLine.visible = false;
     } else if (ks > 0.95 && !eco && (met.next -= dt) < 0) {
-      met.next = 9 + Math.random() * 14; v3.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).cross(RAD).normalize();
+      met.next = 9 + Math.random() * 14; for (let tr = 0; tr < 8 && met.t <= 0; tr++) { v3.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).cross(RAD).normalize();
       met.a.copy(RAD).applyAxisAngle(v3, 0.3 + Math.random() * 0.8); met.ax.copy(v3); met.len = 0.14 + Math.random() * 0.2; met.dur = 0.45 + Math.random() * 0.4;
-      if (met.a.y > 0.2 && v3.copy(met.a).applyAxisAngle(met.ax, met.len).y > 0.15) { met.t = met.dur; met.until = performance.now() + (met.dur + 1.4) * 1000; mLine.visible = true; } else met.next = 1;
+      if (met.a.y > 0.2 && v3.copy(met.a).applyAxisAngle(met.ax, met.len).y > 0.15) { met.t = met.dur; met.until = performance.now() + (met.dur + 1.4) * 1000; mLine.visible = true; } } if (met.t <= 0) met.next = 1;
     }
     if (oFlash > 0) oFlash = Math.max(0, oFlash - dt * 0.55);
     renderer.render(scene, cam);
