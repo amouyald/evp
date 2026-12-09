@@ -163,6 +163,41 @@ try {
     ok('règles, Crieur, indiscrétions : aucune erreur', !errs.length && !db.unknown.length, errs.concat(db.unknown).join(' | '));
     await ctx.close();
   }
+  // 2 ter. Photo à plusieurs, insigne de corporation, objets portés, tomates, file d'attente
+  {
+    const errs = [], db = makeDb(9, { pilori: true, loot: true, badges: [1] }), ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), p = await ctx.newPage();
+    await ctx.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111113'); localStorage.setItem('evp_rules', '1'); });
+    await attach(p, db, { admin: false }, errs); await p.goto(URL0); await p.waitForSelector('#tabs button', { timeout: 20000 });
+    await p.click('#tabs button[data-t="photo"]'); await p.waitForSelector('.phin', { state: 'attached' });
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGP4z8CAFWEXHbQSACj/P8Fu7N9hAAAAAElFTkSuQmCC', 'base64');
+    await p.locator('.phin').first().setInputFiles({ name: 'p.png', mimeType: 'image/png', buffer: png }); await p.waitForSelector('[data-act="phall"]', { timeout: 5000 }).catch(() => {});
+    ok('photo : les invités sont rangés par corporation, un bouton par corporation', await p.locator('.phh').count() === 4 && await p.locator('[data-act="phall"]').count() === 4 && /Envoyer mon selfie/.test(await p.locator('[data-act="phsend"]').innerText()));
+    const inH1 = db.players.filter((x, i) => i && x.h === 1).length; await p.locator('[data-act="phall"][data-h="1"]').click();
+    ok('photo : le bouton coche toute la corporation', await p.locator('.phh .face.on').count() === inH1 && new RegExp(`${inH1 + 1} sur la photo`).test(await p.locator('[data-act="phsend"]').innerText()), `${inH1} attendus`);
+    await p.locator('[data-act="phall"][data-h="2"]').click(); await p.locator('[data-act="phall"][data-h="3"]').click(); const big = await p.locator('.phh .face.on').count();
+    await p.click('[data-act="phsend"]'); await p.waitForTimeout(600);
+    ok('photo : aucune limite de taille, la liste part au château', big >= 6 && (db.ph || []).length === 1 && db.ph[0].p_members.length === big, big + ' personnes cochées');
+    await p.click('#tabs button[data-t="cour"]'); await p.click('[data-act="ranks"]'); await p.waitForSelector('.modal .rank');
+    const withB = await p.locator('.modal .rank svg.emb').count();
+    ok('insigne : les membres d\'une corporation photographiée au complet le portent au classement', withB === db.players.filter(x => x.h === 1).length, withB + ' insignes');
+    await p.locator(`.modal .rank[data-id="${db.players[2].id}"]`).click(); await p.waitForTimeout(400);
+    ok('objets : la fiche d\'un joueur dit ce qu\'il porte', /Porte le destrier, le faucon/.test(await p.locator('.modal').last().innerText()));
+    await p.locator('.modal > button.btn.sec').last().click(); await p.waitForTimeout(300); if (!await p.locator('.modal .rank').count()) { await p.click('[data-act="ranks"]'); await p.waitForSelector('.modal .rank'); }
+    await p.locator(`.modal .rank[data-id="${db.players[6].id}"]`).click(); await p.waitForSelector('[data-act="tomato"]', { timeout: 3000 }).catch(() => {});
+    await p.locator('[data-act="tomato"]').click().catch(() => {}); await p.waitForTimeout(500);
+    ok('pilori : la tomate part sur le joueur puni', (db.tom || []).length === 1 && db.tom[0].p_player === db.players[6].id);
+    ok('photo, insigne, objets, tomate : aucune erreur', !errs.length && !db.unknown.length, errs.concat(db.unknown).join(' | '));
+    await ctx.close();
+    const db2 = makeDb(6, { wait: { n: 3, h: [true, true, true, false] } }), c2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), q = await c2.newPage(), e2 = [];
+    await c2.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111114'); localStorage.setItem('evp_rules', '1'); });
+    await attach(q, db2, { admin: false }, e2); await q.goto(URL0); await q.waitForSelector('#wait', { timeout: 20000 }).catch(() => {});
+    ok('ouverture : tant qu\'il manque du monde, la file d\'attente couvre le jeu', await q.locator('#wait .queue i.in').count() === 3 && await q.locator('#wait .house.off').count() === 1 && /3 dans la file/.test((await q.locator('#wait').innerText()).replace(/ /g, ' ')) && !e2.length, e2.join(' | '));
+    await c2.close();
+    const c3 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), a3 = await c3.newPage();
+    await c3.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111115'); localStorage.setItem('evp_rules', '1'); });
+    await attach(a3, db2, { admin: true }, []); await a3.goto(URL0); await a3.waitForSelector('#tabs button', { timeout: 20000 }); await a3.waitForTimeout(600);
+    ok('ouverture : l\'admin, lui, entre quand même', await a3.locator('#wait').count() === 0); await c3.close();
+  }
   // 3. La répétition générale : six vrais joueurs, la cour complétée à 29 par des pantins inventés (…/?foule=29)
   {
     const errs = [], db = makeDb(6), ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), p = await ctx.newPage();

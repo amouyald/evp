@@ -16,9 +16,12 @@ const iso = (ms = 0) => new Date(Date.now() + ms).toISOString();
 
 // ----------------------------------------------------------------- le faux château
 export function makeDb(n, opt = {}) {
+  const db0 = {};
   const players = Array.from({ length: n }, (_, i) => ({ id: uid(i + 1), p: WORDS[i % WORDS.length] + (i >= WORDS.length ? ' ' + (i + 1) : ''), h: i % 4, s: 30 + (n - i) * 7, v: 1, g: 0, pil: null }));
   if (opt.pilori && players[6]) players[6].pil = { u: iso(3600000), r: 'a triché au Mario Kart', f: 5 };
-  return { players, calls: {}, unknown: [], btEnds: 0, photoThumbCalls: 0 };
+  if (opt.loot && players[2]) players[2].it = [1, 2];
+  db0.badges = opt.badges || null; db0.wait = opt.wait || null;
+  return { players, calls: {}, unknown: [], btEnds: 0, photoThumbCalls: 0, ...db0 };
 }
 function rpcFor(db, { admin }) {
   const P = db.players, me = P[0];
@@ -32,6 +35,7 @@ function rpcFor(db, { admin }) {
     photos: [{ id: uid(900), creator: P[1].id, orion: false, members: [{ id: P[1].id, c: true }, { id: me.id, c: null }, { id: P[2].id, c: null }] }],
     duels: [{ id: uid(800), creator: P[2].id, status: 'invite', winner: null, topic: '🎯 Fléchettes : en 301', stake: 10, pot: 30, members: [{ id: P[2].id, a: true, v: null }, { id: me.id, a: null, v: null }] }],
     frozen: false, cer: null, ann: null, freeze_at: iso(3 * 86400000), bt: { id: 1, name: 'Essai' }, hb: [0, 2, 0, -1],
+    badges: db.badges || [], wait: db.wait || null,
     bets: [{ id: 1, t: 'Qui gagne aux fléchettes ?', o: ['Les Rouges', 'Les Bleus'], s: 3, st: 'open', w: null, share: null, n: 2, by: null, mine: null }], feed,
   });
   const btState = () => {
@@ -55,7 +59,7 @@ function rpcFor(db, { admin }) {
     crier: () => ({ todo: [{ id: 1, t: 'À table !', at: iso(-60000) }], done: [] }),
     qr_admin: () => ({ on: false, items: [] }),
     ceremony: () => ({ step: 0, n: 0, steps: [], frozen: false }),
-    tomato: () => ({ ok: true, tom: 1 }), house_points: a => { (db.hp = db.hp || []).push(a); return { ok: true }; }, client_log: () => ({ ok: true }), claim_qr: () => ({ ok: true }),
+    tomato: a => { (db.tom = db.tom || []).push(a); return { ok: true, tom: db.tom.length }; }, create_photo: a => { (db.ph = db.ph || []).push(a); return { ok: true, status: a.p_members.length ? 'pending' : 'valid', gained: 1 }; }, house_points: a => { (db.hp = db.hp || []).push(a); return { ok: true }; }, client_log: () => ({ ok: true }), claim_qr: () => ({ ok: true }),
   };
 }
 export async function attach(page, db, opt, errs) {
