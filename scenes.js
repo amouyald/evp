@@ -598,6 +598,39 @@ export function createCour(canvas, houses, onPick, onEgg) {
     }
   }
 
+  // ----- l'insigne de corporation : une cape aux couleurs de la corporation et son médaillon sur le cœur.
+  // Une seule pièce (cape + médaillon) dessinée en lot : une passe par corporation, quatre au plus.
+  const capes = [], capeM = new THREE.Matrix4();
+  function capeTex(h) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
+    g.fillStyle = h.c; g.fillRect(0, 0, 256, 256); const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.38)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+    g.strokeStyle = '#e7c36a'; g.lineWidth = 12; g.strokeRect(8, 8, 240, 240);
+    g.fillStyle = '#f3ecdc'; g.beginPath(); g.arc(128, 118, 76, 0, 7); g.fill(); g.strokeStyle = '#e7c36a'; g.lineWidth = 6; g.stroke();
+    g.fillStyle = '#e7c36a'; g.fillRect(256, 0, 256, 256); g.fillStyle = '#f3ecdc'; g.beginPath(); g.arc(384, 128, 104, 0, 7); g.fill(); g.strokeStyle = h.c; g.lineWidth = 10; g.stroke();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    if (/^<svg/.test(h.e || '')) { const im = new Image(); im.onload = () => { g.drawImage(im, 128 - 60, 118 - 60, 120, 120); g.drawImage(im, 384 - 84, 128 - 84, 168, 168); t.needsUpdate = true; }; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(h.e.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="168" height="168" ')); }
+    return t;
+  }
+  function capeGeo() {
+    const P = [], N = [], U = [], I = [], wt = 0.3, wb = 0.47, yt = 1.33, yb = 0.5, zt = -0.17, zb = -0.36;
+    P.push(wt, yt, zt, -wt, yt, zt, wb, yb, zb, -wb, yb, zb); for (let k = 0; k < 4; k++) N.push(0, -0.22, -0.975); U.push(0, 1, 0.5, 1, 0, 0, 0.5, 0); I.push(0, 2, 3, 0, 3, 1);
+    const cx = 0.115, cy = 1.13, cz = 0.158, r = 0.085, S = 18; P.push(cx, cy, cz); N.push(0, 0, 1); U.push(0.75, 0.5);
+    for (let k = 0; k <= S; k++) { const a = k / S * Math.PI * 2; P.push(cx + Math.cos(a) * r, cy + Math.sin(a) * r, cz - Math.abs(Math.cos(a)) * 0.012); N.push(0, 0, 1); U.push(0.75 + Math.cos(a) * 0.25, 0.5 + Math.sin(a) * 0.5); if (k) I.push(4, 4 + k, 5 + k); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); return g;
+  }
+  let capeG = null;
+  function capeFrame() {
+    for (const c of capes) if (c) c.count = 0;
+    for (const u of puppets.values()) {
+      if (!u.bdg || u.pil >= 0 || !houses[u.h]) continue;
+      let c = capes[u.h];
+      if (!c) { c = capes[u.h] = new THREE.InstancedMesh(capeG || (capeG = capeGeo()), new THREE.MeshLambertMaterial({ map: capeTex(houses[u.h]), side: THREE.DoubleSide }), 48); c.frustumCulled = false; c.instanceMatrix.setUsage(THREE.DynamicDrawUsage); c.count = 0; scene.add(c); }
+      if (c.count >= 48) continue;
+      u.fig.updateWorldMatrix(true, false); c.setMatrixAt(c.count++, capeM.copy(u.fig.matrixWorld));
+    }
+    for (const c of capes) if (c) { c.visible = c.count > 0; c.instanceMatrix.needsUpdate = true; }
+  }
+
   function makePuppet(p) {
     const hc = new THREE.MeshLambertMaterial({ color: houses[p.h].c });   // ne sert plus qu'aux pièces de tenue aux couleurs de la maison (l'écu du chevalier)
     const root = new THREE.Group();
@@ -617,7 +650,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
     const label = makeLabel(p.p); label.scale.set(2.4, 0.9, 1); label.position.y = 3.05; fig.add(label);
     const hit = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.6, 1.3), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 1.3; hit.userData.id = p.id; fig.add(hit);
     scene.add(root);
-    const u = { root, ped, fig, la, ra, ll, rl, head, hc, hcol: new THREE.Color(houses[p.h].c), faceMat, roles: [null, null, null, null], ring, label, hit, hNow: 0.4, hTo: 0.4, x: 0, z: 0, pil: -1, phase: Math.random() * 6, style: puppets.size % 4, img: null, txt: '', rank: 99 };
+    const u = { root, ped, fig, la, ra, ll, rl, head, hc, hcol: new THREE.Color(houses[p.h].c), faceMat, roles: [null, null, null, null], ring, label, hit, h: p.h, hNow: 0.4, hTo: 0.4, x: 0, z: 0, pil: -1, phase: Math.random() * 6, style: puppets.size % 4, img: null, txt: '', rank: 99 };
     seat(u);
     return u;
   }
@@ -754,6 +787,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
         for (let r = 0; r < 4; r++) { if (r === role && !u.roles[r]) u.roles[r] = dress(u, r); if (u.roles[r]) for (const o of u.roles[r]) o.visible = r === role; }
         u.ring.visible = p.id === meId;
         const txt = p.p + '|' + p.s + '|' + (j >= 0 ? 1 : 0);
+        u.h = p.h;
         if (!!p.bdg !== !!u.bdg) { u.bdg = !!p.bdg; u.txt = ''; }   // l'insigne de sa corporation : une étoile devant le prénom
         if (txt !== u.txt) { u.txt = txt; if (j >= 0) drawLabel(u.label, p.p, 'AU PILORI', '#ef6b6b'); else drawLabel(u.label, (p.bdg ? '✦ ' : '') + p.p, String(p.s)); }
         const img = selfies[p.id];
@@ -948,6 +982,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
       u.ring.position.y = 0.05; u.ring.rotation.z = t;
     }
     lootFrame(t, dt);
+    capeFrame();
     // carcans : ils suivent leur condamné ; une tomate part de la foule, s'écrase, la tête part en arrière
     for (const sk of stocks) {
       const u = sk.u; if (!sk.g.visible || !u) continue;
