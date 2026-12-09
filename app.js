@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '24';
+const V = '25';
 
 const HOUSES = [
   { n: 'La Chasse', e: '🦌', c: '#c8443a', d: 'Les compétiteurs. Un billard, un adversaire, et la nuit est réussie.' },
@@ -1079,7 +1079,7 @@ async function viewAdmin() {
     <div class="card"><h3>Questions bonus du quiz</h3>${a.seeds.map(s => `<div class="log">${esc(s.q)} → <b>${esc(s.a)}</b> <button class="btn sm ${s.on ? '' : 'sec'}" data-act="adm" data-a="seed" data-arg="${arg({ id: s.id, on: !s.on })}">${s.on ? 'Active' : 'Inactive'}</button></div>`).join('')}</div>
     <div class="card"><h3>Joueurs (${a.players.length})</h3>${a.players.map(p => `<div class="log"><b>${esc(p.p)}</b> ${HOUSES[p.h].e} · ${+p.s} pts${p.fails ? ` · ${+p.fails} codes faux` : ''}<br>
       ${TXT.map(k => `${esc(Q[k].t)} « ${esc(p.answers[k] ?? '—')} » <button class="btn sm sec" data-act="adm" data-a="${p.hidden.includes(k) ? 'unhide' : 'hide'}" data-arg="${arg({ player: p.id, qkey: k })}">${p.hidden.includes(k) ? 'Masquée, réafficher' : 'Masquer du quiz'}</button>`).join('<br>')}<br>
-      ${pilBtn(p.id, p.p)} <button class="btn sm sec" data-act="admpin" data-id="${esc(p.id)}">Nouveau code</button> <button class="btn sm sec" data-act="adm" data-a="make_admin" data-arg="${arg({ player: p.id })}">Rendre admin</button> <button class="btn sm sec" data-act="admdel" data-id="${esc(p.id)}" data-p="${esc(p.p)}">Supprimer</button></div>`).join('')}</div></div>`;
+      ${pilBtn(p.id, p.p)} <button class="btn sm sec" data-act="admpin" data-id="${esc(p.id)}">Nouveau code</button> <button class="btn sm ${p.hp ? '' : 'sec'}" data-act="adm" data-a="set_hp" data-arg="${arg({ player: p.id, on: !p.hp })}">${p.hp ? 'Donne des points de maison ✓' : 'Peut donner des points de maison'}</button> <button class="btn sm sec" data-act="adm" data-a="make_admin" data-arg="${arg({ player: p.id })}">Rendre admin</button> <button class="btn sm sec" data-act="admdel" data-id="${esc(p.id)}" data-p="${esc(p.p)}">Supprimer</button></div>`).join('')}</div></div>`;
   if (keep >= 0) window.scrollTo(0, keep);
 }
 
@@ -1379,7 +1379,11 @@ const ACT = {
   ranks: () => { const st = S.st; sheet(`<h2>Le classement</h2><div class="ranks">${st.players.map((p, i) => rankRow(p, i, st.me.id)).join('')}</div>`, 'tall'); },
   house: d => {
     const st = S.st, i = +d.h, h = houseTotals(st)[i]; if (!h) return; const L = st.players.map((p, k) => [p, k]).filter(x => x[0].h === i);
-    sheet(`<span class="chip" style="--hc:${h.c}">${esc(h.n)}</span><h2>${pts(h.tot)}</h2><p class="mut">${h.cnt ? `Moyenne de ses ${h.cnt} membre${h.cnt > 1 ? 's' : ''} : ${h.avg}` : 'Personne pour l\'instant'}${h.b ? ` · points de maison : ${h.b > 0 ? '+' : ''}${h.b}` : ''}</p><div class="ranks">${L.map(x => rankRow(x[0], x[1], st.me.id)).join('')}</div>`, 'tall');
+    sheet(`<span class="chip" style="--hc:${h.c}">${esc(h.n)}</span><h2>${pts(h.tot)}</h2><p class="mut">${h.cnt ? `Moyenne de ses ${h.cnt} membre${h.cnt > 1 ? 's' : ''} : ${h.avg}` : 'Personne pour l\'instant'}${h.b ? ` · points de maison : ${h.b > 0 ? '+' : ''}${h.b}` : ''}</p>${st.me.hp && !st.frozen ? `<div class="hpbox"><input type="text" id="hpwhy" maxlength="80" placeholder="Motif, lu par tous dans la gazette"><div>${[-3, -2, -1, 1, 2, 3].map(x => `<button class="btn sm ${x < 0 ? 'sec' : ''}" data-act="hpgive" data-h="${i}" data-d="${x}">${x > 0 ? '+' : '−'}${Math.abs(x)}</button>`).join('')}</div></div>` : ''}<div class="ranks">${L.map(x => rankRow(x[0], x[1], st.me.id)).join('')}</div>`, 'tall');
+  },
+  hpgive: async d => {   // réservé aux quelques donneurs désignés par l'admin : les autres ne voient pas ces boutons, et le château refuse
+    const why = (($('#hpwhy') || {}).value || '').trim(); if (why.length < 3) return toast('Donne un motif (3 caractères au moins)');
+    try { await call('house_points', { p_house: +d.h, p_delta: +d.d, p_reason: why }); document.querySelectorAll('.modal').forEach(m => m.remove()); toast('C\'est noté'); await refresh(true).catch(() => {}); } catch (e) { toast(e.message); }
   },
   gzroll: () => { GZ.user = true; gzSet(!GZ.open); },
   gzmore: () => { GZ.all = true; paintCourList(); },
@@ -1588,7 +1592,7 @@ Object.assign(ACT, BTACT);
 // Verrou anti double clic : tant qu'une action est en route vers le château, et un court instant après le réaffichage,
 // les autres actions qui changent quelque chose sont ignorées (un second toucher ne tombe plus sur le bouton apparu sous le doigt). La navigation reste libre.
 const LOCKED = new Set(['betpick', 'betnew', 'betclose', 'betwin', 'betvoid', 'login', 'register', 'selfok', 'resume', 'anssave', 'msguess', 'gfsend', 'photoyes', 'photono', 'phsend', 'qzans', 'dfsend', 'duelyes', 'duelno', 'votego', 'vph',
-  'adm', 'admhp', 'admadd', 'admreset', 'admpin', 'admdel', 'cri', 'criwa', 'anngo', 'pilgo', 'pilfree', 'qron', 'cerset', 'cerstart']);
+  'adm', 'admhp', 'hpgive', 'admadd', 'admreset', 'admpin', 'admdel', 'cri', 'criwa', 'anngo', 'pilgo', 'pilfree', 'qron', 'cerset', 'cerstart']);
 const LK = { n: 0, until: 0, timer: 0 };
 function unlock(quick) { LK.n = 0; LK.until = quick ? 0 : performance.now() + 450; clearTimeout(LK.timer); document.body.classList.remove('busy'); document.querySelectorAll('.wait').forEach(x => x.classList.remove('wait')); }
 document.addEventListener('click', e => {

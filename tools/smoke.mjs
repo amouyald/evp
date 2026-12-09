@@ -99,7 +99,9 @@ try {
     await p.click('[data-act="ranks"]'); await p.waitForSelector('.modal .rank', { timeout: 3000 }).catch(() => {});
     ok('classement : une ligne par joueur, ouvert depuis la gazette', await p.locator('.modal .rank').count() === N); await p.locator('.modal > button.btn.sec').click();
     await p.click('#courList .house'); await p.waitForSelector('.modal .rank', { timeout: 3000 }).catch(() => {});
-    ok('maisons : toucher une maison montre ses membres', await p.locator('.modal .rank').count() === db.players.filter(x => x.h === 0).length && /Moyenne/.test(await p.locator('.modal').innerText())); await p.locator('.modal > button.btn.sec').click();
+    ok('maisons : toucher une maison montre ses membres', await p.locator('.modal .rank').count() === db.players.filter(x => x.h === 0).length && /Moyenne/.test(await p.locator('.modal').innerText()));
+    await p.fill('#hpwhy', 'a rangé la cuisine'); await p.click('[data-act="hpgive"][data-d="2"]'); await p.waitForTimeout(600);
+    ok('maisons : un donneur désigné donne des points depuis la fiche de la maison', (db.hp || []).length === 1 && db.hp[0].p_delta === 2 && db.hp[0].p_house === 0 && await p.locator('.modal').count() === 0);
 
     await tab('photo'); await p.waitForSelector('#alerts .card.alert', { timeout: 5000 }).catch(() => {});
     ok('photo : la demande de confirmation s\'affiche', /t'a tagué/.test(await p.locator('#alerts').innerText()));
@@ -155,6 +157,7 @@ try {
     ok('répétition : ?foule=29 complète la cour à 29 pantins et affiche la mesure', !!st && st.pup === 29 && /29 pantins · \d+ ms entre deux images/.test(txt), txt);
     await p.click('[data-act="ranks"]'); await p.waitForSelector('.modal .rank', { timeout: 3000 }).catch(() => {});
     ok('répétition : le classement ne montre que les vrais joueurs', await p.locator('.modal .rank').count() === 6); await p.locator('.modal > button.btn.sec').click();
+    await p.click('#courList .house'); await p.waitForSelector('.modal'); ok('maisons : un joueur ordinaire ne voit aucun bouton de points', await p.locator('[data-act="hpgive"]').count() === 0); await p.locator('.modal > button.btn.sec').click();
     ok('répétition : aucune erreur, aucun appel inconnu', !errs.length && !db.unknown.length, errs.concat(db.unknown).join(' | '));
     await ctx.close();
   }

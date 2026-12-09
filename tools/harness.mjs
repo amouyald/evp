@@ -26,7 +26,7 @@ function rpcFor(db, { admin }) {
   const feed = [{ id: 4, k: 'house', a: me.id, b: null, h: 1, d: 2, t: 'a fait la vaisselle', at: iso(-60000) }, { id: 3, k: 'gift', a: P[1].id, b: P[2].id, h: null, d: 3, t: 'un fou rire', at: iso(-600000) },
     { id: 2, k: 'egg', a: P[3].id, b: null, h: null, d: 3, t: null, at: iso(-3600000) }, { id: 1, k: 'ann', a: null, b: null, h: null, d: null, t: 'À table !', at: iso(-7200000) }];
   const state = () => ({
-    me: { id: me.id, p: me.p, h: me.h, admin, need_s: false, quiz_left: 20, duels_left: 8, heads: 3, answers, egg: false, eggs: [], orion: false,
+    me: { id: me.id, p: me.p, h: me.h, admin, hp: admin, need_s: false, quiz_left: 20, duels_left: 8, heads: 3, answers, egg: false, eggs: [], orion: false,
       gift: { done: false, open: true, need: 0 }, mission: { id: 5, q: 'q5', a: 'dresseur de puces', left: 2 }, crier: admin ? 1 : null, qr: { n: 1, tot: 8 }, pv: [] },
     players: P,
     photos: [{ id: uid(900), creator: P[1].id, orion: false, members: [{ id: P[1].id, c: true }, { id: me.id, c: null }, { id: P[2].id, c: null }] }],
@@ -55,7 +55,7 @@ function rpcFor(db, { admin }) {
     crier: () => ({ todo: [{ id: 1, t: 'À table !', at: iso(-60000) }], done: [] }),
     qr_admin: () => ({ on: false, items: [] }),
     ceremony: () => ({ step: 0, n: 0, steps: [], frozen: false }),
-    client_log: () => ({ ok: true }), claim_qr: () => ({ ok: true }),
+    house_points: a => { (db.hp = db.hp || []).push(a); return { ok: true }; }, client_log: () => ({ ok: true }), claim_qr: () => ({ ok: true }),
   };
 }
 export async function attach(page, db, opt, errs) {
