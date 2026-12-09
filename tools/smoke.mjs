@@ -44,7 +44,7 @@ try {
     // sans aucun geste, le château gratte de lui-même par-dessus le bouton, puis la page s'efface
     const errs = [], db = makeDb(8), ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), p = await ctx.newPage();
     await attach(p, db, { admin: false }, errs); await p.goto(URL0); await p.waitForSelector('#scratch', { timeout: 20000 }); const t = Date.now();
-    await p.waitForSelector('#enter.ready', { timeout: 16000 }).catch(() => {});
+    await p.waitForSelector('#enter.ready', { timeout: 40000 }).catch(() => {});
     ok('page à gratter : sans aucun geste, elle s\'ouvre d\'elle-même', await p.locator('#enter.ready').count() === 1, 'au bout de ' + ((Date.now() - t) / 1000).toFixed(1) + ' s');
     await ctx.close();
     // à la souris (le simple survol gratte), puis au clavier

@@ -16,7 +16,7 @@ Un seul fil de discussion publie à la fois. Avant de commencer : `git pull`.
 
 ## La première visite : la page à gratter
 
-Un visiteur qui n'est jamais venu arrive sur une page d'allure banale, qui semble défiler. Dès qu'il essaie, elle se gratte comme un ticket et laisse voir le château, déjà chargé derrière, avec un seul bouton : « Entrer dans le château ». Le film de l'entrée part de ce clic. Sans geste pendant 5 secondes, la page se gratte d'elle-même, puis s'efface. Pour la revoir sur un téléphone déjà inscrit : ajouter `?gratter` à la fin de l'adresse. Le texte de la page est dans `SC_PAGE` (`app.js`).
+Un visiteur qui n'est jamais venu arrive sur une page d'allure banale, qui semble défiler. Dès qu'il essaie, elle se gratte comme un ticket et laisse voir le château, déjà chargé derrière, avec un seul bouton : « Entrer dans le château ». Le film de l'entrée part de ce clic. Sans geste pendant 15 secondes, trois traits fins apparaissent sur le bouton, puis la page s'efface (vers 27 secondes). Pour la revoir sur un téléphone déjà inscrit : ajouter `?gratter` à la fin de l'adresse. Le texte de la page est dans `SC_PAGE` (`app.js`).
 
 ## La cour 3D
 

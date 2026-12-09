@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '23';
+const V = '24';
 
 const HOUSES = [
   { n: 'La Chasse', e: '🦌', c: '#c8443a', d: 'Les compétiteurs. Un billard, un adversaire, et la nuit est réussie.' },
@@ -258,7 +258,7 @@ function introArrive(my) {
 // ----------------------------------------------------------------- la page à gratter
 // Première visite : une page d'allure toute simple, qui a l'air de défiler. Dès qu'on essaie, elle se gratte comme un ticket et laisse voir le château,
 // déjà chargé derrière, avec un seul bouton : « Entrer dans le château ». Le film de l'entrée part de ce clic.
-// Sans geste pendant 5 secondes, le château gratte de lui-même par-dessus le bouton, puis la page s'efface : personne ne reste dehors.
+// Sans geste pendant 15 secondes, le château gratte de lui-même, discrètement : trois traits fins sur le bouton, espacés de 4 secondes, puis la page s'efface. Personne ne reste dehors.
 const SC = { on: false, done: false, cv: null, g: null, fx: null, w: 0, h: 0, r: 26, cell: 20, gw: 0, gh: 0, grid: null, n: 0, cta: null, pts: new Map(), mouse: null, wy: null, wx: 0, touched: false, name: '', nohall: false, idle: 0, at: 0, self: 0, parts: [], raf: 0, ft: 0, key: null };
 const SC_PAGE = [   // la page d'arrivée, volontairement banale : [genre, texte]
   ['h1', 'EVP'], ['sub', 'Enterrement de vie professionnelle de David'], ['hr'],
@@ -339,8 +339,8 @@ function scratchSelf() {
   const c = SC.cta; if (!SC.on || SC.done || !c) return; const n = SC.self++; if (n >= 3) return scratchOpen();
   const ya = c.y + c.h * [0.3, 0.72, 0.5][n], sl = [-0.16, 0.14, 0][n] * c.w / 2, xa = c.x - 26, xb = c.x + c.w + 26, t0 = performance.now(); let lx = xa, ly = ya - sl;
   const step = now => {
-    if (!SC.on || SC.done) return; const u = Math.min(1, Math.max(0, (now - t0) / 620)), e = u * u * (3 - 2 * u), x = xa + (xb - xa) * e, y = ya - sl + 2 * sl * e + Math.sin(e * 11) * 5;
-    scratchLine(lx, ly, x, y, SC.r * 0.95); lx = x; ly = y; if (u < 1) requestAnimationFrame(step); else scratchCheck();
+    if (!SC.on || SC.done) return; const u = Math.min(1, Math.max(0, (now - t0) / 900)), e = u * u * (3 - 2 * u), x = xa + (xb - xa) * e, y = ya - sl + 2 * sl * e + Math.sin(e * 11) * 3;
+    scratchLine(lx, ly, x, y, Math.max(5, SC.r * 0.22)); lx = x; ly = y; if (u < 1) requestAnimationFrame(step); else scratchCheck();
   };
   requestAnimationFrame(step);
 }
@@ -381,7 +381,7 @@ function scratchMount() {
   }, { passive: false });
   SC.key = e => { if (!SC.on || SC.done || !['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', ' ', 'Home', 'End'].includes(e.key)) return; e.preventDefault(); SC.at = performance.now(); scratchSelf(); };
   document.addEventListener('keydown', SC.key);
-  clearInterval(SC.idle); SC.idle = setInterval(() => { if (!SC.on || SC.done) return clearInterval(SC.idle); if (!document.hidden && performance.now() - SC.at > 5000) { SC.at = performance.now() - 1500; scratchSelf(); } }, 500);
+  clearInterval(SC.idle); SC.idle = setInterval(() => { if (!SC.on || SC.done) return clearInterval(SC.idle); if (!document.hidden && performance.now() - SC.at > 15000) { SC.at = performance.now() - 11000; scratchSelf(); } }, 500);
 }
 async function welcome() {
   stopHall(); const my = ++wSeq;
