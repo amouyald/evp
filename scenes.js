@@ -122,6 +122,22 @@ function mergeStatic(group, only) {
   }
 }
 
+// Soude plusieurs géométries, chacune avec sa place, en une seule (positions, normales, coordonnées de texture).
+function weldGeo(parts) {
+  const P = [], N = [], U = [], I = [], v = new THREE.Vector3(), n3 = new THREE.Matrix3(); let count = 0;
+  for (const [g, m] of parts) {
+    const pos = g.attributes.position, nor = g.attributes.normal, uv = g.attributes.uv; if (m) n3.getNormalMatrix(m);
+    for (let k = 0; k < pos.count; k++) {
+      v.fromBufferAttribute(pos, k); if (m) v.applyMatrix4(m); P.push(v.x, v.y, v.z);
+      v.fromBufferAttribute(nor, k); if (m) v.applyMatrix3(n3).normalize(); N.push(v.x, v.y, v.z);
+      U.push(uv ? uv.getX(k) : 0, uv ? uv.getY(k) : 0);
+    }
+    if (g.index) for (let k = 0; k < g.index.count; k++) I.push(g.index.getX(k) + count); else for (let k = 0; k < pos.count; k++) I.push(k + count);
+    count += pos.count;
+  }
+  const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); o.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); o.setIndex(I);
+  return o;
+}
 function buildPark(root) {
   // haies, arbres, et la colline de Vézelay au loin
   const scene = new THREE.Group(), mats = {}, L = c => mats[c] || (mats[c] = new THREE.MeshLambertMaterial({ color: c })); root.add(scene);
@@ -430,31 +446,89 @@ export function createCour(canvas, houses, onPick, onEgg) {
   const sapphM = new THREE.MeshStandardMaterial({ color: 0x1f4fd8, metalness: 0.3, roughness: 0.2, emissive: 0x0a1c55 }), glassM = new THREE.MeshStandardMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.75, roughness: 0.1 });
   const UPV = new THREE.Vector3(0, 1, 0), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
+  // ---- Les corps des pantins, dessinés par lots.
+  // Avant, chaque pièce de chaque pantin était un objet à part : 29 passes de dessin par joueur, plus de 1 100 pour 29 joueurs, et c'est ce nombre
+  // qui pèse sur les téléphones modestes. Désormais chaque pièce (torse, jambe, avant-bras…) est dessinée en une seule passe pour toute la cour :
+  // le lot reçoit à chaque image la place de l'os qui porte la pièce chez chaque pantin. Les os gardent la même hiérarchie et la même animation ;
+  // les têtes, les étiquettes et les tenues des quatre premiers restent des objets à part.
+  const M4 = (x = 0, y = 0, z = 0, rx = 0, ry = 0, sx = 1, sy = 1, sz = 1) => new THREE.Matrix4().compose(V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, 0)), V3(sx, sy, sz));
+  const KN = M4(0, -0.3, 0, 0.12);   // le genou, plié une fois pour toutes
+  const glowU = { value: 0 };        // lueur des habits aux couleurs de la maison, en mode disco
+  const hcM = new THREE.MeshLambertMaterial({ color: 0xffffff });   // la couleur de la maison arrive par pantin (couleur d'instance)
+  hcM.onBeforeCompile = sh => {
+    sh.uniforms.uGlow = glowU;
+    sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute float iGlow;\nvarying float vGlow;\nvoid main() {\n\tvGlow = iGlow;');
+    sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform float uGlow;\nvarying float vGlow;\nvoid main() {').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += vColor * ( uGlow * vGlow );');
+  };
+  // Chaque lot : la géométrie dans le repère de l'os, la matière, le nombre de pièces par pantin, les os porteurs, et s'il prend la couleur de la maison.
+  const LOTS = [
+    [new THREE.CylinderGeometry(0.75, 0.85, 1, 20), hcM, 1, u => [u.ped], true],                                                                              // socle
+    [weldGeo([[blobG, M4(Math.sin(SUNA) * 3.6 * 0.28, 0.05, Math.cos(SUNA) * 3.6 * 0.28, 0, SUNA, 2.5, 1, 3.6)]]), blobM, 1, u => [u.root], false],      // ombre au sol
+    [weldGeo([[G.torso, M4(0, 1.0, 0)], [G.shoulders, M4(0, 1.25, 0)]]), hcM, 1, u => [u.fig], true],
+    [weldGeo([[G.pelvis, M4(0, 0.7, 0)]]), dark, 1, u => [u.fig], false],
+    [weldGeo([[G.belt, M4(0, 0.77, 0)]]), beltM, 1, u => [u.fig], false],
+    [weldGeo([[new THREE.BoxGeometry(0.07, 0.07, 0.02), M4(0, 0.77, 0.14)]]), gold, 1, u => [u.fig], false],                                                 // boucle de ceinture
+    [weldGeo([[G.neck, M4(0, 1.34, 0)]]), skin, 1, u => [u.fig], false],
+    [weldGeo([[G.thigh], [G.knee, KN], [G.shin, KN]]), dark, 2, u => [u.ll, u.rl], false],
+    [weldGeo([[G.shoe, KN.clone().multiply(M4(0, -0.3, 0.06))]]), shoeM, 2, u => [u.ll, u.rl], false],
+    [weldGeo([[G.shoulder], [G.upper]]), hcM, 2, u => [u.la, u.ra], true],
+    [G.elbow, hcM, 2, u => [u.la.userData.el, u.ra.userData.el], true],
+    [weldGeo([[G.fore], [G.hand, M4(0, -0.28, 0)]]), skin, 2, u => [u.la.userData.el, u.ra.userData.el], false],
+    [G.skull, skin, 1, u => [u.head], false],
+  ];
+  const lots = [], order = []; let cap = 0;
+  function fitLots(n) {   // crée les lots, et les recrée plus grands si la cour dépasse leur capacité
+    if (n <= cap) return; cap = Math.max(48, cap * 2, n);
+    for (const l of lots) { scene.remove(l.im); l.im.dispose(); } lots.length = 0;
+    for (const [geo, mat, per, pick, tint] of LOTS) {
+      const im = new THREE.InstancedMesh(geo, mat, cap * per); im.count = 0; im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      if (tint) { im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * per * 3).fill(1), 3); geo.setAttribute('iGlow', new THREE.InstancedBufferAttribute(new Float32Array(cap * per).fill(1), 1)); }
+      if (mat === blobM) im.renderOrder = -5;
+      scene.add(im); lots.push({ im, per, pick, tint });
+    }
+    order.forEach(tintLots);
+  }
+  function tintLots(u) {   // la place du pantin dans chaque lot : ses os, la couleur de sa maison, et pas de lueur disco au pilori
+    u.parts = lots.map(l => l.pick(u));
+    for (const l of lots) if (l.tint) {
+      const gl = l.im.geometry.attributes.iGlow;
+      for (let k = 0; k < l.per; k++) { l.im.setColorAt(u.slot * l.per + k, u.hcol); gl.setX(u.slot * l.per + k, u.pil >= 0 ? 0 : 1); }
+      l.im.instanceColor.needsUpdate = true; gl.needsUpdate = true;
+    }
+  }
+  function seat(u) { u.slot = order.length; order.push(u); fitLots(order.length); tintLots(u); for (const l of lots) l.im.count = order.length * l.per; }
+  function unseat(u) { const last = order.pop(); if (last !== u) { order[u.slot] = last; last.slot = u.slot; tintLots(last); } for (const l of lots) l.im.count = order.length * l.per; }
+  function syncLots() {   // à chaque image : les lots suivent les os
+    for (const u of order) u.root.updateMatrixWorld(true);
+    for (let k = 0; k < lots.length; k++) {
+      const l = lots[k], a = l.im.instanceMatrix.array; let i = 0;
+      for (const u of order) { const bs = u.parts[k]; for (let j = 0; j < bs.length; j++) { a.set(bs[j].matrixWorld.elements, i); i += 16; } }
+      l.im.instanceMatrix.needsUpdate = true;
+    }
+  }
+
   function makePuppet(p) {
-    const hc = new THREE.MeshLambertMaterial({ color: houses[p.h].c });
+    const hc = new THREE.MeshLambertMaterial({ color: houses[p.h].c });   // ne sert plus qu'aux pièces de tenue aux couleurs de la maison (l'écu du chevalier)
     const root = new THREE.Group();
-    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.85, 1, 20), hc); root.add(ped);
-    blob(root, 0, 0, 2.5, 3.6);
+    const ped = new THREE.Object3D(); root.add(ped);
     const fig = new THREE.Group(); fig.scale.setScalar(1.5); root.add(fig);
-    const add = (parent, geo, mat, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); parent.add(o); return o; };
-    const leg = s => { const hip = new THREE.Group(); hip.position.set(s * 0.12, 0.68, 0); fig.add(hip); add(hip, G.thigh, dark);
-      const kn = new THREE.Group(); kn.position.y = -0.3; kn.rotation.x = 0.12; hip.add(kn); add(kn, G.knee, dark); add(kn, G.shin, dark); add(kn, G.shoe, shoeM, 0, -0.3, 0.06); hip.userData.kn = kn; return hip; };
+    const leg = s => { const hip = new THREE.Group(); hip.position.set(s * 0.12, 0.68, 0); fig.add(hip);
+      const kn = new THREE.Group(); kn.position.y = -0.3; kn.rotation.x = 0.12; hip.add(kn); hip.userData.kn = kn; return hip; };
     const ll = leg(-1), rl = leg(1);
-    add(fig, G.pelvis, dark, 0, 0.7, 0); add(fig, G.torso, hc, 0, 1.0, 0); add(fig, G.shoulders, hc, 0, 1.25, 0); add(fig, G.belt, beltM, 0, 0.77, 0);
-    add(fig, new THREE.BoxGeometry(0.07, 0.07, 0.02), gold, 0, 0.77, 0.14); add(fig, G.neck, skin, 0, 1.34, 0);
-    const arm = s => { const sh = new THREE.Group(); sh.position.set(s * 0.3, 1.22, 0); fig.add(sh); add(sh, G.shoulder, hc); add(sh, G.upper, hc);
-      const el = new THREE.Group(); el.position.y = -0.27; el.rotation.x = -0.32; sh.add(el); add(el, G.elbow, hc); add(el, G.fore, skin);
-      const hand = new THREE.Group(); hand.position.y = -0.28; el.add(hand); add(hand, G.hand, skin); sh.userData = { el, hand }; return sh; };
+    const arm = s => { const sh = new THREE.Group(); sh.position.set(s * 0.3, 1.22, 0); fig.add(sh);
+      const el = new THREE.Group(); el.position.y = -0.27; el.rotation.x = -0.32; sh.add(el);
+      const hand = new THREE.Group(); hand.position.y = -0.28; el.add(hand); sh.userData = { el, hand }; return sh; };
     const la = arm(-1), ra = arm(1);
     const head = new THREE.Group(); head.position.y = 1.78; fig.add(head);
-    add(head, G.skull, skin);
     const faceMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-    add(head, G.face, faceMat, 0, 0, 0.386);
+    const face = new THREE.Mesh(G.face, faceMat); face.position.z = 0.386; head.add(face);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.06, 8, 32), gold); ring.rotation.x = Math.PI / 2; ring.visible = false; root.add(ring);
     const label = makeLabel(p.p); label.scale.set(2.4, 0.9, 1); label.position.y = 3.05; fig.add(label);
     const hit = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.6, 1.3), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 1.3; hit.userData.id = p.id; fig.add(hit);
     scene.add(root);
-    return { root, ped, fig, la, ra, ll, rl, head, hc, hcol: new THREE.Color(houses[p.h].c), faceMat, roles: [null, null, null, null], ring, label, hit, hNow: 0.4, hTo: 0.4, x: 0, z: 0, pil: -1, phase: Math.random() * 6, style: puppets.size % 4, img: null, txt: '', rank: 99 };
+    const u = { root, ped, fig, la, ra, ll, rl, head, hc, hcol: new THREE.Color(houses[p.h].c), faceMat, roles: [null, null, null, null], ring, label, hit, hNow: 0.4, hTo: 0.4, x: 0, z: 0, pil: -1, phase: Math.random() * 6, style: puppets.size % 4, img: null, txt: '', rank: 99 };
+    seat(u);
+    return u;
   }
 
   // Les tenues de la cour, cousues seulement pour les quatre premiers : 0 monarque, 1 chevalier, 2 bouffon, 3 valet.
@@ -536,7 +610,25 @@ export function createCour(canvas, houses, onPick, onEgg) {
       t(new THREE.CylinderGeometry(0.06, 0.06, 0.2, 12), L(0x1d4a2a), 0.02, 0.11, -0.1); t(new THREE.CylinderGeometry(0.022, 0.05, 0.12, 10), L(0x1d4a2a), 0.02, 0.27, -0.1); t(new THREE.CylinderGeometry(0.026, 0.026, 0.06, 10), goldS, 0.02, 0.35, -0.1);
       add(rel, new THREE.BoxGeometry(0.05, 0.24, 0.17), whiteM, 0.07, -0.13, 0.04);
     }
-    return o;
+    return weldOutfit(u, o);
+  }
+  // Une tenue compte des dizaines de petites pièces (une cinquantaine pour le monarque) : on les soude par os et par matière,
+  // une passe de dessin par paire au lieu d'une par pièce.
+  function weldOutfit(u, list) {
+    const bones = new Set([u.fig, u.head, u.la, u.ra, u.ll, u.rl, u.la.userData.el, u.ra.userData.el, u.la.userData.hand, u.ra.userData.hand, u.ll.userData.kn, u.rl.userData.kn]);
+    const by = new Map(), out = [], gone = new Set();
+    for (const top of list) top.traverse(m => {
+      if (!m.isMesh) return;
+      const rel = new THREE.Matrix4(); let b = m;
+      while (b && !bones.has(b)) { b.updateMatrix(); rel.premultiply(b.matrix); b = b.parent; }
+      if (!b) return;
+      let per = by.get(b); if (!per) by.set(b, per = new Map());
+      let parts = per.get(m.material); if (!parts) per.set(m.material, parts = []);
+      parts.push([m.geometry, rel]); gone.add(top);
+    });
+    for (const top of list) { if (gone.has(top)) { if (top.parent) top.parent.remove(top); } else out.push(top); }
+    for (const [bone, per] of by) for (const [mat, parts] of per) { const m = new THREE.Mesh(weldGeo(parts), mat); bone.add(m); out.push(m); }
+    return out;
   }
 
   function update(players, selfies, meId, hb, opt) {
@@ -558,6 +650,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
         if (!u) { u = makePuppet(p); puppets.set(p.id, u); }
         seen.add(p.id);
         const j = jail.indexOf(p), k = free.indexOf(p);
+        if ((u.pil >= 0) !== (j >= 0)) { u.pil = j; tintLots(u); }   // au pilori, pas de lueur disco
         u.pil = j;
         if (j >= 0) { u.x = (j - (jail.length - 1) / 2) * 4.2; u.z = 7.2; u.hTo = 0.25; stocks[j].u = u; }
         else {
@@ -581,7 +674,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
       const text = houses[h].n + '|' + tot + '|' + list.length;
       if (banners[h].text !== text) { banners[h].text = text; drawLabel(banners[h].label, houses[h].n, list.length || bonus ? String(tot) : '', '#fff'); }
     });
-    for (const [id, u] of puppets) if (!seen.has(id)) { scene.remove(u.root); puppets.delete(id); }
+    for (const [id, u] of puppets) if (!seen.has(id)) { scene.remove(u.root); unseat(u); puppets.delete(id); }
   }
 
   // caméra : glisser pour tourner, pincer pour zoomer
@@ -713,7 +806,8 @@ export function createCour(canvas, houses, onPick, onEgg) {
     // disco : fondu d'entrée et de sortie, tout est calé sur le tempo
     disco.k += ((disco.on ? 1 : 0) - disco.k) * Math.min(1, dt * 3);
     const K = disco.k, dOn = K > 0.01, b = disco.beat ? disco.beat() : t * 2, pulse = Math.pow(1 - (b % 1), 2.2);
-    if (dOn !== disco.g.visible) { disco.g.visible = dOn; banners.forEach(x => { x.neon.visible = dOn; }); if (!dOn) { litM.color.copy(litBase); for (const u of puppets.values()) u.hc.emissive.setRGB(0, 0, 0); } }
+    if (dOn !== disco.g.visible) { disco.g.visible = dOn; banners.forEach(x => { x.neon.visible = dOn; }); if (!dOn) { litM.color.copy(litBase); glowU.value = 0; for (const u of puppets.values()) u.hc.emissive.setRGB(0, 0, 0); } }
+    if (K > 0.5) glowU.value = 0.08 + 0.3 * pulse;   // la même lueur que u.hc.emissive plus bas, pour les pièces dessinées par lots
     const N = ks * (1 - K); hemi.intensity = (1.25 - 0.75 * K) * (1 - 0.5 * N); sun.intensity = (2.3 - 2.05 * K) * (1 - 0.72 * N); glow.intensity = 60 - 45 * K;
     scene.fog.color.copy(fogBase).lerp(fogDisco, K).lerp(fogNight, N * 0.9); gravel.material.color.copy(gravelBase).multiplyScalar(1 - 0.45 * K); ground.material.color.copy(groundBase).multiplyScalar(1 - 0.5 * K);
     if (dOn) {
@@ -768,6 +862,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
       else { sk.tom.visible = false; const f = Math.max(0, 1 - (c - 0.5) / 0.3); sk.splat.material.opacity = 0.85 * f; u.head.rotation.x = -0.4 * f; }
       if (c < 0.5) u.head.rotation.x = 0;
     }
+    syncLots();
     // les drapeaux ondulent au vent (plus fort quand ça danse)
     banners.forEach((bn, i) => {
       const pos = bn.fg.attributes.position, base = bn.base, sp2 = 3.2 + 5 * K;
@@ -817,7 +912,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
     look(az, el) { if (orbit.sky) { sk.azT = az; sk.elT = el; wake(120); } },
     skyView() { return { az: sk.az, el: sk.el, fov: sk.fov, lim: sU.uLim.value, n: NS, k: orbit.skyK, th: orbit.theta, ph: orbit.phi, auto: orbit.auto }; },
     orion() { const r = canvas.getBoundingClientRect(); return belt.map((st, i) => { beltW(i).project(cam); return { lit: beltLit[i], x: r.left + (v3.x + 1) / 2 * r.width, y: r.top + (1 - v3.y) / 2 * r.height }; }); },
-    stats() { return { n: pfN, ms: pfN ? Math.round(pfSum / pfN) : 0, slow: pfN ? Math.round(100 * pfSlow / pfN) : 0, ratio, eco, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },
+    stats() { return { n: pfN, ms: pfN ? Math.round(pfSum / pfN) : 0, slow: pfN ? Math.round(100 * pfSlow / pfN) : 0, ratio, eco, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, sum: pfSum, ns: pfSlow, pup: puppets.size }; },
     setActive(on) {
       if (on === active) return; active = on;
       if (on) { resize(); last = 0; wake(90); const now = performance.now(); if (introAt < 0) { introAt = now; orbit.arr = 1; } raf = requestAnimationFrame(frame); }

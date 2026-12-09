@@ -1,0 +1,90 @@
+// Le banc d'essai : un faux château qui répond à la place de Supabase, et un petit serveur qui sert le jeu depuis un dossier.
+// Rien ne touche la vraie base. Les prénoms sont inventés.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { chromium } from 'playwright-core';
+
+export const CHROME = process.env.CHROME || '/usr/bin/google-chrome';
+export const launch = () => chromium.launch({ executablePath: CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+export const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
+export const JPEG = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCAAQABADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDUooorzz0D/9k=';
+const WORDS = ['Azur', 'Brume', 'Cèdre', 'Dune', 'Écume', 'Fjord', 'Givre', 'Houle', 'Indigo', 'Jonc', 'Kiwi', 'Lagon', 'Mousse', 'Nacre', 'Ocre', 'Prune', 'Quartz', 'Rosée', 'Sable', 'Topaze',
+  'Ursa', 'Vague', 'Wasabi', 'Xérès', 'Yuzu', 'Zinc', 'Basalte', 'Corail', 'Dahlia', 'Érable', 'Fougère', 'Granit', 'Hermine', 'Ivoire', 'Jaspe', 'Lichen'];
+export const uid = i => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
+const iso = (ms = 0) => new Date(Date.now() + ms).toISOString();
+
+// ----------------------------------------------------------------- le faux château
+export function makeDb(n, opt = {}) {
+  const players = Array.from({ length: n }, (_, i) => ({ id: uid(i + 1), p: WORDS[i % WORDS.length] + (i >= WORDS.length ? ' ' + (i + 1) : ''), h: i % 4, s: 30 + (n - i) * 7, v: 1, g: 0, pil: null }));
+  if (opt.pilori && players[6]) players[6].pil = { u: iso(3600000), r: 'a triché au Mario Kart', f: 5 };
+  return { players, calls: {}, unknown: [], btEnds: 0, photoThumbCalls: 0 };
+}
+function rpcFor(db, { admin }) {
+  const P = db.players, me = P[0];
+  const answers = { q1: 0, q3: 1, q5: 'vendeur de glaces', q6: 'siffler très fort', q7: 'astronaute', q8: 'figurant dans un clip' };
+  const feed = [{ id: 4, k: 'house', a: me.id, b: null, h: 1, d: 2, t: 'a fait la vaisselle', at: iso(-60000) }, { id: 3, k: 'gift', a: P[1].id, b: P[2].id, h: null, d: 3, t: 'un fou rire', at: iso(-600000) },
+    { id: 2, k: 'egg', a: P[3].id, b: null, h: null, d: 3, t: null, at: iso(-3600000) }, { id: 1, k: 'ann', a: null, b: null, h: null, d: null, t: 'À table !', at: iso(-7200000) }];
+  const state = () => ({
+    me: { id: me.id, p: me.p, h: me.h, admin, need_s: false, quiz_left: 20, duels_left: 8, heads: 3, answers, egg: false, eggs: [], orion: false,
+      gift: { done: false, open: true, need: 0 }, mission: { id: 5, q: 'q5', a: 'dresseur de puces', left: 2 }, crier: admin ? 1 : null, qr: { n: 1, tot: 8 }, pv: [] },
+    players: P,
+    photos: [{ id: uid(900), creator: P[1].id, orion: false, members: [{ id: P[1].id, c: true }, { id: me.id, c: null }, { id: P[2].id, c: null }] }],
+    duels: [{ id: uid(800), creator: P[2].id, status: 'invite', winner: null, topic: '🎯 Fléchettes : en 301', stake: 10, pot: 30, members: [{ id: P[2].id, a: true, v: null }, { id: me.id, a: null, v: null }] }],
+    frozen: false, cer: null, ann: null, freeze_at: iso(3 * 86400000), bt: { id: 1, name: 'Essai' }, hb: [0, 2, 0, -1],
+    bets: [{ id: 1, t: 'Qui gagne aux fléchettes ?', o: ['Les Rouges', 'Les Bleus'], s: 3, st: 'open', w: null, share: null, n: 2, by: null, mine: null }], feed,
+  });
+  const btState = () => {
+    if (!db.btEnds) db.btEnds = Date.now() + 20000;
+    return { game: { id: 1, name: 'Essai', mode: 'both', secs: 20, phase: 'play', pos: 1, pf: 3, po: 1, hb: 2, n: 10, audio: false }, now: iso(), ends_at: new Date(db.btEnds).toISOString(),
+      admin, games: admin ? [] : null, frozen: false, finds: [{ p: P[4].id, k: 'title', r: 1, pts: 3 }], scores: [{ p: P[4].id, pts: 3 }] };
+  };
+  return {
+    state, bt_state: btState,
+    roster_list: () => P.map((x, i) => ({ p: x.p, pris: i < 5 })),
+    portraits: () => P.slice(0, 5).map(x => ({ p: x.p, h: x.h, img: JPEG })),
+    selfies: () => P.map(x => ({ id: x.id, v: 1, img: JPEG })),
+    invite: () => ({ p: me.p, pris: false }),
+    photo_thumb: () => { db.photoThumbCalls++; return { thumb: JPEG }; },
+    gallery: a => (a.p_offset ? [] : [0, 1, 2].map(k => ({ id: uid(700 + k), thumb: JPEG, at: iso(-k * 60000), orion: k === 0, members: [{ id: P[k + 1].id, g: 10 }, { id: P[k + 2].id, g: 10 }, { id: P[k + 3].id, g: 10 }] }))),
+    photo_full: () => ({ img: JPEG }),
+    quiz_next: () => ({ qid: 1, qkey: 'q5', options: [P[1].id, P[2].id, P[3].id, P[4].id], answer: 'dresseur de puces', text: null }),
+    admin_state: () => ({ players: P.map(x => ({ id: x.id, p: x.p, h: x.h, s: x.s, answers, fails: 0, ua: '', ip: '', hidden: [] })), missing: ['Lichen'], invites: [{ p: 'Lichen', code: 'abcdef0123', pris: false }],
+      disputes: [], cheats: [], pairs: [], seeds: [], feed, frozen: false, freeze_at: iso(3 * 86400000), db_mb: 14 }),
+    admin_health: () => ({ phones: [], errors: [], sans_mesure: [] }),
+    crier: () => ({ todo: [{ id: 1, t: 'À table !', at: iso(-60000) }], done: [] }),
+    qr_admin: () => ({ on: false, items: [] }),
+    ceremony: () => ({ step: 0, n: 0, steps: [], frozen: false }),
+    client_log: () => ({ ok: true }), claim_qr: () => ({ ok: true }),
+  };
+}
+export async function attach(page, db, opt, errs) {
+  const RPC = rpcFor(db, opt);
+  page.on('pageerror', e => errs.push('erreur de page : ' + String(e.stack || e).slice(0, 300)));
+  page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|GPU stall|net::ERR/.test(m.text())) errs.push('console : ' + m.text().slice(0, 300)); });
+  await page.route('https://fonts.googleapis.com/**', r => r.abort());
+  await page.route('https://fonts.gstatic.com/**', r => r.abort());
+  await page.route(SB + '/**', async r => {
+    const fn = r.request().url().split('/rpc/')[1] || '?', args = JSON.parse(r.request().postData() || '{}'); db.calls[fn] = (db.calls[fn] || 0) + 1;
+    const f = RPC[fn]; if (!f) { db.unknown.push(fn); return r.fulfill({ status: 404, contentType: 'application/json', body: '{}' }); }
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(f(args)) });
+  });
+}
+
+// ----------------------------------------------------------------- le site, servi depuis le dépôt
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+// Les essais ont besoin de voir l'intérieur du jeu (la cour 3D, l'état). On l'ajoute ici, à la volée : rien de tel dans le fichier mis en ligne.
+const HOOK = '\n;window.__evp = { S, BT, refresh, get cour() { return cour; } };\n';
+// « steady » : la bibliothèque 3D tire ses propres nombres au hasard (un identifiant par objet créé). On lui donne un tirage à part,
+// sinon le hasard du jeu dépendrait du nombre d'objets créés et deux versions ne seraient plus comparables image par image.
+export async function serve(root, { steady = false } = {}) {
+  const server = http.createServer((req, res) => {
+    const p = decodeURIComponent(new URL(req.url, 'http://x').pathname), f = path.join(root, p === '/' ? 'index.html' : p);
+    if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
+    let body = fs.readFileSync(f); if (p === '/app.js') body = Buffer.concat([body, Buffer.from(HOOK)]);
+    if (steady && p === '/vendor/three.module.min.js') body = Buffer.from(body.toString('utf8').split('Math.random()').join('self.__r3()'));
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-store' }); res.end(body);
+  });
+  await new Promise(r => server.listen(0, '127.0.0.1', r));
+  return { url: `http://127.0.0.1:${server.address().port}/index.html`, close: () => server.close() };
+}

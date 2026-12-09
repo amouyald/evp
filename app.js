@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '20';
+const V = '21';
 
 const HOUSES = [
   { n: 'La Chasse', e: '🦌', c: '#c8443a', d: 'Les compétiteurs. Un billard, un adversaire, et la nuit est réussie.' },
@@ -403,6 +403,22 @@ function reveal(house, depart) {
 // ----------------------------------------------------------------- coque
 let cour = null, courCanvas = null, courBusy = false;
 const P = id => S.st.players.find(p => p.id === id) || { id, p: '?', h: 0, s: 0 };
+// Répétition générale : …/?foule=29 complète la cour 3D de ce téléphone avec des pantins inventés (rien n'est envoyé au château,
+// le classement ne change pas), pour voir avant le week-end si l'image reste fluide quand tout le monde est là. Un bandeau donne la mesure.
+const FOULE = { n: Math.min(60, Math.max(0, Math.round(+new URLSearchParams(location.search).get('foule')) || 0)), fake: [], prev: null };
+const FOULE_NOMS = ['Sable', 'Brume', 'Écume', 'Mousse', 'Lierre', 'Givre', 'Braise', 'Roseau', 'Galet', 'Ortie', 'Fougère', 'Silex', 'Tilleul', 'Orage', 'Lichen', 'Grêle', 'Tourbe', 'Cèdre', 'Chardon', 'Genêt', 'Houx', 'Jonc', 'Noyer', 'Pluie', 'Quartz', 'Rosée', 'Torrent', 'Verglas', 'Zéphyr'];
+function crowd(list) {
+  const miss = FOULE.n - list.length; if (miss <= 0) return list;
+  const top = Math.max(60, ...list.map(p => p.s));
+  while (FOULE.fake.length < miss) { const i = FOULE.fake.length; FOULE.fake.push({ id: 'foule-' + i, p: FOULE_NOMS[i % FOULE_NOMS.length], h: i % HOUSES.length, k: ((i * 37) % 29 + 1) / 30, pil: i === 5 ? { u: new Date(Date.now() + 36e5).toISOString(), r: 'Répétition' } : null }); }
+  return list.concat(FOULE.fake.slice(0, miss).map(f => ({ ...f, s: Math.round(top * f.k) }))).sort((a, b) => b.s - a.s);
+}
+if (FOULE.n) setInterval(() => {
+  const el = $('#foule'); if (!el || !cour || !S.st) return;
+  const s = cour.stats(), a = FOULE.prev || s, n = s.n - a.n, head = `Répétition : ${s.pup} pantins`; FOULE.prev = s;
+  if (s.eco) el.textContent = head + ' · mode économe : image fixe, ce téléphone ne suivait pas';
+  else if (n > 0) el.textContent = head + ` · ${Math.round((s.sum - a.sum) / n)} ms entre deux images · ${Math.round(100 * (s.ns - a.ns) / n)} % d'images lentes · ${s.calls} passes · netteté ${s.ratio}`;
+}, 2000);
 const img = id => pic(id) ? `<img src="${pic(id)}" alt="">` : `<span class="ph"></span>`;
 const face = (id, cls = '', act = '', extra = '') => { const p = P(id); return `<button class="face ${cls}" style="--hc:${HOUSES[p.h].c}" ${act ? `data-act="${act}"` : ''} ${extra} data-id="${esc(id)}">${img(id)}${esc(p.p)}</button>`; };
 const names = ids => ids.map(id => esc(P(id).p)).join(', ');
@@ -535,13 +551,14 @@ async function mountCour() {
     courBusy = true;
     await idle(1500);   // d'abord le classement et les cartes, ensuite la 3D
     const m = await load3d();
-    if (m) { const cv = document.createElement('canvas'); cv.id = 'cour'; const c = m.createCour(cv, HOUSES, id => playerCard(id), k => ACT.egg({ e: k || 'orion' })); if (c) { cour = c; courCanvas = cv; } }
+    if (m) { const cv = document.createElement('canvas'); cv.id = 'cour'; const c = m.createCour(cv, HOUSES, id => String(id).startsWith('foule-') ? toast('Pantin de répétition : il n\'existe que sur ce téléphone') : playerCard(id), k => ACT.egg({ e: k || 'orion' })); if (c) { cour = c; courCanvas = cv; } }
     courBusy = false;
   }
   const slot = $('#courSlot');
   if (!cour || !S.st) return;
   if (slot && courCanvas.parentNode !== slot) slot.appendChild(courCanvas);
-  cour.update(S.st.players, pics(), S.st.me.id, S.st.hb, { egg: !!S.st.me.egg, eggs: S.st.me.eggs || [] }); cour.setActive(S.tab === 'cour' && !!slot && !document.hidden);
+  if (FOULE.n && slot && !$('#foule')) slot.insertAdjacentHTML('beforeend', '<div id="foule" style="position:absolute;left:8px;top:8px;z-index:2;max-width:64%;font:12px/1.35 system-ui,sans-serif;background:rgba(8,12,24,.8);color:#fff;padding:5px 9px;border-radius:9px;pointer-events:none">Répétition : mesure en cours…</div>');
+  cour.update(crowd(S.st.players), pics(), S.st.me.id, S.st.hb, { egg: !!S.st.me.egg, eggs: S.st.me.eggs || [] }); cour.setActive(S.tab === 'cour' && !!slot && !document.hidden);
 }
 const houseTotals = st => HOUSES.map((h, i) => { const l = st.players.filter(p => p.h === i), avg = l.length ? Math.round(l.reduce((a, p) => a + p.s, 0) / l.length) : 0, b = (st.hb && +st.hb[i]) || 0; return { ...h, cnt: l.length, avg, b, tot: avg + b }; });
 const ts = x => new Date(typeof x === 'string' ? x.replace(/(\.\d{3})\d+/, '$1') : x);   // le château envoie 6 décimales de secondes, certains navigateurs n'en lisent que 3
@@ -1394,7 +1411,7 @@ function repaint() {
   const st = S.st; if (!st || !$('#top')) return;
   cerSync();
   paintChrome();
-  if (cour) cour.update(st.players, pics(), st.me.id, st.hb, { egg: !!st.me.egg, eggs: st.me.eggs || [] });
+  if (cour) cour.update(crowd(st.players), pics(), st.me.id, st.hb, { egg: !!st.me.egg, eggs: st.me.eggs || [] });
   if (S.tv) paintTv();
   else if (S.tab === 'cour') { if (!GF.open && !MS.open) paintCourList(); }
   else if (S.tab === 'defi') { const a = document.activeElement; if (!(a && a.id === 'dfdetail')) viewDefi(); }   // on ne coupe pas quelqu'un qui écrit le sujet de son défi
