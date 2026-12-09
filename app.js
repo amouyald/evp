@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '22';
+const V = '23';
 
 const HOUSES = [
   { n: 'La Chasse', e: '🦌', c: '#c8443a', d: 'Les compétiteurs. Un billard, un adversaire, et la nuit est réussie.' },
@@ -215,13 +215,12 @@ function drawPortrait(cv, name, face) {
 // ----------------------------------------------------------------- accueil
 const PT = new Map();   // prénom → { cv, pris, i }
 let hall = null, wSeq = 0;
-function stopHall() { introOff(); window.removeEventListener('scroll', hallScroll); window.removeEventListener('resize', aimHall); BIG.cv = null; BIG.p = null; if (hall) { const s = hall.stats && hall.stats(); if (s && s.n > 30) TEL.hall = { ms: s.ms, slow: s.slow, ratio: s.ratio, niv: s.level }; hall.dispose(); hall = null; } }
+function stopHall() { scratchKill(); introOff(); window.removeEventListener('scroll', hallScroll); window.removeEventListener('resize', aimHall); BIG.cv = null; BIG.p = null; if (hall) { const s = hall.stats && hall.stats(); if (s && s.n > 30) TEL.hall = { ms: s.ms, slow: s.slow, ratio: s.ratio, niv: s.level }; hall.dispose(); hall = null; } }
 // L'accueil : la scène du château occupe tout l'écran, en permanence ; la liste des portraits est une feuille qui monte par-dessus.
 // À l'ouverture de la page, la feuille attend en bas le temps de l'entrée (10 secondes, à chaque ouverture) :
 // on part de l'allée, on arrive sur le palier, la feuille monte. Un bouton « Passer », rien d'autre. Ensuite la scène reste sur le palier
 // (elle ne repart jamais toute seule) et le bouton devient « revoir l'entrée ».
 const IN = { on: false, mode: null, timer: 0, seen: false, t: 0, ready: false }, BIG = { cv: null };
-const introHook = () => `<p class="introhook">${esc(HOOK)}</p>`;   // l'accroche passe en sous-titre pendant qu'on traverse la galerie
 const introBtn = again => again ? `<button class="introskip replay" data-act="introreplay" aria-label="Revoir l'entrée au château" title="Revoir l'entrée">↻</button>` : `<button class="introskip" data-act="introskip">Passer ›</button>`;
 function setIntroBtn(again) { const h = $('#hero'); if (!h) return; h.querySelectorAll('.introskip').forEach(x => x.remove()); h.insertAdjacentHTML('beforeend', introBtn(again)); }
 // Le grand cadre « Et toi ? » vient se poser juste au-dessus de la feuille des portraits : elle en est la bulle, la question et le choix se lisent d'un trait.
@@ -243,24 +242,153 @@ function hallScroll() { if (hall && hall.pause) hall.pause(window.scrollY > inne
 function endIntro() {
   if (!IN.on) return; introOff(); store.set('evp_intro', '1');
   const h = $('#hero'), sh = $('#wsheet'); if (!h || !sh) return;
-  h.querySelectorAll('.introtitle,.introhook').forEach(x => x.remove()); setIntroBtn(true);   // « Passer » devient « revoir »
+  h.querySelectorAll('.introtitle').forEach(x => x.remove()); setIntroBtn(true);   // « Passer » devient « revoir »
   h.classList.remove('full'); sh.classList.remove('down'); if (hall && hall.skip) hall.skip(); aimHall();
 }
 // Revoir l'entrée : la feuille redescend, le film complet repasse, puis elle remonte.
 function replayIntro() {
   const h = $('#hero'), sh = $('#wsheet'); if (!hall || !hall.replay || IN.on || !h || !sh) return;
   window.scrollTo(0, 0); IN.on = true; IN.mode = 'intro'; document.documentElement.classList.add('intro');
-  h.classList.add('full'); sh.classList.add('down'); setIntroBtn(false); h.insertAdjacentHTML('beforeend', introHook()); bigShow(null); hall.shift(0); hall.replay();
+  h.classList.add('full'); sh.classList.add('down'); setIntroBtn(false); bigShow(null); hall.shift(0); hall.replay();
 }
 function introArrive(my) {
   if (my !== wSeq || !IN.on) return;
   IN.timer = setTimeout(endIntro, 700);   // un temps d'arrêt devant le grand cadre, puis la feuille monte
 }
+// ----------------------------------------------------------------- la page à gratter
+// Première visite : une page d'allure toute simple, qui a l'air de défiler. Dès qu'on essaie, elle se gratte comme un ticket et laisse voir le château,
+// déjà chargé derrière, avec un seul bouton : « Entrer dans le château ». Le film de l'entrée part de ce clic.
+// Sans geste pendant 5 secondes, le château gratte de lui-même par-dessus le bouton, puis la page s'efface : personne ne reste dehors.
+const SC = { on: false, done: false, cv: null, g: null, fx: null, w: 0, h: 0, r: 26, cell: 20, gw: 0, gh: 0, grid: null, n: 0, cta: null, pts: new Map(), mouse: null, wy: null, wx: 0, touched: false, name: '', nohall: false, idle: 0, at: 0, self: 0, parts: [], raf: 0, ft: 0, key: null };
+const SC_PAGE = [   // la page d'arrivée, volontairement banale : [genre, texte]
+  ['h1', 'EVP'], ['sub', 'Enterrement de vie professionnelle de David'], ['hr'],
+  ['hi', 'Tu fais partie des invités du château de Tharoiseau.'],
+  ['p', 'Cette page rassemble les informations pratiques du week-end. Merci de la lire jusqu\'en bas.'],
+  ['h2', 'Sommaire'], ['a', '1. Venir au château'], ['a', '2. Le programme'], ['v', '3. Quoi apporter'], ['a', '4. Le règlement intérieur'], ['a', '5. Questions fréquentes'], ['sp'],
+  ['h2', '1. Venir au château'], ['p', 'Le château se trouve à Tharoiseau, dans l\'Yonne, à quelques minutes de Vézelay.'],
+  ['h2', '2. Le programme'], ['p', 'Il n\'est pas communiqué à l\'avance.'],
+  ['h2', '3. Quoi apporter'], ['p', 'Des vêtements chauds et un téléphone chargé.'],
+  ['h2', '4. Le règlement intérieur'], ['p', 'Il se découvre sur place.'],
+  ['h2', '5. Questions fréquentes'], ['p', 'Y a-t-il autre chose sur cette page ? Oui.'],
+];
+const scratchHtml = () => `<canvas id="scratch" aria-hidden="true"></canvas><canvas id="scratchfx" aria-hidden="true"></canvas><button class="enter" id="enter" data-act="enter">Entrer dans le château</button>`;
+// La page est dessinée dans un canevas (et non écrite en HTML) : c'est ce qui permet de l'effacer sous le doigt, texte compris.
+function scratchDraw() {
+  const cv = SC.cv; if (!cv) return; const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
+  const k = Math.min(2, window.devicePixelRatio || 1), g = SC.g = cv.getContext('2d');
+  SC.w = w; SC.h = h; cv.width = Math.round(w * k); cv.height = Math.round(h * k); g.setTransform(k, 0, 0, k, 0, 0);
+  SC.r = Math.max(22, Math.min(38, Math.min(w, h) * 0.062)); SC.cell = Math.max(14, w / 24); SC.gw = Math.ceil(w / SC.cell); SC.gh = Math.ceil(h / SC.cell); SC.grid = new Uint8Array(SC.gw * SC.gh); SC.n = 0;
+  g.globalCompositeOperation = 'source-over'; g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.textBaseline = 'alphabetic';
+  const m = w < 600 ? 16 : 26, W = w - 2 * m, F = '"Times New Roman",Times,serif'; let y = m - 6;
+  const put = (s, size, o = {}) => {
+    g.font = `${o.i ? 'italic ' : ''}${o.b ? '700 ' : ''}${size}px ${F}`; const lh = Math.round(size * 1.28), x0 = m + (o.x || 0), dy = Math.round(size * 0.3); let line = '';
+    const flush = () => { if (!line) return; y += lh; g.fillStyle = o.c || '#000'; g.fillText(line, x0, y - dy); if (o.u) g.fillRect(x0, y - dy + 2, g.measureText(line).width, 1); line = ''; };
+    for (const wd of s.split(' ')) { const t = line ? line + ' ' + wd : wd; if (line && g.measureText(t).width > W - (o.x || 0)) { flush(); line = wd; } else line = t; }
+    flush(); y += o.gap == null ? Math.round(size * 0.8) : o.gap;
+  };
+  for (const [kind, txt] of SC_PAGE) {
+    if (kind === 'h1') put(txt, 36, { b: 1, gap: 4 });
+    else if (kind === 'sub') put(txt, 21, { i: 1, gap: 12 });
+    else if (kind === 'hr') { g.fillStyle = '#8a8a8a'; g.fillRect(m, y, W, 1); g.fillStyle = '#e4e4e4'; g.fillRect(m, y + 1, W, 1); y += 16; }
+    else if (kind === 'h2') put(txt, 25, { b: 1, gap: 8 });
+    else if (kind === 'a' || kind === 'v') put(txt, 18, { c: kind === 'a' ? '#0000ee' : '#551a8b', u: 1, x: 24, gap: 5 });
+    else if (kind === 'sp') y += 14;
+    else put(kind === 'hi' && SC.name ? `Bonjour ${SC.name}. ${txt}` : txt, 18, { gap: 16 });
+  }
+  const b = $('#enter'), hr = $('#hero'); if (b && hr) { const a = b.getBoundingClientRect(), c = hr.getBoundingClientRect(); SC.cta = { x: a.left - c.left, y: a.top - c.top, w: a.width, h: a.height }; }
+}
+// Un trait de grattage : il efface le canevas, coche la grille qui mesure ce qui est découvert, et fait tomber quelques miettes.
+function scratchLine(x0, y0, x1, y1, r) {
+  const g = SC.g; if (!g || SC.done) return; const d = Math.hypot(x1 - x0, y1 - y0);
+  g.globalCompositeOperation = 'destination-out'; g.lineCap = 'round'; g.lineWidth = r * 2; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1 + 0.01, y1); g.stroke();
+  for (let i = Math.max(1, Math.round(d / 12)); i > 0; i--) {   // bord déchiqueté : quelques éclats autour du trait
+    const u = Math.random(), a = Math.random() * 6.283, rr = r * (0.78 + Math.random() * 0.26);
+    g.beginPath(); g.arc(x0 + (x1 - x0) * u + Math.cos(a) * rr, y0 + (y1 - y0) * u + Math.sin(a) * rr, r * (0.12 + Math.random() * 0.2), 0, 6.283); g.fill();
+  }
+  const c = SC.cell, st = Math.max(1, Math.ceil(d / (c * 0.5)));
+  for (let s = 0; s <= st; s++) {
+    const px = x0 + (x1 - x0) * s / st, py = y0 + (y1 - y0) * s / st;
+    for (let gy = Math.max(0, Math.floor((py - r) / c)); gy <= Math.min(SC.gh - 1, Math.floor((py + r) / c)); gy++)
+      for (let gx = Math.max(0, Math.floor((px - r) / c)); gx <= Math.min(SC.gw - 1, Math.floor((px + r) / c)); gx++) {
+        const k = gy * SC.gw + gx, cx = (gx + 0.5) * c - px, cy = (gy + 0.5) * c - py;
+        if (!SC.grid[k] && cx * cx + cy * cy <= r * r) { SC.grid[k] = 1; SC.n++; }
+      }
+  }
+  if (SC.parts.length < 70) for (let i = 0; i < 2; i++) SC.parts.push({ x: x1 + (Math.random() - 0.5) * r, y: y1 + (Math.random() - 0.5) * r, vx: (Math.random() - 0.5) * 120, vy: -40 - Math.random() * 90, a: 1, s: 2 + Math.random() * 4, q: Math.random() * 6.283 });
+  if (!SC.raf) SC.raf = requestAnimationFrame(scratchFx);
+}
+function scratchFx(now) {   // les miettes de papier tombent, puis le canevas se repose
+  SC.raf = 0; const fx = SC.fx; if (!fx || !fx.isConnected) return; const g = fx.getContext('2d'), dt = Math.min(0.05, SC.ft ? (now - SC.ft) / 1000 : 0.016); SC.ft = now;
+  if (fx.width !== Math.round(SC.w) || fx.height !== Math.round(SC.h)) { fx.width = Math.round(SC.w); fx.height = Math.round(SC.h); }
+  g.clearRect(0, 0, fx.width, fx.height); g.fillStyle = '#f4f2ec';
+  SC.parts = SC.parts.filter(p => {
+    p.vy += 1500 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a -= dt * 1.5; p.q += dt * 7; if (p.a <= 0 || p.y > SC.h) return false;
+    g.globalAlpha = Math.min(1, p.a * 1.4); g.setTransform(Math.cos(p.q), Math.sin(p.q), -Math.sin(p.q), Math.cos(p.q), p.x, p.y); g.fillRect(-p.s / 2, -p.s / 3, p.s, p.s * 0.66); return true;
+  });
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+  if (SC.parts.length) SC.raf = requestAnimationFrame(scratchFx); else SC.ft = 0;
+}
+// Assez gratté ? Dès que le bouton est aux deux tiers visible, ou plus d'un bon tiers de la page partie, le reste s'efface tout seul.
+function scratchCheck() {
+  if (SC.done || !SC.grid) return; const c = SC.cta, k = SC.cell; let tot = 0, ok = 0;
+  if (c) for (let gy = Math.max(0, Math.floor(c.y / k)); gy <= Math.min(SC.gh - 1, Math.floor((c.y + c.h) / k)); gy++) for (let gx = Math.max(0, Math.floor(c.x / k)); gx <= Math.min(SC.gw - 1, Math.floor((c.x + c.w) / k)); gx++) { tot++; ok += SC.grid[gy * SC.gw + gx]; }
+  if ((tot && ok / tot >= 0.6) || SC.n / SC.grid.length >= 0.38) scratchOpen();
+}
+// Le château gratte de lui-même : un trait qui passe sur le bouton (personne n'a rien tenté, ou on est au clavier).
+function scratchSelf() {
+  const c = SC.cta; if (!SC.on || SC.done || !c) return; const n = SC.self++; if (n >= 3) return scratchOpen();
+  const ya = c.y + c.h * [0.3, 0.72, 0.5][n], sl = [-0.16, 0.14, 0][n] * c.w / 2, xa = c.x - 26, xb = c.x + c.w + 26, t0 = performance.now(); let lx = xa, ly = ya - sl;
+  const step = now => {
+    if (!SC.on || SC.done) return; const u = Math.min(1, Math.max(0, (now - t0) / 620)), e = u * u * (3 - 2 * u), x = xa + (xb - xa) * e, y = ya - sl + 2 * sl * e + Math.sin(e * 11) * 5;
+    scratchLine(lx, ly, x, y, SC.r * 0.95); lx = x; ly = y; if (u < 1) requestAnimationFrame(step); else scratchCheck();
+  };
+  requestAnimationFrame(step);
+}
+function scratchOpen() {
+  if (SC.done) return; SC.done = true; clearInterval(SC.idle); if (SC.key) document.removeEventListener('keydown', SC.key);
+  const cv = SC.cv, fx = SC.fx; if (cv) { cv.classList.add('out'); setTimeout(() => { cv.remove(); if (fx) fx.remove(); }, 800); }
+  const b = $('#enter'); if (b) b.classList.add('ready');
+}
+function scratchKill() {
+  if (!SC.on && !SC.cv) return; SC.on = false; SC.done = true; clearInterval(SC.idle); if (SC.key) document.removeEventListener('keydown', SC.key);
+  for (const x of [SC.cv, SC.fx, $('#enter')]) if (x) x.remove(); SC.cv = SC.fx = SC.g = null;
+}
+function scratchMount() {
+  const cv = $('#scratch'), fx = $('#scratchfx'); if (!cv) return;
+  Object.assign(SC, { on: true, done: false, cv, fx, touched: false, nohall: false, self: 0, at: performance.now(), mouse: null, wy: null, parts: [] }); SC.pts.clear();
+  scratchDraw();
+  const pos = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * SC.w / (r.width || 1), y: (e.clientY - r.top) * SC.h / (r.height || 1) }; };
+  const act = () => { SC.touched = true; SC.at = performance.now(); };
+  cv.addEventListener('pointerdown', e => {
+    e.preventDefault(); const p = pos(e); SC.pts.set(e.pointerId, { x: p.x, y: p.y, mv: 0 }); try { cv.setPointerCapture(e.pointerId); } catch (er) {}
+    if (e.pointerType !== 'mouse') { scratchLine(p.x, p.y, p.x, p.y, SC.r); act(); }
+  });
+  cv.addEventListener('pointermove', e => {
+    const p = pos(e), q = SC.pts.get(e.pointerId);
+    if (q) { const d = Math.hypot(p.x - q.x, p.y - q.y); if (d < 2) return; scratchLine(q.x, q.y, p.x, p.y, SC.r); q.mv += d; q.x = p.x; q.y = p.y; act(); if (q.mv > 60) scratchCheck(); }
+    else if (e.pointerType === 'mouse') { const o = SC.mouse; SC.mouse = p; if (o && Math.hypot(p.x - o.x, p.y - o.y) < 160) { scratchLine(o.x, o.y, p.x, p.y, SC.r * 0.8); act(); scratchCheck(); } }   // à la souris, le simple survol gratte
+  });
+  const up = e => {
+    const q = SC.pts.get(e.pointerId); SC.pts.delete(e.pointerId); if (!q) return; const c = SC.cta;
+    if (q.mv < 8 && c && q.x >= c.x && q.x <= c.x + c.w && q.y >= c.y && q.y <= c.y + c.h && SC.grid[Math.floor(q.y / SC.cell) * SC.gw + Math.floor(q.x / SC.cell)]) return ACT.enter();   // le bouton se voit déjà à cet endroit : le toucher suffit
+    scratchCheck();
+  };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', e => {   // la molette : on croit faire défiler, on creuse une tranchée sous le pointeur
+    e.preventDefault(); const p = pos(e); if (SC.wy == null || Math.abs(p.x - SC.wx) > 50) SC.wy = p.y; SC.wx = p.x;
+    const y1 = Math.max(0, Math.min(SC.h, SC.wy + Math.max(-160, Math.min(160, e.deltaY)))); scratchLine(p.x, SC.wy, p.x + (Math.random() - 0.5) * 14, y1, SC.r * 1.25);
+    SC.wy = y1 <= 0 || y1 >= SC.h ? p.y : y1; act(); scratchCheck();
+  }, { passive: false });
+  SC.key = e => { if (!SC.on || SC.done || !['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', ' ', 'Home', 'End'].includes(e.key)) return; e.preventDefault(); SC.at = performance.now(); scratchSelf(); };
+  document.addEventListener('keydown', SC.key);
+  clearInterval(SC.idle); SC.idle = setInterval(() => { if (!SC.on || SC.done) return clearInterval(SC.idle); if (!document.hidden && performance.now() - SC.at > 5000) { SC.at = performance.now() - 1500; scratchSelf(); } }, 500);
+}
 async function welcome() {
   stopHall(); const my = ++wSeq;
   const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const intro = !IN.seen && !calm && !lowData() ? 'intro' : null; IN.seen = true; IN.ready = false;   // l'entrée complète, 10 secondes, à chaque ouverture de la page
-  app.innerHTML = `<div class="hero stage ${intro ? 'full ' + intro : ''}" id="hero"><canvas id="hall"></canvas><div class="herotitle"><h1>EVP</h1><p>${esc(HOOK)}</p></div>${intro ? `<div class="introtitle"><h1>EVP</h1><p>Le château ouvre ses portes…</p></div>${introHook()}${introBtn(false)}` : ''}</div>
+  const scratch = !!intro && (!store.get('evp_intro') || /[?&]gratter\b/.test(location.search));   // toute première visite : la page à gratter, le film attend derrière
+  app.innerHTML = `<div class="hero stage ${intro ? 'full ' + intro : ''}" id="hero"><canvas id="hall"></canvas><div class="herotitle"><h1>EVP</h1><p>${esc(HOOK)}</p></div>${scratch ? scratchHtml() : intro ? `<div class="introtitle"><h1>EVP</h1><p>Le château ouvre ses portes…</p></div>${introBtn(false)}` : ''}</div>
     <div class="sheet ${intro ? 'down' : ''}" id="wsheet">
       <div id="invite"></div><h3 class="whoq">Qui es-tu ?</h3><p class="mut" id="whohint">Touche ton portrait : il n'y manque que ta tête. Déjà inscrit ? Pareil, avec ton code.</p>
       <div class="cards" id="cards"><p class="mut">Chargement de la liste…</p></div></div>`;
@@ -270,11 +398,12 @@ async function welcome() {
   cards0.addEventListener('pointerleave', () => bigShow(null)); cards0.addEventListener('focusin', e => { const b = e.target.closest && e.target.closest('.pcard'); let kb = true; try { kb = !b || b.matches(':focus-visible'); } catch (er) {} if (b && kb) bigShow(b.dataset.p); }); cards0.addEventListener('focusout', () => bigShow(null));
   if (intro) {
     IN.on = true; IN.mode = intro; document.documentElement.classList.add('intro');
-    IN.timer = setTimeout(() => { if (my === wSeq && IN.on && !IN.ready) endIntro(); }, 4500);   // la 3D tarde : on n'attend pas, la liste arrive
+    if (scratch) scratchMount();   // la page se gratte pendant que la 3D se charge derrière
+    else IN.timer = setTimeout(() => { if (my === wSeq && IN.on && !IN.ready) endIntro(); }, 4500);   // la 3D tarde : on n'attend pas, la liste arrive
   }
   let list;
   try { list = await rpc('roster_list'); }
-  catch (e) { if (my === wSeq && $('#cards')) { endIntro(); $('#cards').innerHTML = `<div class="card" style="grid-column:1/-1">Impossible de joindre le château : ${esc(e.message)}<br><br><button class="btn" data-act="home">Réessayer</button></div>`; } return; }
+  catch (e) { if (my === wSeq && $('#cards')) { scratchKill(); endIntro(); $('#cards').innerHTML = `<div class="card" style="grid-column:1/-1">Impossible de joindre le château : ${esc(e.message)}<br><br><button class="btn" data-act="home">Réessayer</button></div>`; } return; }
   if (my !== wSeq || !$('#cards')) return;
   PT.clear();
   const box = $('#cards'); box.textContent = '';   // (replaceChildren manque aux navigateurs d'avant fin 2020 : l'accueil y restait bloqué)
@@ -297,17 +426,17 @@ async function welcome() {
   // la scène 3D : tout de suite pendant l'entrée, sinon une fois la liste affichée (et pas du tout si le réseau est très lent)
   if (!lowData()) (IN.on ? Promise.resolve() : idle(1200)).then(load3d).then(m => {
     if (my !== wSeq || !$('#hall') || hall) return;
-    if (!m) { endIntro(); return; }
+    if (!m) { if (SC.on) SC.nohall = true; else endIntro(); return; }
     const big = document.createElement('canvas'); big.width = 512; big.height = 680; drawPortrait(big, 'Et toi ?', null); BIG.cv = big; BIG.p = null;
     const film = IN.on ? IN.mode : 'rest';   // sans entrée à jouer, la scène attend sur le palier
     hall = m.createHall($('#hall'), [...PT].map(([name, t]) => ({ name, cv: t.cv })), big, name => ACT.who({ p: name }), {
-      mode: film, onArrive: () => introArrive(my), onBig: bigTap,
+      mode: film, hold: SC.on, onArrive: () => introArrive(my), onBig: bigTap,
       onReady: () => {   // la scène est chaude : on la montre, le film démarre, le titre s'efface
         if (my !== wSeq || !$('#hero')) return; IN.ready = true; $('#hero').classList.add('on');
         const ti = $('.introtitle'); if (ti) setTimeout(() => ti.classList.add('out'), 1500);
         if (!IN.on && !calm && !$('.introskip')) setIntroBtn(true);   // pas d'entrée jouée cette fois : on peut la voir avec le bouton
       } });
-    if (!hall) { endIntro(); return; }
+    if (!hall) { if (SC.on) SC.nohall = true; else endIntro(); return; }
     aimHall();
   });
 }
@@ -319,6 +448,7 @@ async function inviteBanner(my) {
     catch (e) { if (/Lien inconnu/.test(e.message)) { INV.code = null; store.set('evp_code', null); toast('Ce lien n\'est plus valable : choisis ton portrait'); } return; }
   }
   const t = PT.get(INV.p); if (my !== wSeq || !$('#invite') || !t) return;
+  if (SC.on && !SC.done && !SC.n && SC.name !== INV.p) { SC.name = INV.p; scratchDraw(); }   // la page à gratter salue l'invité par son prénom, tant qu'elle est intacte
   INV.pris = t.pris;
   $('#invite').innerHTML = `<div class="card alert"><h3>${INV.pris ? 'Bon retour' : 'Bonjour'} ${esc(INV.p)} !</h3><p>${INV.pris ? 'Ton lien te reconnaît : pas besoin de code.' : 'Ce lien est le tien. Il te reste un code à choisir, un selfie et 6 questions.'}</p>
     <button class="btn" data-act="${INV.pris ? 'resume' : 'who'}" data-p="${esc(INV.p)}">${INV.pris ? 'Reprendre la partie' : 'C\'est parti'}</button></div>`;
@@ -429,13 +559,13 @@ const todo = st => {
 };
 
 function shell() {
-  app.innerHTML = `<header class="top" id="top" data-act="tab" data-t="cour" title="Retour à la cour"></header><main><div class="pad" id="alerts" style="padding-bottom:0"></div><div id="view"></div></main>
+  app.innerHTML = `<header class="top" id="top" data-act="top"></header><main><div class="pad" id="alerts" style="padding-bottom:0"></div><div id="view"></div></main>
     <nav class="tabs" id="tabs"></nav>`;
 }
 function paintChrome() {
   const st = S.st, me = P(st.me.id), rank = st.players.findIndex(p => p.id === me.id) + 1, h = HOUSES[me.h], n = todo(st);
   $('#top').style.setProperty('--hc', h.c);
-  $('#top').innerHTML = `${img(me.id)}<div><b>${esc(me.p)}</b><br><span class="chip" style="--hc:${h.c}">${h.e} ${esc(h.n)}</span></div>
+  $('#top').innerHTML = `${img(me.id)}<div><b>${esc(me.p)}</b><br><span class="chip" style="--hc:${h.c}">${esc(h.n)}</span></div>
     <div class="sc">${+me.s}<small>${rank}ᵉ sur ${st.players.length}${st.frozen ? ' · figé' : ''}${S.offline ? ' · hors ligne' : ''}</small></div>`;
   const tabs = [['cour', '🏰', 'Cour', 0], ['photo', '📸', 'Photo', n.ph], ['quiz', '❓', 'Quiz', 0], ['defi', '⚔️', 'Défi', n.du], ['galerie', '🖼️', 'Galerie', 0]];
   if (st.bt || S.tab === 'bt') tabs.push(['bt', '🎵', 'Blind', 0]);
@@ -467,6 +597,7 @@ async function thumbGet(id) {
 function paintAlerts() {
   const st = S.st, me = st.me.id, n = todo(st), bt = S.tab === 'bt', el = $('#alerts'); let h = '';
   if (!el) return;
+  if (S.tab === 'cour') { el.innerHTML = ''; return; }   // dans la cour, tout ce qui attend le joueur est dans la gazette (« À ton nom », « Avis »)
   const wide = (attrs, label) => `<button class="btn sm" style="width:100%;margin-bottom:8px" ${attrs}>${label}</button>`;
   if (st.cer && CER.hidden) h += wide('data-act="cershow"', '🏆 La cérémonie est en cours : y retourner');
   if (st.ann && !bt && String(store.get('evp_ann')) !== String(st.ann.id)) h += `<div class="card alert">📣 <b>${esc(st.ann.t)}</b> <span class="mut">· ${ago(st.ann.at)}</span><p></p><button class="btn sm sec" data-act="annok" data-id="${esc(st.ann.id)}">Vu</button></div>`;
@@ -510,8 +641,7 @@ function viewCour() {
     $('#view').innerHTML = `<div id="courSlot"></div><div id="tvl"></div><div id="tvr"></div><div class="tvx"><button data-act="tvfull" aria-label="Plein écran">⛶</button><button data-act="disco" id="discob" aria-label="Musique">🪩</button><button data-act="tvoff" aria-label="Quitter le grand écran">✕</button></div>`;
     paintTv(); mountCour(); paintCourBtns(); return;
   }
-  const hint = coarse() && !XP.on && !store.get('evp_h3d'); if (hint) store.set('evp_h3d', '1');
-  $('#view').innerHTML = `<div id="courSlot"><div class="courtop"><button data-act="tvon" class="tvb" aria-label="Affichage pour une télé ou un ordinateur" title="Affichage télé"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v12H3zM8 21h8M12 17v4"/></svg></button><button data-act="xp" id="xpb" aria-label="Explorer la cour en grand" title="Explorer en grand"><svg class="e" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>${hint ? '<div class="courhint">Glisse de côté pour tourner. Le bouton en haut à droite ouvre la cour en grand : là, tous les gestes sont à toi.</div>' : ''}<div class="courbtn"><button data-act="skyin" class="skyz" aria-label="Zoomer dans le ciel">+</button><button data-act="skyout" class="skyz" aria-label="Dézoomer">−</button><button data-act="sky" id="skyb" aria-label="Lever les yeux vers le ciel">✨</button><button data-act="disco" id="discob" aria-label="Musique">🪩</button></div></div><div class="pad" id="courList"></div>`;
+  $('#view').innerHTML = `<div id="courSlot"><div class="courtop"><button data-act="tvon" class="tvb" aria-label="Affichage pour une télé ou un ordinateur" title="Affichage télé"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v12H3zM8 21h8M12 17v4"/></svg></button><button data-act="xp" id="xpb" aria-label="Explorer la cour en grand" title="Explorer en grand"><svg class="e" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="courbtn"><button data-act="skyin" class="skyz" aria-label="Zoomer dans le ciel">+</button><button data-act="skyout" class="skyz" aria-label="Dézoomer">−</button><button data-act="sky" id="skyb" aria-label="Lever les yeux vers le ciel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l1.9 5.6 5.6 1.9-5.6 1.9L12 18l-1.9-5.6-5.6-1.9 5.6-1.9z"/><path d="M19 16.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg></button><button data-act="disco" id="discob" aria-label="Musique"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></button></div></div><div class="pad" id="courList"></div>`;
   paintCourList(); mountCour(); paintCourBtns();
 }
 function paintTv() {
@@ -522,7 +652,7 @@ function paintTv() {
   L.innerHTML = `<h1>EVP</h1><p class="hook">${esc(HOOK)}</p>${hs.map((h, k) => `<div class="tvh" style="--hc:${h.c}"><i>${k + 1}</i><span>${h.e} ${esc(h.n)}</span><b>${h.tot}</b></div>`).join('')}
     <p class="mut">${esc(fz)}</p><div class="tvqr"><img src="qr-accueil.svg" alt=""><span>Pour jouer, vise ce code<br><b>${esc(gameLink().replace(/^https?:\/\//, '').replace(/\/$/, ''))}</b></span></div>`;
   R2.innerHTML = `<h3>👑 La cour</h3>${st.players.slice(0, 8).map((p, i) => `<div class="rank" style="--hc:${HOUSES[p.h].c}"><i>${i + 1}</i>${img(p.id)}<span>${esc(p.p)} ${HOUSES[p.h].e}${pilOf(p) ? ' ⛓️' : ''}</span><b>${+p.s}</b></div>`).join('')}
-    ${gazette(st.feed, 4)}`;
+    ${gazette(st, { tv: true })}`;
 }
 let tvWake = null;
 function setTv(on) {
@@ -548,7 +678,7 @@ function setXp(on) {
   on = !!on && S.tab === 'cour' && !S.tv; XP.on = on; document.body.classList.toggle('xp', on); if (cour && cour.setFree) cour.setFree(on);
   if (!on && SKY.on && coarse()) { SKY.on = false; if (cour) cour.lookUp(false); }
   const b = $('#xpb'); if (b) b.setAttribute('aria-label', on ? 'Revenir à la page' : 'Explorer la cour en grand');
-  const hi = document.querySelector('.courhint'); if (hi && on) hi.remove(); paintCourBtns();
+  paintCourBtns();
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && XP.on) setXp(false); });
 function paintCourBtns() { const a = $('#skyb'), b = $('#discob'), cb = $('.courbtn'); if (cb) cb.classList.toggle('sky', SKY.on); if (a) a.classList.toggle('on', SKY.on); if (b) b.classList.toggle('on', DISCO.on); }
@@ -573,49 +703,6 @@ async function mountCour() {
 const houseTotals = st => HOUSES.map((h, i) => { const l = st.players.filter(p => p.h === i), avg = l.length ? Math.round(l.reduce((a, p) => a + p.s, 0) / l.length) : 0, b = (st.hb && +st.hb[i]) || 0; return { ...h, cnt: l.length, avg, b, tot: avg + b }; });
 const ts = x => new Date(typeof x === 'string' ? x.replace(/(\.\d{3})\d+/, '$1') : x);   // le château envoie 6 décimales de secondes, certains navigateurs n'en lisent que 3
 function ago(at) { const m = Math.max(0, Math.round((Date.now() - ts(at)) / 60000)); return m < 1 ? 'à l\'instant' : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} j`; }
-// La gazette se lit comme un journal : papier crème, encre, un titre, la date, des brèves séparées par un filet. Pas d'icône : une rubrique en petites capitales.
-const NEWS = { house: 'Maisons', gift: 'Largesses', mission: 'Mission', egg: 'Secret', ann: 'Annonce', pil: 'Pilori', qr: 'Parchemin', bet: 'Paris', betwin: 'Paris' };
-function feedLine(f) {
-  const A = f.a ? esc(P(f.a).p) : 'Quelqu\'un', sg = f.d > 0 ? '+' + (+f.d) : String(+f.d);
-  if (f.k === 'house') { const hh = HOUSES[f.h] || HOUSES[0]; return `<b class="${f.d > 0 ? 'up' : 'dn'}">${sg}</b> pour <b>${esc(hh.n)}</b> : ${esc(f.t)}`; }
-  if (f.k === 'gift') return `<b>${A}</b> offre ${+f.d} points à <b>${esc(P(f.b).p)}</b> : « ${esc(f.t)} »`;
-  if (f.k === 'mission') return `<b>${A}</b> a réussi une mission secrète (${sg})`;
-  if (f.k === 'egg') return `<b>${A}</b> a percé un secret du château (${sg})`;
-  if (f.k === 'ann') return esc(f.t);
-  if (f.k === 'pil') return `<b>${A}</b> est mis au pilori : « ${esc(f.t)} »${f.d < 0 ? ` (${+f.d} points)` : ''}`;
-  if (f.k === 'bet') return `Les paris sont ouverts : « ${esc(f.t)} » (mise de ${+f.d} points, dans la cour)`;
-  if (f.k === 'betwin') return `Pari réglé. ${esc(f.t)}${f.d > 0 ? ` : ${+f.d} points pour chacun de ceux qui avaient vu juste` : ' : personne n\'avait vu juste, les mises sont rendues'}`;
-  if (f.k === 'qr') return `<b>${A}</b> a déniché le parchemin n° ${esc(f.t)} en premier (${sg})`;
-  return esc(f.k);
-}
-function gazette(feed, max) {
-  if (!feed || !feed.length) return '';
-  const date = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-  return `<section class="gaz"><header><h3>La Gazette du Château</h3><p>Tharoiseau · ${esc(date)}</p></header>
-    ${feed.slice(0, max).map((f, i) => `<article${i ? '' : ' class="une"'}><span class="rub">${NEWS[f.k] || 'Brève'}</span><time>${ago(f.at)}</time><p>${feedLine(f)}</p></article>`).join('')}</section>`;
-}
-function missionCard(st) {
-  const m = st.me.mission; if (!m || st.frozen) return '';
-  if (m.wait === 'players') return `<div class="card"><h3>🕵️ Mission secrète</h3><p class="mut">Les missions démarrent quand 6 joueurs sont inscrits (encore ${+m.need}).</p></div>`;
-  if (m.wait === 'day') return `<div class="card"><h3>🕵️ Mission secrète</h3><p class="mut">Tes 3 missions du jour sont jouées. La prochaine arrive demain.</p></div>`;
-  if (!m.id) return '';
-  return `<div class="card alert"><h3>🕵️ Ta mission secrète</h3><p>Trouve la personne qui a répondu <b style="color:var(--gold)">« ${esc(m.a)} »</b> à la question « ${esc((Q[m.q] || {}).t || '')} »</p>
-    <p class="mut">Va enquêter, puis désigne-la. ${m.left >= 2 ? '10 points du premier coup, 5 au second essai.' : 'Dernier essai : 5 points.'}</p>
-    ${MS.open ? `<div class="faces">${st.players.filter(p => p.id !== st.me.id).map(p => face(p.id, '', 'msguess')).join('')}</div><p></p><button class="btn sec sm" data-act="msclose">Je n'ai pas encore trouvé</button>` : `<button class="btn" data-act="msopen">J'ai trouvé</button>`}</div>`;
-}
-function giftCard(st) {
-  const g = st.me.gift; if (!g || g.done || st.frozen) return '';
-  if (!g.open) return `<div class="card"><h3>🎁 Ton cadeau</h3><p class="mut">Tu as 3 points à offrir à quelqu'un. Le cadeau se débloque quand 10 joueurs sont inscrits (encore ${+g.need}).</p></div>`;
-  if (!GF.open) return `<div class="card"><h3>🎁 Ton cadeau</h3><p>Tu as 3 points à offrir, une seule fois, à quelqu'un d'une autre maison. Pour un service rendu, un fou rire, un beau geste.</p><button class="btn" data-act="gfopen">Offrir mon cadeau</button></div>`;
-  const me = P(st.me.id), cand = st.players.filter(p => p.id !== me.id && p.h !== me.h && (p.g || 0) < 3);
-  return `<div class="card alert"><h3>🎁 À qui offres-tu tes 3 points ?</h3><p class="mut">Quelqu'un d'une autre maison, qui n'a pas déjà reçu 3 cadeaux.</p><div class="faces">${cand.map(p => face(p.id, GF.sel === p.id ? 'on' : '', 'gfsel')).join('')}</div>
-    <p></p><input type="text" id="gfreason" maxlength="80" placeholder="Pourquoi ? (tout le monde le lira)" value="${esc(GF.reason)}"><p></p>
-    <button class="btn" data-act="gfsend" ${GF.sel && !GF.busy ? '' : 'disabled'}>Offrir</button><p></p><button class="btn sec sm" data-act="gfclose">Plus tard</button></div>`;
-}
-function qrHuntCard(st) {
-  const q = st.me.qr; if (!q || st.frozen) return '';
-  return `<div class="card"><h3>🗝️ Parchemins cachés : ${+q.n} sur ${+q.tot}</h3><p class="mut">Des parchemins sont cachés dans le château. Tu en trouves un ? Vise son code avec l'appareil photo de ton téléphone : 3 points pour le premier à le dénicher, 2 pour le deuxième, 1 ensuite.</p></div>`;
-}
 // Un fichier zip sans compression (les photos sont déjà des JPEG) : un en-tête par fichier, le répertoire central, la fin.
 function zipStore(files) {
   const T = zipStore.t || (zipStore.t = Uint32Array.from({ length: 256 }, (_, k) => { let c = k; for (let b = 0; b < 8; b++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; }));
@@ -641,17 +728,6 @@ const EGG = { busy: {} }, EGGS = {
 };
 const myEggs = st => (st.me.eggs && st.me.eggs.length ? st.me.eggs : st.me.egg ? ['orion'] : []);
 // Les paris sur les vrais jeux. L'admin ouvre un pari avant une partie ; chacun mise une fois sur un choix ; la cagnotte et la prime du château vont à ceux qui ont vu juste.
-function betCard(b) {
-  const o = b.o || [], mine = b.mine, open = b.st === 'open', done = b.st === 'done', nb = `${+b.n} mise${b.n > 1 ? 's' : ''}`;
-  if (open) return `<div class="card ${mine == null ? 'alert' : ''}" data-bet="${+b.id}"><h3>🎲 ${esc(b.t)}</h3>
-    <p class="mut">Mise : <b>${+b.s} points</b>, une seule fois. La cagnotte, plus ${2 * b.s} points offerts par le château, est partagée entre ceux qui voient juste (au plus ${8 * b.s} points chacun). ${mine == null ? 'À toi de choisir.' : 'Ton choix est noté : tu peux en changer sans frais tant que les mises sont ouvertes.'} ${nb} pour l'instant.</p>
-    <div class="bopts">${o.map((x, i) => `<button class="bopt ${mine === i ? 'on' : ''}" data-act="betpick" data-b="${+b.id}" data-o="${i}">${esc(x)}</button>`).join('')}</div></div>`;
-  const res = b.st === 'void' ? 'Pari annulé : les mises sont rendues.' : !done ? `Les jeux sont faits : mises fermées (${nb}), résultat à venir.` : b.share ? `Résultat : <b>${esc(o[b.w])}</b>. ${+b.share} points pour chacun de ceux qui avaient vu juste.` : `Résultat : <b>${esc(o[b.w])}</b>. Personne n'avait vu juste : les mises sont rendues.`;
-  const me = done && mine != null && b.share ? `<p style="margin:.5em 0 0"><b style="color:${mine === b.w ? 'var(--ok)' : 'var(--ko)'}">${mine === b.w ? `Bien vu : +${+b.share} points` : `Raté : ta mise de ${+b.s} points part dans la cagnotte`}</b></p>` : '';
-  return `<div class="card" data-bet="${+b.id}"><h3>🎲 ${esc(b.t)}</h3><p class="mut">${res}</p>
-    <div class="bopts">${o.map((x, i) => `<div class="bopt ro ${mine === i ? 'on' : ''} ${done && b.w === i ? 'win' : ''}">${esc(x)}${b.by ? `<small>${+b.by[i]}</small>` : ''}</div>`).join('')}</div>${me}</div>`;
-}
-const betCards = st => (st.bets || []).filter(b => !(st.frozen && b.st === 'open')).map(betCard).join('');
 function betAdminCard(st) {
   const live = ((st && st.bets) || []).filter(b => b.st === 'open' || b.st === 'closed');
   return `<div class="card" id="betadm"><h3>🎲 Paris sur les vrais jeux</h3><p class="mut">Avant une partie (fléchettes, jeu de société, pétanque…), ouvre un pari : il apparaît en tête de la cour de chacun, qui mise une fois sur un choix. Ferme les mises quand la partie commence, puis désigne le gagnant : la cagnotte, plus deux mises offertes par le château, est partagée entre ceux qui ont vu juste, au plus 8 fois la mise chacun. Si personne n'a vu juste, tout le monde est remboursé. Trois paris en cours au plus.</p>
@@ -663,41 +739,143 @@ function betAdminCard(st) {
     <label class="mut">Mise de chaque joueur</label><select id="bets"><option value="2">2 points</option><option value="3" selected>3 points</option><option value="5">5 points</option></select>
     <p></p><button class="btn sm" data-act="betnew">Ouvrir le pari</button></div>`;
 }
-// « Quoi faire maintenant ? » : trois pistes au plus, choisies d'après ce qu'il reste à jouer. Pour le joueur qui ouvre le jeu sans savoir par où commencer.
-function nextCard(st) {
-  if (st.frozen) return '';
-  const me = st.me, L = [], go = (t, txt) => L.push(`<button class="todo" data-act="tab" data-t="${t}">${txt}</button>`);
-  if (+me.quiz_left > 0) go('quiz', `Quiz : ${+me.quiz_left} question${+me.quiz_left > 1 ? 's' : ''}`);
-  if (me.mission && me.mission.id) L.push(`<button class="todo" data-act="msopen">Mission secrète</button>`);
-  go('photo', 'Photo de groupe');
-  if (+me.duels_left > 0) go('defi', 'Lancer un défi');
-  if ((me.pv || []).length < 3) go('galerie', 'Élire la photo du week-end');
-  return `<div class="todos" id="nextcard"><span class="lab">À faire</span>${L.slice(0, 3).join('')}<span class="sec">Secrets : ${myEggs(st).length} sur 6</span></div>`;
+// La gazette : un parchemin qui se déroule sous les maisons, écrit à la plume. Tout ce qui se lit dans la cour y tient, en sections titrées :
+// « À ton nom » (ce qui t'attend, toi), « Avis » (annonces, paris ouverts), « Nouvelles » (les brèves : l'heure en marge, un filet entre deux) et « La cour » (les quatre premiers).
+// Pas d'icône, pas de mode d'emploi : une rubrique à l'encre rouge, une heure, une phrase.
+const NEWS = { house: 'Maisons', gift: 'Largesses', mission: 'Mission', egg: 'Secret', ann: 'Annonce', pil: 'Pilori', qr: 'Parchemin', bet: 'Paris', betwin: 'Paris' };
+const GZ = { open: false, user: false, all: false, head: false, last: +store.get('evp_gz') || 0, io: null };
+const h2m = x => { const d = ts(x); return isNaN(d) ? '' : d.getHours() + ' h ' + String(d.getMinutes()).padStart(2, '0'); };
+const nb = s => String(s).replace(/ ([:;!?»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');   // espaces insécables : jamais de « : » ni de « ? » seul en début de ligne
+const un = (n, f) => (+n === 1 ? (f ? 'Une' : 'Un') : String(+n));   // « Une photo », « 3 photos »
+const ROM = ['I', 'II', 'III', 'IV'];
+const pts = n => `${+n} point${Math.abs(+n) > 1 ? 's' : ''}`;
+const dayName = x => {   // rien pour aujourd'hui, « Hier », sinon le jour de la semaine
+  const d = ts(x); if (isNaN(d)) return ''; const n = new Date(), k = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+  if (k <= 0) return ''; const w = d.toLocaleDateString('fr-FR', { weekday: 'long' }); return k === 1 ? 'Hier' : w.charAt(0).toUpperCase() + w.slice(1);
+};
+function feedLine(f) {
+  const A = f.a ? esc(P(f.a).p) : 'Quelqu\'un';
+  if (f.k === 'house') { const hh = HOUSES[f.h] || HOUSES[0]; return `<b>${esc(hh.n)}</b> ${f.d < 0 ? 'perd' : 'reçoit'} ${pts(Math.abs(f.d))} de maison : « ${esc(f.t)} »`; }
+  if (f.k === 'gift') return `<b>${A}</b> offre ${pts(f.d)} à <b>${esc(P(f.b).p)}</b> : « ${esc(f.t)} »`;
+  if (f.k === 'mission') return `<b>${A}</b> a réussi une mission secrète : ${pts(f.d)}`;
+  if (f.k === 'egg') return `<b>${A}</b> a percé un secret du château : ${pts(f.d)}`;
+  if (f.k === 'ann') return esc(f.t);
+  if (f.k === 'pil') return `<b>${A}</b> est mis au pilori : « ${esc(f.t)} »${f.d < 0 ? `, amende de ${pts(Math.abs(f.d))}` : ''}`;
+  if (f.k === 'bet') return `Les paris sont ouverts : « ${esc(f.t)} »`;
+  if (f.k === 'betwin') return `Pari réglé. ${esc(f.t)}${f.d > 0 ? ` : ${pts(f.d)} pour chacun de ceux qui avaient vu juste` : ' : personne n\'avait vu juste, les mises sont rendues'}`;
+  if (f.k === 'qr') return `<b>${A}</b> a déniché le parchemin n° ${esc(f.t)} en premier : ${pts(f.d)}`;
+  return esc(f.k);
 }
+const gzRow = (rub, meta) => `<div class="gzr"><span class="rub">${rub}</span>${meta ? `<i>${meta}</i>` : ''}</div>`;
+const gzBtn = (attrs, label) => `<button class="gzb" ${attrs}>${label}</button>`;
+const gzPli = (txt, btn = '') => `<div class="pli"><p>${nb(txt)}</p>${btn}</div>`;
+// Un pari ouvert (ou fermé, en attente du résultat) : un avis encadré. Une fois réglé, il devient une brève parmi les nouvelles.
+function betBox(b) {
+  const o = b.o || [], open = b.st === 'open', mises = `${+b.n} mise${b.n > 1 ? 's' : ''}`;
+  return `<div class="avis" data-bet="${+b.id}">${gzRow(open ? 'Avis de pari' : 'Les jeux sont faits', open ? `mise de ${pts(b.s)}` : mises)}<p class="big">${nb(esc(b.t))}</p>
+    <div class="bopts">${o.map((x, i) => open ? `<button class="bopt ${b.mine === i ? 'on' : ''}" data-act="betpick" data-b="${+b.id}" data-o="${i}" aria-pressed="${b.mine === i}">${esc(x)}</button>` : `<div class="bopt ro ${b.mine === i ? 'on' : ''}">${esc(x)}${b.by ? `<small>${+b.by[i]}</small>` : ''}</div>`).join('')}</div></div>`;
+}
+// « À ton nom » : ce qui attend ce joueur-là, un pli par sujet.
+function gzMine(st) {
+  const me = st.me, n = todo(st), L = [], jail = pilOf(P(me.id));
+  if (jail) L.push(gzPli(`Tu es au pilori jusqu'à ${h2m(jail.u)} : « ${esc(jail.r)} »${jail.f ? `. Amende : ${pts(jail.f)}` : ''}.`));
+  if (me.admin && me.crier) L.push(gzPli(`${un(me.crier)} message${me.crier > 1 ? 's' : ''} à crier dans WhatsApp.`, gzBtn('data-act="tab" data-t="admin"', 'Ouvrir')));
+  const miss = TXT.filter(k => !((me.answers || {})[k] || '').trim()).length;
+  if (miss && !st.frozen) L.push(gzPli(`${un(miss, 1)} nouvelle${miss > 1 ? 's' : ''} question${miss > 1 ? 's' : ''} pour toi.`, gzBtn('data-act="answers"', 'Répondre')));
+  if (n.ph) L.push(gzPli(`${un(n.ph, 1)} photo${n.ph > 1 ? 's' : ''} à confirmer.`, gzBtn('data-act="tab" data-t="photo"', 'Voir')));
+  if (n.du) L.push(gzPli(`${un(n.du)} défi${n.du > 1 ? 's t\'attendent' : ' t\'attend'}.`, gzBtn('data-act="tab" data-t="defi"', 'Voir')));
+  const m = me.mission;
+  if (m && m.id && !st.frozen) {
+    if (store.get('evp_ms') !== String(m.id)) L.push(`<div class="pli seal"><p><em>Une mission secrète t'attend.</em></p><button class="wax" data-act="msseal" aria-label="Rompre le sceau">EVP</button></div>`);
+    else L.push(`<div class="pli" id="mission">${gzRow('Mission', m.left >= 2 ? '10 points, 5 au second essai' : 'dernier essai, 5 points')}<p>${nb(`Trouve qui a répondu « ${esc(m.a)} » à la question « ${esc((Q[m.q] || {}).t || '')} »`)}</p>
+      ${MS.open ? `<div class="faces">${st.players.filter(p => p.id !== me.id).map(p => face(p.id, '', 'msguess')).join('')}</div>${gzBtn('data-act="msclose"', 'Pas encore trouvé')}` : gzBtn('data-act="msopen"', 'J\'ai trouvé')}</div>`);
+  }
+  const g = me.gift;
+  if (g && g.open && !g.done && !st.frozen) {
+    if (!GF.open) L.push(gzPli('Tu as 3 points à offrir à quelqu\'un d\'une autre maison.', gzBtn('data-act="gfopen"', 'Offrir')));
+    else {
+      const mine = P(me.id), cand = st.players.filter(p => p.id !== mine.id && p.h !== mine.h && (p.g || 0) < 3);
+      L.push(`<div class="pli" id="gift">${gzRow('Largesse', '3 points')}<div class="faces">${cand.map(p => face(p.id, GF.sel === p.id ? 'on' : '', 'gfsel')).join('')}</div>
+        <input type="text" id="gfreason" maxlength="80" placeholder="Pourquoi ? Tout le monde le lira" value="${esc(GF.reason)}"><div class="gzbs">${gzBtn(`data-act="gfsend" ${GF.sel && !GF.busy ? '' : 'disabled'}`, 'Offrir')}${gzBtn('data-act="gfclose"', 'Plus tard')}</div></div>`);
+    }
+  }
+  if (me.qr && !+me.qr.n && !st.frozen) L.push(gzPli('Des parchemins sont cachés dans le château. Vise leur code avec l\'appareil photo.'));
+  for (const b of (st.bets || [])) if (b.mine != null && (b.st === 'done' || b.st === 'void'))
+    L.push(gzPli(b.st === 'void' ? `Pari « ${esc(b.t)} » annulé : ta mise est rendue.` : !b.share ? `Pari « ${esc(b.t)} » : personne n'avait vu juste, ta mise est rendue.` : b.mine === b.w ? `Pari « ${esc(b.t)} » : bien vu, ${pts(b.share)} pour toi.` : `Pari « ${esc(b.t)} » : raté, ta mise de ${pts(b.s)} part dans la cagnotte.`));
+  return L;
+}
+function gazette(st, o = {}) {
+  const tv = !!o.tv, date = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const sec = (title, arr) => arr.length ? `<h3 class="gzs"><span>${title}</span></h3>${arr.join('')}` : '';
+  const A = [], annNew = !tv && st.ann && String(store.get('evp_ann')) !== String(st.ann.id);
+  if (!tv) {
+    if (st.cer && CER.hidden) A.push(`<div class="avis">${gzRow('Cérémonie', 'en cours')}${gzBtn('data-act="cershow"', 'Y retourner')}</div>`);
+    if (annNew) A.push(`<div class="avis">${gzRow('Annonce', h2m(st.ann.at))}<p class="big">${nb(esc(st.ann.t))}</p>${gzBtn(`data-act="annok" data-id="${esc(st.ann.id)}"`, 'Vu')}</div>`);
+    if (st.bt) A.push(`<div class="avis">${gzRow('Blind test', 'en cours')}<p class="big">${nb(esc(st.bt.name))}</p>${gzBtn('data-act="tab" data-t="bt"', 'Venir jouer')}</div>`);
+    for (const b of (st.bets || [])) if ((b.st === 'open' && !st.frozen) || b.st === 'closed') A.push(betBox(b));
+  }
+  let news = st.feed || [];
+  if (annNew) { const k = news.findIndex(f => f.k === 'ann' && f.t === st.ann.t); if (k >= 0) news = news.filter((_, i) => i !== k); }   // l'annonce du moment est déjà dans les avis
+  const max = tv ? 4 : GZ.all ? news.length : 6; let day = '', newest = 0, nw = 0;
+  const items = news.slice(0, max).map((f, i) => {
+    const t = +ts(f.at) || 0, d = dayName(f.at), line = nb(feedLine(f)); let sep = ''; if (d !== day) { day = d; if (d) sep = `<li class="day">${d}</li>`; }
+    const fresh = !tv && nw < 3 && (GZ.last ? t > GZ.last : i === 0); newest = Math.max(newest, t);   // les nouvelles pas encore lues s'écrivent à la plume, trois au plus
+    const w = fresh ? ` class="w" style="animation-delay:${(GZ.head ? 0.3 : 1.5) + nw++ * 1.3}s;animation-duration:${Math.min(2.4, 0.5 + line.replace(/<[^>]+>/g, '').length / 45).toFixed(2)}s"` : '';
+    return `${sep}<li${i ? '' : ' class="une"'}><time>${h2m(f.at)}</time><div><span class="rub">${NEWS[f.k] || 'Brève'}</span><p><span${w}>${line}</span></p></div></li>`;
+  }).join('');
+  const top = st.players.filter(p => p.s > 0).slice(0, 4); let fz = '';
+  if (st.frozen) fz = 'Les scores sont figés. Rendez-vous au brunch pour le verdict.';
+  else if (st.freeze_at) { const d = ts(st.freeze_at); if (!isNaN(d)) fz = `Scores figés ${d.toLocaleDateString('fr-FR', { weekday: 'long' })} à ${h2m(d)}.`; }
+  const body = `<header class="gzh"><h2${GZ.head || tv ? '' : ' class="w"'}>La Gazette</h2><p>Tharoiseau · ${esc(date)}</p><svg viewBox="0 0 150 14" fill="none" stroke="#7a160f" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7c18-9 30 9 48 0s14-8 23 0 5 8 23 0 30-9 48 0"/></svg></header>
+    ${tv ? '' : sec('À ton nom', gzMine(st))}${sec('Avis', A)}
+    ${items ? `<h3 class="gzs"><span>Nouvelles</span></h3><ol class="gzn">${items}</ol>${!tv && news.length > max ? `<button class="gzmore" data-act="gzmore">Dérouler la suite</button>` : ''}` : ''}
+    ${tv ? '' : `<h3 class="gzs"><span>La cour</span></h3><ol class="gzc">${top.map((p, i) => `<li><button data-act="card" data-id="${esc(p.id)}"><i>${ROM[i]}</i><span>${esc(p.p)}<small>${COUR[i].replace(/^\S+\s/, '')}</small></span><b>${+p.s}</b></button></li>`).join('')}</ol><button class="gzmore" data-act="ranks">Tout le classement</button>${fz ? `<p class="gznote">${esc(fz)}</p>` : ''}`}`;
+  const knobs = '<i></i><i></i>';
+  if (tv) return `<section class="gz open tv"><div class="gzroll" aria-hidden="true">${knobs}</div><div class="gzp"><div class="gzclip"><div class="gzin">${body}</div></div></div><div class="gzroll bot" aria-hidden="true">${knobs}</div></section>`;
+  return `<section class="gz ${GZ.open ? 'open' : ''}" id="gz" data-new="${newest}"><button class="gzroll" data-act="gzroll" aria-expanded="${GZ.open}" aria-label="${GZ.open ? 'Rouler' : 'Dérouler'} la gazette">${knobs}<svg viewBox="0 0 18 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2l7 6 7-6"/></svg></button>
+    <div class="gzp"><div class="gzclip"><div class="gzin">${body}</div></div></div><div class="gzroll bot" aria-hidden="true">${knobs}<u></u><u></u><b>EVP</b></div></section>`;
+}
+// Ce qui vient d'être écrit est lu : la prochaine fois, seules les nouvelles suivantes s'écriront.
+function gzSeen() { const g = $('#gz'); GZ.head = true; if (!g) return; const nw = +g.dataset.new || 0; if (nw > GZ.last) { GZ.last = nw; store.set('evp_gz', String(nw)); } }
+function gzSet(open) {
+  GZ.open = !!open; const g = $('#gz'); if (!g) return; g.classList.toggle('open', GZ.open);
+  const b = g.querySelector('.gzroll'); if (b) { b.setAttribute('aria-expanded', String(GZ.open)); b.setAttribute('aria-label', (GZ.open ? 'Rouler' : 'Dérouler') + ' la gazette'); }
+  if (GZ.open) setTimeout(gzSeen, 2500);
+}
+// Après chaque dessin de la page : le rouleau s'ouvre de lui-même la première fois qu'il arrive à l'écran (sauf si le joueur l'a roulé).
+function gzAfter() {
+  const g = $('#gz'); if (!g) return;
+  g.addEventListener('animationend', e => { if (e.target.classList && e.target.classList.contains('w')) { e.target.classList.remove('w'); e.target.removeAttribute('style'); } });
+  if (GZ.open) return gzSeen();
+  if (GZ.io) { GZ.io.disconnect(); GZ.io = null; }
+  if (GZ.user) return;
+  if (!('IntersectionObserver' in window)) return gzSet(true);
+  GZ.io = new IntersectionObserver(es => { if (!es.some(x => x.isIntersecting)) return; GZ.io.disconnect(); GZ.io = null; setTimeout(() => { if (!GZ.user) gzSet(true); }, 400); }, { threshold: 0.6 });
+  GZ.io.observe(g.querySelector('.gzroll'));
+}
+const shield = c => `<svg viewBox="0 0 22 24" aria-hidden="true"><path d="M2 2h18v9c0 6-4.5 9.5-9 11-4.5-1.5-9-5-9-11z" fill="${c}" fill-opacity=".2" stroke="${c}" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
+// La page de la cour tient en trois parties : la scène, les quatre maisons, la gazette.
 function paintCourList() {
   const el = $('#courList'); if (!el) return; const st = S.st;
-  const hs = houseTotals(st);
-  let fz = '';
-  if (st.frozen) fz = 'Les scores sont figés. Rendez-vous au brunch pour le verdict.';
-  else if (st.freeze_at) { const d = ts(st.freeze_at); if (!isNaN(d)) fz = `Les scores seront figés ${d.toLocaleDateString('fr-FR', { weekday: 'long' })} à ${d.getHours()}h${String(d.getMinutes()).padStart(2, '0')}.`; }
-  el.innerHTML = `${betCards(st)}
-    <div class="houses">${hs.map(h => `<div class="house" style="--hc:${h.c}">${h.e}<b>${h.tot}</b><span>${h.cnt ? h.cnt + ' joueur' + (h.cnt > 1 ? 's' : '') : 'vide'}<br>${esc(h.n)}${h.b ? `<br><em style="color:${h.b > 0 ? 'var(--ok)' : 'var(--ko)'}">${h.b > 0 ? '+' : ''}${h.b} de maison</em>` : ''}</span></div>`).join('')}</div>
-    ${nextCard(st)}${missionCard(st)}${giftCard(st)}${qrHuntCard(st)}
-    ${gazette(st.feed, 6)}
-    ${st.players.map((p, i) => `<div class="rank ${p.id === st.me.id ? 'me' : ''}" style="--hc:${HOUSES[p.h].c}" data-act="card" data-id="${esc(p.id)}"><i>${i + 1}</i>${img(p.id)}<span>${esc(p.p)} ${HOUSES[p.h].e}${pilOf(p) ? ' ⛓️' : ''}${i < 4 && p.s > 0 ? `<small>${COUR[i]}</small>` : ''}</span><b>${+p.s}</b></div>`).join('')}
-    <p class="mut" style="margin-top:14px">Glisse pour tourner autour de la cour, touche un pantin pour voir qui c'est : plus le socle est haut, plus le score est élevé. Score d'une maison = moyenne des points de ses membres, plus les points de maison que David donne ou retire. ${esc(fz)}</p>
-    <p></p><div class="row"><button class="btn sec sm" data-act="chgselfie">Refaire mon selfie</button><button class="btn sec sm" data-act="answers">Mes réponses</button><button class="btn sec sm" data-act="logout">Me déconnecter</button></div>
-`;
+  const hs = houseTotals(st), best = Math.max(-1e9, ...hs.filter(h => h.cnt).map(h => h.tot));
+  el.innerHTML = `<div class="houses">${hs.map((h, i) => `<button class="house ${h.cnt && h.tot === best ? 'lead' : ''}" style="--hc:${h.c}" data-act="house" data-h="${i}" aria-label="${esc(h.n)}, ${pts(h.tot)}">${shield(h.c)}<b>${h.tot}</b><span>${esc(h.n)}</span></button>`).join('')}</div>${gazette(st)}`;
   const gi = $('#gfreason'); if (gi) gi.addEventListener('input', e => { GF.reason = e.target.value; });
+  gzAfter();
 }
+const rankRow = (p, i, me) => `<div class="rank ${p.id === me ? 'me' : ''}" style="--hc:${HOUSES[p.h].c}" data-act="card" data-id="${esc(p.id)}"><i>${i + 1}</i>${img(p.id)}<span>${esc(p.p)}${pilOf(p) ? ' · au pilori' : ''}${i < 4 && p.s > 0 ? `<small>${COUR[i].replace(/^\S+\s/, '')}</small>` : ''}</span><b>${+p.s}</b></div>`;
 function playerCard(id) {
-  const p = P(id), h = HOUSES[p.h], rank = S.st.players.findIndex(x => x.id === id) + 1, jail = pilOf(p);
-  modal(`<div class="face big" style="--hc:${h.c}">${img(id)}</div><h2>${esc(p.p)}</h2><span class="chip" style="--hc:${h.c}">${h.e} ${esc(h.n)}</span><p>${rank <= 4 && p.s > 0 ? COUR[rank - 1] + ' · ' : ''}${+p.s} points · ${rank}ᵉ</p>
-    ${jail ? `<p style="color:var(--ko);max-width:420px;text-align:center">⛓️ Au pilori jusqu'à ${hm(jail.u)} : « ${esc(jail.r)} »${jail.f ? ` · amende de ${+jail.f} points` : ''}</p>${S.st.me.admin ? `<button class="btn sm" style="width:auto;flex:0 0 auto" data-act="pilfree" data-id="${esc(id)}">Libérer</button>` : ''}` : ''}`);
+  const p = P(id), h = HOUSES[p.h], rank = S.st.players.findIndex(x => x.id === id) + 1, jail = pilOf(p), me = id === S.st.me.id, q = S.st.me.qr;
+  sheet(`<div class="face big" style="--hc:${h.c}">${img(id)}</div><h2>${esc(p.p)}</h2><span class="chip" style="--hc:${h.c}">${esc(h.n)}</span><p>${rank <= 4 && p.s > 0 ? COUR[rank - 1].replace(/^\S+\s/, '') + ' · ' : ''}${pts(p.s)} · ${rank}ᵉ sur ${S.st.players.length}</p>
+    ${jail ? `<p style="color:var(--ko);max-width:420px;text-align:center">Au pilori jusqu'à ${h2m(jail.u)} : « ${esc(jail.r)} »${jail.f ? ` · amende de ${pts(jail.f)}` : ''}</p>${S.st.me.admin ? `<button class="btn sm" style="width:auto;flex:0 0 auto" data-act="pilfree" data-id="${esc(id)}">Libérer</button>` : ''}` : ''}
+    ${me ? `<p class="mut">Secrets : ${myEggs(S.st).length} sur 6${q ? ` · Parchemins : ${+q.n} sur ${+q.tot}` : ''}</p><button class="btn sm" data-act="ranks">Le classement</button>
+      <div class="row" id="account"><button class="btn sec sm" data-act="chgselfie">Refaire mon selfie</button><button class="btn sec sm" data-act="answers">Mes réponses</button><button class="btn sec sm" data-act="logout">Me déconnecter</button></div>` : ''}`);
 }
 function closeModal() { document.querySelectorAll('.modal').forEach(m => { const b = m.querySelector(':scope > button.btn.sec'); if (b) b.click(); else m.remove(); }); }
+const MODAL_X = `<button class="btn sec" style="max-width:240px;flex:0 0 auto">Fermer</button>`;
+// Une seule feuille à la fois : classement, maison, fiche d'un joueur se remplacent l'une l'autre.
+function sheet(html, cls = '') { const m = document.querySelector('.modal'); if (!m) { const n = modal(html); if (cls) n.classList.add(cls); return n; } m.className = 'modal ' + cls; m.innerHTML = html + MODAL_X; m.scrollTop = 0; return m; }
 function modal(html) {
-  const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = html + `<button class="btn sec" style="max-width:240px;flex:0 0 auto">Fermer</button>`;
+  const m = document.createElement('div'); m.className = 'modal'; m.innerHTML = html + MODAL_X;
   const close = () => { if (!m.isConnected) return; m.remove(); try { if (history.state && history.state.evpModal) history.back(); } catch (e) {} };
   m.addEventListener('click', e => { if (e.target === m || e.target.closest('button.btn.sec')) close(); });
   document.body.appendChild(m);
@@ -1197,6 +1375,29 @@ const ACT = {
     }
   },
   tab: d => { const same = S.tab === d.t; go(d.t); if (same) window.scrollTo(0, 0); },
+  top: () => (S.tab === 'cour' && !S.tv ? playerCard(S.st.me.id) : go('cour')),   // l'en-tête : retour à la cour, ou sa propre fiche si on y est déjà
+  ranks: () => { const st = S.st; sheet(`<h2>Le classement</h2><div class="ranks">${st.players.map((p, i) => rankRow(p, i, st.me.id)).join('')}</div>`, 'tall'); },
+  house: d => {
+    const st = S.st, i = +d.h, h = houseTotals(st)[i]; if (!h) return; const L = st.players.map((p, k) => [p, k]).filter(x => x[0].h === i);
+    sheet(`<span class="chip" style="--hc:${h.c}">${esc(h.n)}</span><h2>${pts(h.tot)}</h2><p class="mut">${h.cnt ? `Moyenne de ses ${h.cnt} membre${h.cnt > 1 ? 's' : ''} : ${h.avg}` : 'Personne pour l\'instant'}${h.b ? ` · points de maison : ${h.b > 0 ? '+' : ''}${h.b}` : ''}</p><div class="ranks">${L.map(x => rankRow(x[0], x[1], st.me.id)).join('')}</div>`, 'tall');
+  },
+  gzroll: () => { GZ.user = true; gzSet(!GZ.open); },
+  gzmore: () => { GZ.all = true; paintCourList(); },
+  msseal: (d, el) => {   // le sceau se rompt, la mission se lit
+    const m = S.st.me.mission, p = el && el.closest('.pli'); if (!m || !m.id) return; if (p) p.classList.add('broken');
+    setTimeout(() => { store.set('evp_ms', String(m.id)); if (S.tab === 'cour' && !GF.open) paintCourList(); }, 480);
+  },
+  enter: () => {   // « Entrer dans le château » : la page à gratter s'efface, le film part de l'image déjà à l'écran
+    if (!SC.on) return; const my = wSeq, b = $('#enter'); scratchOpen(); SC.on = false; store.set('evp_intro', '1');
+    if (b) { b.disabled = true; b.classList.add('go'); setTimeout(() => b.remove(), 650); }
+    const start = n => {
+      if (my !== wSeq || !$('#hero') || !IN.on) return;
+      if (hall && IN.ready && hall.go) { hall.go(); setIntroBtn(false); return; }
+      if (SC.nohall || n >= 30) return endIntro();   // pas de 3D sur cet appareil, ou elle tarde : la liste des portraits arrive
+      setTimeout(() => start(n + 1), 100);
+    };
+    start(0);
+  },
   card: d => playerCard(d.id),
   resume: async (d, el) => {
     el.disabled = true;
@@ -1236,9 +1437,11 @@ const ACT = {
   update: () => doUpdate(true),
   xp: () => setXp(!XP.on),
   sky: () => {
-    if (!cour) return; if (!SKY.on && coarse() && !XP.on && !S.tv) setXp(true);   // au doigt, le ciel se parcourt en grand
-    SKY.on = !SKY.on; if (SKY.on) stopDisco(); cour.lookUp(SKY.on); paintCourBtns();
-    if (SKY.on && !SKY.told) { SKY.told = true; toast('Le ciel de Tharoiseau : glisse pour le parcourir, pince ou molette pour zoomer'); }
+    if (!cour) return;
+    const flip = () => { SKY.on = !SKY.on; if (SKY.on) stopDisco(); cour.lookUp(SKY.on); paintCourBtns(); };
+    // au doigt, le ciel se parcourt en grand : la scène s'agrandit d'abord, la caméra ne se lève qu'ensuite (les deux mouvements en même temps faisaient un à-coup)
+    if (!SKY.on && coarse() && !XP.on && !S.tv) { setXp(true); requestAnimationFrame(() => setTimeout(() => { if (XP.on && cour && !SKY.on) flip(); }, 260)); }
+    else flip();
   },
   skyin: () => { if (cour && cour.zoom) cour.zoom(0.7); },
   skyout: () => { if (cour && cour.zoom) cour.zoom(1.43); },
@@ -1293,7 +1496,7 @@ const ACT = {
     if ($('#top') && S.st) { paintAlerts(); if (S.tab === 'defi') viewDefi(); }
   },
   vph: async d => { try { const r = await call('vote_photo', { p_photo: d.id }); S.st.me.pv = r.mine; S.sig = ''; if (S.tab === 'galerie') viewGalerie(); } catch (e) { toast(e.message); } },
-  annok: d => { store.set('evp_ann', String(d.id)); paintAlerts(); },
+  annok: d => { store.set('evp_ann', String(d.id)); paintAlerts(); if (S.tab === 'cour') paintCourList(); },
   tvon: () => { setTv(true); ACT.tvfull(); },
   tvoff: () => setTv(false),
   tvfull: () => { try { const e = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (e.requestFullscreen) e.requestFullscreen().catch(() => {}); } catch (e) {} },
@@ -1605,7 +1808,7 @@ setTimeout(checkVersion, 20000); setInterval(() => { if (!document.hidden) check
 async function boot() {
   loadCache();
   if (new URLSearchParams(location.search).has('tv')) { S.tv = true; document.body.classList.add('tv'); }
-  if (S.token) {
+  if (S.token && !new URLSearchParams(location.search).has('gratter')) {   // ?gratter : revoir la page d'arrivée, même déjà inscrit
     try { await enter(S.token); return; }
     catch (e) { if (S.token) { app.innerHTML = `<div class="pad"><h1>EVP</h1><div class="card">${esc(e.message)}<br><br><button class="btn" data-act="reload">Réessayer</button></div></div>`; return; } }
     return;   // session expirée : l'accueil est déjà affiché, avec le bandeau du lien personnel s'il y en a un

@@ -15,6 +15,58 @@ const ok = (name, cond, extra = '') => { if (!cond) fails++; out.push((cond ? 'O
 const browser = await launch();
 const t0 = Date.now();
 try {
+  // 0. La toute première visite : une page banale qui se gratte, le château chargé derrière, un seul bouton
+  {
+    const errs = [], db = makeDb(N), ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), p = await ctx.newPage(), cdp = await ctx.newCDPSession(p);
+    const swipe = async (x0, y0, x1, y1) => {   // un doigt qui glisse, comme pour faire défiler
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y: y0 }] });
+      for (let i = 1; i <= 10; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + (x1 - x0) * i / 10, y: y0 + (y1 - y0) * i / 10 }] }); await p.waitForTimeout(12); }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    await attach(p, db, { admin: false }, errs); const t = Date.now(); await p.goto(URL0); await p.waitForSelector('#scratch', { timeout: 20000 }); const shown = Date.now() - t;
+    ok('première visite : la page à gratter couvre tout l\'écran, le bouton attend dessous', await p.locator('#enter').count() === 1 && await p.evaluate(() => { const c = document.querySelector('#scratch').getBoundingClientRect(); return c.width >= innerWidth && c.height >= innerHeight; }), shown + ' ms');
+    await swipe(250, 640, 240, 300);
+    const hole = await p.evaluate(() => { const c = document.querySelector('#scratch'); return !!c && c.getContext('2d').getImageData(Math.round(245 * c.width / c.clientWidth), Math.round(450 * c.height / c.clientHeight), 1, 1).data[3] === 0; });
+    ok('première visite : un geste de défilement gratte la page au lieu de la faire défiler', hole && await p.evaluate(() => window.scrollY === 0) && await p.locator('#scratch.out').count() === 0);
+    await swipe(150, 640, 160, 400); await swipe(110, 560, 290, 560); await swipe(110, 590, 290, 530);
+    await p.waitForSelector('#enter.ready', { timeout: 4000 }).catch(() => {});
+    ok('première visite : le bouton dégagé, le reste de la page s\'efface', await p.locator('#enter.ready').count() === 1);
+    await p.waitForFunction(() => document.querySelector('#hero.on'), null, { timeout: 45000 }).catch(() => {});
+    await p.click('#enter'); await p.waitForSelector('.introskip', { timeout: 8000 }).catch(() => {});
+    ok('première visite : « Entrer dans le château » lance le film de l\'entrée', await p.locator('.introskip').count() === 1 && await p.evaluate(() => !!window.__evp && document.documentElement.classList.contains('intro')));
+    await p.click('.introskip'); await p.waitForFunction(() => !document.documentElement.classList.contains('intro'), null, { timeout: 8000 }).catch(() => {});
+    ok('première visite : après le film, un portrait par invité', await p.locator('.pcard').count() === N && await p.locator('#scratch').count() === 0 && await p.evaluate(() => localStorage.getItem('evp_intro') === '1'));
+    ok('première visite : aucune erreur, aucun appel inconnu', !errs.length && !db.unknown.length, errs.concat(db.unknown).join(' | '));
+    await ctx.close();
+  }
+  // 0 bis. Les filets de sécurité de la page à gratter : personne ne doit rester dehors
+  {
+    // sans aucun geste, le château gratte de lui-même par-dessus le bouton, puis la page s'efface
+    const errs = [], db = makeDb(8), ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } }), p = await ctx.newPage();
+    await attach(p, db, { admin: false }, errs); await p.goto(URL0); await p.waitForSelector('#scratch', { timeout: 20000 }); const t = Date.now();
+    await p.waitForSelector('#enter.ready', { timeout: 16000 }).catch(() => {});
+    ok('page à gratter : sans aucun geste, elle s\'ouvre d\'elle-même', await p.locator('#enter.ready').count() === 1, 'au bout de ' + ((Date.now() - t) / 1000).toFixed(1) + ' s');
+    await ctx.close();
+    // à la souris (le simple survol gratte), puis au clavier
+    const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 720 } }), q = await ctx2.newPage(); await attach(q, db, { admin: false }, errs); await q.goto(URL0); await q.waitForSelector('#scratch', { timeout: 20000 });
+    await q.mouse.move(300, 200); await q.mouse.move(500, 300, { steps: 12 });
+    const hole = await q.evaluate(() => { const c = document.querySelector('#scratch'); return c.getContext('2d').getImageData(Math.round(400 * c.width / c.clientWidth), Math.round(250 * c.height / c.clientHeight), 1, 1).data[3] === 0; });
+    for (let i = 0; i < 4 && !(await q.locator('#enter.ready').count()); i++) { await q.keyboard.press('ArrowDown'); await q.waitForTimeout(900); }
+    ok('page à gratter : la souris gratte en passant, les touches de défilement aussi', hole && await q.locator('#enter.ready').count() === 1);
+    await ctx2.close();
+    // sans 3D (module introuvable) : le bouton mène quand même à la liste des portraits
+    const ctx3 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), r = await ctx3.newPage(); await attach(r, db, { admin: false }, []); await r.route('**/scenes.js*', x => x.abort());
+    await r.goto(URL0); await r.waitForSelector('#scratch', { timeout: 20000 }); await r.waitForSelector('.pcard', { state: 'attached', timeout: 20000 }).catch(() => {});
+    await r.evaluate(() => document.querySelector('#enter').click()); await r.waitForFunction(() => !document.documentElement.classList.contains('intro'), null, { timeout: 8000 }).catch(() => {}); await r.waitForTimeout(1000);
+    ok('page à gratter : sans 3D, « Entrer dans le château » mène à la liste des portraits', await r.locator('.pcard').count() === 8 && await r.locator('#scratch').count() === 0 && !(await r.evaluate(() => document.documentElement.classList.contains('intro'))));
+    await ctx3.close();
+    // déjà inscrit : ?gratter permet de revoir la page d'arrivée
+    const ctx4 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), u = await ctx4.newPage(); await ctx4.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111111'); localStorage.setItem('evp_intro', '1'); });
+    await attach(u, db, { admin: false }, errs); await u.goto(URL0 + '?gratter'); await u.waitForSelector('#scratch', { timeout: 20000 }).catch(() => {});
+    ok('page à gratter : ?gratter la montre de nouveau à un joueur déjà inscrit', await u.locator('#scratch').count() === 1);
+    ok('page à gratter : aucune erreur dans ces cas', !errs.length && !db.unknown.length, errs.concat(db.unknown).join(' | '));
+    await ctx4.close();
+  }
   // 1. L'accueil, sans être connecté
   {
     const errs = [], db = makeDb(N), ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' }), p = await ctx.newPage();
@@ -37,8 +89,17 @@ try {
     const me = db.players[0], tab = async t => { await p.click(`#tabs button[data-t="${t}"]`); };
     ok('en-tête : prénom et score du joueur', (await p.locator('#top').innerText()).includes(me.p) && (await p.locator('#top .sc').innerText()).includes(String(me.s)));
     ok('onglets : cour, photo, quiz, défi, galerie, blind, admin', await p.locator('#tabs button').count() === 7, String(await p.locator('#tabs button').count()));
-    ok('cour : une ligne de classement par joueur', await p.locator('#courList .rank').count() === N);
-    ok('cour : les quatre maisons, un pari ouvert, la gazette', await p.locator('#courList .house').count() === 4 && await p.locator('#courList [data-bet]').count() === 1 && await p.locator('#courList .gaz article').count() === 4);
+    ok('cour : trois parties et rien d\'autre (la scène, les quatre maisons, la gazette)', await p.locator('#courList > *').count() === 2 && await p.locator('#courList .house').count() === 4 && await p.locator('#courList #gz').count() === 1 && (await p.locator('#alerts').innerText()).trim() === '');
+    await p.waitForSelector('#gz.open', { timeout: 5000 }).catch(() => {});
+    ok('gazette : le rouleau se déroule de lui-même, sections titrées', await p.locator('#gz.open').count() === 1, (await p.locator('#gz .gzs').allInnerTexts()).join(' · '));
+    ok('gazette : un pari ouvert dans les avis, quatre nouvelles avec l\'heure en marge', await p.locator('#gz .avis[data-bet]').count() === 1 && await p.locator('#gz .gzn li:not(.day) time').count() === 4);
+    ok('gazette : ce qui attend le joueur est « à son nom » (photo, défi, mission scellée, cadeau)', await p.locator('#gz .pli').count() >= 4 && await p.locator('#gz .wax').count() === 1);
+    await p.click('#gz .wax'); await p.waitForSelector('#mission', { timeout: 3000 }).catch(() => {});
+    ok('gazette : rompre le sceau fait lire la mission', /dresseur de puces/.test(await p.locator('#mission').innerText().catch(() => '')));
+    await p.click('[data-act="ranks"]'); await p.waitForSelector('.modal .rank', { timeout: 3000 }).catch(() => {});
+    ok('classement : une ligne par joueur, ouvert depuis la gazette', await p.locator('.modal .rank').count() === N); await p.locator('.modal > button.btn.sec').click();
+    await p.click('#courList .house'); await p.waitForSelector('.modal .rank', { timeout: 3000 }).catch(() => {});
+    ok('maisons : toucher une maison montre ses membres', await p.locator('.modal .rank').count() === db.players.filter(x => x.h === 0).length && /Moyenne/.test(await p.locator('.modal').innerText())); await p.locator('.modal > button.btn.sec').click();
 
     await tab('photo'); await p.waitForSelector('#alerts .card.alert', { timeout: 5000 }).catch(() => {});
     ok('photo : la demande de confirmation s\'affiche', /t'a tagué/.test(await p.locator('#alerts').innerText()));
@@ -92,7 +153,8 @@ try {
     await p.waitForFunction(() => /ms entre deux images/.test((document.querySelector('#foule') || {}).textContent || ''), null, { timeout: 45000 }).catch(() => {});
     const txt = await p.locator('#foule').innerText().catch(() => ''), st = await p.evaluate(() => { const c = window.__evp && window.__evp.cour; return c ? c.stats() : null; });
     ok('répétition : ?foule=29 complète la cour à 29 pantins et affiche la mesure', !!st && st.pup === 29 && /29 pantins · \d+ ms entre deux images/.test(txt), txt);
-    ok('répétition : le classement ne montre que les vrais joueurs', await p.locator('#courList .rank').count() === 6);
+    await p.click('[data-act="ranks"]'); await p.waitForSelector('.modal .rank', { timeout: 3000 }).catch(() => {});
+    ok('répétition : le classement ne montre que les vrais joueurs', await p.locator('.modal .rank').count() === 6); await p.locator('.modal > button.btn.sec').click();
     ok('répétition : aucune erreur, aucun appel inconnu', !errs.length && !db.unknown.length, errs.concat(db.unknown).join(' | '));
     await ctx.close();
   }

@@ -1210,6 +1210,8 @@ export function createHall(canvas, portraits, big, onPick, opt = {}) {
   // 'rest' : pas de film, on est déjà sur le palier (le film se revoit avec replay())
   if (opt.mode === 'intro' || opt.mode === 'rest') { setTimes(3.0, 0.3, 6.7, 0); once = true; } else if (opt.mode === 'short') { setTimes(1.3, 0.2, 3.1, 0); once = true; } else setTimes(3.8, 0.7, 16.5, 2.8);
   let clk = opt.mode === 'rest' ? T0 + T_WALK : 0, started = !!opt.raw, warm = 0, paused = false, shiftTo = 0, shiftNow = 0, aimPx = null;
+  // 'hold' : la scène est prête et dessinée sur la première image du film (le château vu de l'allée), mais le film attend go() : c'est ce qu'on découvre en grattant la page d'arrivée
+  let held = !!opt.hold, noIn = false, heldN = 0;
   const still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const ease = x => x * x * (3 - 2 * x), lerp = (a, b, t) => a + (b - a) * t, cl = x => Math.min(1, Math.max(0, x)), sm = (a, b, t) => ease(cl((t - a) / (b - a)));
   const A = new THREE.Vector3(2.4, 2.6, 26), D0 = -4.6, EYE = 1.62;   // D : distance le long de l'axe, 0 au seuil intérieur
@@ -1225,7 +1227,9 @@ export function createHall(canvas, portraits, big, onPick, opt = {}) {
     if (still) { if (dirty <= 0) return; dirty--; }   // image fixe : on ne redessine que si un portrait change
     const rawDt = lastTs ? Math.max(0, (ts - lastTs) / 1000) : 0, dts = opt.raw ? rawDt : Math.min(0.12, rawDt);
     if (!started) { warm++; if ((warm >= 3 && rawDt < 0.25) || warm >= 7) { started = true; if (opt.onReady) setTimeout(opt.onReady, 0); } }   // les premières images compilent tout : le film attend
-    else clk += dts;
+    else if (!held) clk += dts;
+    // en attente : quelques images pour tout compiler, puis on ne redessine que si quelque chose change (le téléphone garde sa puissance pour le grattage)
+    if (held && started) { const lm = Math.abs(look.tx - look.x) + Math.abs(look.ty - look.y) > 0.002; if (heldN > 8 && dirty <= 0 && !lm) { lastTs = ts; return; } heldN++; if (dirty > 0) dirty--; }
     // fluidité : si le téléphone peine, on baisse la finesse, puis on éteint les lumières d'appoint
     const gap = ts - lastTs; lastTs = ts;
     if (gap > 0 && gap < 1000 && !still) {
@@ -1278,7 +1282,7 @@ export function createHall(canvas, portraits, big, onPick, opt = {}) {
     if (haloB) haloB.material.opacity = 0.55 + 0.05 * Math.sin(tt2 * 7.3); if (haloS) haloS.material.opacity = 0.6 + 0.08 * Math.sin(tt2 * 11.9 + 1);
     // ombres du soleil : recalculées seulement dehors (valet et battants bougent), figées ensuite
     if (sun.castShadow && d < 1.2) renderer.shadowMap.needsUpdate = true;
-    const fade = still ? 0 : once ? Math.max(1 - (t - tOff) / 0.7, fadeOutAt ? (ts - fadeOutAt) / 700 : 0) : Math.max(1 - t / 0.7, sm(TOTAL - 0.7, TOTAL, t));
+    const fade = still || held ? 0 : once ? Math.max(noIn ? 0 : 1 - (t - tOff) / 0.7, fadeOutAt ? (ts - fadeOutAt) / 700 : 0) : Math.max(1 - t / 0.7, sm(TOTAL - 0.7, TOTAL, t));
     const key = String(Math.round(cl(fade) * 50));
     if (key !== veilNow) { veilNow = key; veil.style.opacity = cl(fade); }
     renderer.render(scene, cam); ready = true;
@@ -1287,14 +1291,15 @@ export function createHall(canvas, portraits, big, onPick, opt = {}) {
   return {
     touch(name) { const t = byName.get(name); if (t) t.needsUpdate = true; dirty = 3; },
     loop() { if (once && !fadeOutAt) fadeOutAt = lastTs || 1; },
-    skip() { if (once && !arrived) { tOff = T0 + T_WALK - 0.7; clk = 0; dirty = 8; } },
-    replay() { setTimes(3.0, 0.3, 6.7, 0); once = true; arrived = false; fadeOutAt = 0; tOff = 0; clk = 0; paused = false; dirty = 8; },   // revoir l'entrée complète
+    skip() { if (once && !arrived) { held = false; noIn = false; tOff = T0 + T_WALK - 0.7; clk = 0; dirty = 8; } },
+    go() { if (!held) return; held = false; noIn = true; tOff = 0; clk = 0; dirty = 8; },   // le film démarre depuis l'image déjà à l'écran, sans fondu au noir
+    replay() { setTimes(3.0, 0.3, 6.7, 0); once = true; arrived = false; held = false; noIn = false; fadeOutAt = 0; tOff = 0; clk = 0; paused = false; dirty = 8; },   // revoir l'entrée complète
     shift(k) { aimPx = null; shiftTo = Math.max(0, Math.min(0.4, +k || 0)); dirty = 8; },
     aim(px) { aimPx = px == null ? null : +px; dirty = 8; },                    // bas du grand cadre à px du haut de l'image
     big() { bigT.needsUpdate = true; dirty = 3; },                               // le dessin du grand cadre a changé
     frame() { cam.updateMatrixWorld(); const y = v => (1 - pv.copy(v).project(cam).y) / 2 * vh; return { top: y(bigTop), bottom: y(bigLow) }; },   // où se trouve le grand cadre à l'écran
     pause(b) { paused = !!b; },
-    state() { return { once, arrived, started, t: tNow, level, look: [look.x, look.y], shift: shiftNow }; },
+    state() { return { once, arrived, started, held, t: tNow, level, look: [look.x, look.y], shift: shiftNow }; },
     stats() { return { n: pfN, ms: pfN ? Math.round(pfSum / pfN) : 0, slow: pfN ? Math.round(100 * pfSlow / pfN) : 0, ratio, level, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },
     dispose() { alive = false; cancelAnimationFrame(raf); window.removeEventListener('pointermove', onMouse); ro.disconnect(); veil.remove(); if (envT) envT.dispose(); renderer.dispose(); if (renderer.forceContextLoss) renderer.forceContextLoss(); },
   };
