@@ -701,8 +701,9 @@ const cofferDraw = (g, w, h) => {
 // Le hall d'entrée (page d'accueil), une seule scène continue : on remonte l'allée, le valet s'incline, la porte à deux battants
 // s'ouvre vers l'intérieur sur le vestibule et le grand escalier droit ; on entre, on monte entre les portraits, jusqu'au grand cadre du palier.
 // portraits : [{ name, cv }] (canvas dessinés par l'app, partagés avec la liste) ; big : canvas du grand cadre.
-// opt.mode : 'intro' (une seule entrée de 9 secondes, puis arrêt sur le palier), 'short' (ses 3 dernières secondes), sinon la boucle de l'accueil.
-// opt.onArrive : appelé une fois, à l'arrivée sur le palier. loop() relance ensuite la boucle.
+// opt.mode : 'intro' (une seule entrée de 9 secondes, puis arrêt sur le palier), 'short' (la même en 4,6 secondes), 'rest' (directement sur le palier), sinon une boucle.
+// opt.onReady : appelé quand la scène est prête et que le film commence ; opt.onArrive : une fois, à l'arrivée sur le palier. loop() relance ensuite la boucle.
+// Le regard suit légèrement la souris ou le doigt. shift(k) remonte le cadrage (une feuille couvre le bas de l'écran), pause(b) suspend le dessin.
 export function createHall(canvas, portraits, big, onPick, opt = {}) {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch (e) { return null; }
@@ -873,9 +874,10 @@ export function createHall(canvas, portraits, big, onPick, opt = {}) {
   // ombres : seul le dehors en porte et en reçoit (château, parc, allée, valet)
   for (const grp of [ch, park, alley, valet]) grp.traverse(o => { if (o.isMesh && !o.material.isMeshBasicMaterial) { o.castShadow = true; o.receiveShadow = true; } });
   let ready = false;   // vrai dès la première image (déclaré avant le premier calcul de taille)
+  let offK = 0, vw = 0, vh = 0; const applyShift = () => { if (!vw || !vh) return; if (offK) cam.setViewOffset(vw, vh, 0, Math.round(offK * vh), vw, vh); else cam.clearViewOffset(); };
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
-    renderer.setSize(w, h, false); cam.aspect = w / h;
+    renderer.setSize(w, h, false); cam.aspect = w / h; vw = w; vh = h; if (offK) cam.setViewOffset(w, h, 0, Math.round(offK * h), w, h);
     cam.fov = 64 + 10 * Math.min(1, Math.max(0, (0.8 - w / h) / 0.35));   // écran en hauteur (plein écran sur téléphone) : champ plus large
     cam.updateProjectionMatrix();
     if (ready) renderer.render(scene, cam);   // redessiné tout de suite : pas d'image vide pendant que le cadre change de taille
@@ -884,8 +886,15 @@ export function createHall(canvas, portraits, big, onPick, opt = {}) {
 
   // toucher un portrait = choisir ce prénom
   const ray = new THREE.Raycaster(), v2 = new THREE.Vector2(); let down = null, inside = false;
-  canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
+  const look = { x: 0, y: 0, tx: 0, ty: 0, drag: null, touch: false }, cU = v => Math.max(-1, Math.min(1, v));
+  const onMouse = e => { if (e.pointerType !== 'mouse') return; look.touch = false; look.tx = cU((e.clientX / innerWidth) * 2 - 1); look.ty = cU((e.clientY / innerHeight) * 2 - 1); dirty = 3; };
+  window.addEventListener('pointermove', onMouse, { passive: true });
+  canvas.addEventListener('pointermove', e => { if (!look.drag || e.pointerType === 'mouse') return; const r = canvas.getBoundingClientRect(); look.tx = cU(look.drag[2] - (e.clientX - look.drag[0]) / (r.width * 0.45)); look.ty = cU(look.drag[3] - (e.clientY - look.drag[1]) / (r.height * 0.45)); dirty = 3; });
+  const endDrag = () => { look.drag = null; };
+  canvas.addEventListener('pointercancel', endDrag); canvas.addEventListener('pointerleave', endDrag);
+  canvas.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; if (e.pointerType !== 'mouse') { look.touch = true; look.drag = [e.clientX, e.clientY, look.tx, look.ty]; } });
   canvas.addEventListener('pointerup', e => {
+    endDrag();
     if (!down || !inside || once || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 10) return;   // pas de choix de portrait pendant l'entrée
     const r = canvas.getBoundingClientRect(); v2.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(v2, cam); const h = ray.intersectObjects(picks);
@@ -895,7 +904,9 @@ export function createHall(canvas, portraits, big, onPick, opt = {}) {
   // la caméra : on approche, on attend que la porte s'ouvre, puis on marche tout droit, à pas d'homme, jusqu'au palier
   let T_AP, T_WAIT, T_WALK, T_HOLD, T0, TOTAL, once = false, arrived = false, tOff = 0, fadeOutAt = 0, tNow = 0;
   const setTimes = (ap, wait, wk, hold) => { T_AP = ap; T_WAIT = wait; T_WALK = wk; T_HOLD = hold; T0 = ap + wait; TOTAL = T0 + wk + hold; };
-  if (opt.mode === 'intro' || opt.mode === 'short') { setTimes(2.7, 0.3, 6.0, 0); once = true; if (opt.mode === 'short') tOff = T0 + T_WALK - 3; } else setTimes(3.8, 0.7, 16.5, 2.8);
+  // 'rest' : pas de film, on est déjà sur le palier (le film se revoit avec replay())
+  if (opt.mode === 'intro' || opt.mode === 'rest') { setTimes(2.7, 0.3, 6.0, 0); once = true; } else if (opt.mode === 'short') { setTimes(1.3, 0.2, 3.1, 0); once = true; } else setTimes(3.8, 0.7, 16.5, 2.8);
+  let clk = opt.mode === 'rest' ? T0 + T_WALK : 0, started = !!opt.raw, warm = 0, paused = false, shiftTo = 0, shiftNow = 0;
   const still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const ease = x => x * x * (3 - 2 * x), lerp = (a, b, t) => a + (b - a) * t, cl = x => Math.min(1, Math.max(0, x)), sm = (a, b, t) => ease(cl((t - a) / (b - a)));
   const A = new THREE.Vector3(2.4, 2.6, 26), D0 = -4.6, EYE = 1.62;   // D : distance le long de l'axe, 0 au seuil intérieur
@@ -906,7 +917,12 @@ export function createHall(canvas, portraits, big, onPick, opt = {}) {
   function frame(ts) {
     if (!alive) return; raf = requestAnimationFrame(frame);
     if (!t0) t0 = ts;
+    if (paused) { lastTs = 0; return; }
+    if (still && !started) { started = true; if (opt.onReady) setTimeout(opt.onReady, 0); }
     if (still) { if (dirty <= 0) return; dirty--; }   // image fixe : on ne redessine que si un portrait change
+    const rawDt = lastTs ? Math.max(0, (ts - lastTs) / 1000) : 0, dts = opt.raw ? rawDt : Math.min(0.12, rawDt);
+    if (!started) { warm++; if ((warm >= 3 && rawDt < 0.25) || warm >= 7) { started = true; if (opt.onReady) setTimeout(opt.onReady, 0); } }   // les premières images compilent tout : le film attend
+    else clk += dts;
     // fluidité : si le téléphone peine, on baisse la finesse, puis on éteint les lumières d'appoint
     const gap = ts - lastTs; lastTs = ts;
     if (gap > 0 && gap < 1000 && !still) {
@@ -918,10 +934,10 @@ export function createHall(canvas, portraits, big, onPick, opt = {}) {
     }
     let t;
     if (once) {   // l'entrée : une seule fois, puis on reste sur le palier jusqu'à ce que la boucle soit relancée
-      t = still ? T0 + T_WALK : Math.min((ts - t0) / 1000 + tOff, T0 + T_WALK);
+      t = still ? T0 + T_WALK : Math.min(clk + tOff, T0 + T_WALK);
       if (!arrived && t >= T0 + T_WALK) { arrived = true; if (opt.onArrive) setTimeout(opt.onArrive, 0); }
-      if (fadeOutAt && ts - fadeOutAt > 700) { once = false; fadeOutAt = 0; tOff = 0; setTimes(3.8, 0.7, 16.5, 2.8); t0 = ts; t = 0; }
-    } else t = still ? T0 + T_WALK * 0.55 : ((ts - t0) / 1000) % TOTAL;
+      if (fadeOutAt && ts - fadeOutAt > 700) { once = false; fadeOutAt = 0; tOff = 0; setTimes(3.8, 0.7, 16.5, 2.8); clk = 0; t = 0; }
+    } else t = still ? T0 + T_WALK * 0.55 : clk % TOTAL;
     tNow = t;
     const f = T_AP / 3.8, bow = sm(1.5 * f, 2.9 * f, t) * (1 - sm(T0 + 1.2 * f, T0 + 2.4 * f, t)), open = sm(2.3 * f, 4.4 * f, t);
     doors[0].rotation.y = open * 1.62; doors[1].rotation.y = -open * 1.62;
@@ -939,6 +955,12 @@ export function createHall(canvas, portraits, big, onPick, opt = {}) {
       tgt.set(sway, (floorAt(a - 0.5) + floorAt(a) + floorAt(a + 0.5)) / 3 + 1.75, zAt(a)).lerp(once ? tg3 : tg2, sm(0.8, 0.98, u)); cam.lookAt(tgt);
     }
     inside = d > 0.2;
+    // le regard se décale un peu vers la souris ou le doigt, puis revient (au doigt) quand on lâche
+    if (look.touch && !look.drag) { const kk = Math.min(1, (dts || 0.016) * 1.6); look.tx -= look.tx * kk; look.ty -= look.ty * kk; }
+    const lk = Math.min(1, (dts || 0.05) * 6); look.x += (look.tx - look.x) * lk; look.y += (look.ty - look.y) * lk;
+    cam.rotateY(-look.x * 0.14); cam.rotateX(-look.y * 0.085);
+    // cadrage remonté quand une feuille couvre le bas de l'écran
+    if (Math.abs(shiftTo - shiftNow) > 0.0005) { shiftNow += (shiftTo - shiftNow) * Math.min(1, (dts || 0.05) * 3.5); if (Math.abs(shiftTo - shiftNow) <= 0.0005) shiftNow = shiftTo; offK = shiftNow; applyShift(); }
     // l'œil s'habitue : la lumière du dehors s'efface quand on passe la porte
     const k = sm(-1.2, 1.6, d);
     sun.intensity = 2.6 * (1 - k); hemi.intensity = lerp(1.2, 0.5, k); hemi.color.copy(hemiOut).lerp(hemiIn, k); hemi.groundColor.copy(gOut).lerp(gIn, k);
@@ -960,8 +982,11 @@ export function createHall(canvas, portraits, big, onPick, opt = {}) {
   return {
     touch(name) { const t = byName.get(name); if (t) t.needsUpdate = true; dirty = 3; },
     loop() { if (once && !fadeOutAt) fadeOutAt = lastTs || 1; },
-    state() { return { once, arrived, t: tNow, level }; },
+    replay() { setTimes(2.7, 0.3, 6.0, 0); once = true; arrived = false; fadeOutAt = 0; tOff = 0; clk = 0; paused = false; dirty = 8; },   // revoir l'entrée complète
+    shift(k) { shiftTo = Math.max(0, Math.min(0.4, +k || 0)); dirty = 8; },
+    pause(b) { paused = !!b; },
+    state() { return { once, arrived, started, t: tNow, level, look: [look.x, look.y], shift: shiftNow }; },
     stats() { return { n: pfN, ms: pfN ? Math.round(pfSum / pfN) : 0, slow: pfN ? Math.round(100 * pfSlow / pfN) : 0, ratio, level, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },
-    dispose() { alive = false; cancelAnimationFrame(raf); ro.disconnect(); veil.remove(); if (envT) envT.dispose(); renderer.dispose(); if (renderer.forceContextLoss) renderer.forceContextLoss(); },
+    dispose() { alive = false; cancelAnimationFrame(raf); window.removeEventListener('pointermove', onMouse); ro.disconnect(); veil.remove(); if (envT) envT.dispose(); renderer.dispose(); if (renderer.forceContextLoss) renderer.forceContextLoss(); },
   };
 }

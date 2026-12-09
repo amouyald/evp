@@ -165,23 +165,26 @@ body.tv #cour{position:fixed;top:0;left:0;width:100vw;height:100vh;min-height:0}
 @page{margin:10mm}
 @media print{html,body{height:auto!important;background:#fff!important}body>*:not(#sheet){display:none!important}#sheet{position:static;padding:0;overflow:visible}.qsheet{margin-top:0}.noprint{display:none!important}}
 html.intro,html.intro body{overflow:hidden}
-.hero{width:100%;margin-left:0;transition:height .9s cubic-bezier(.6,0,.2,1),width .9s cubic-bezier(.6,0,.2,1),margin-left .9s cubic-bezier(.6,0,.2,1)}
-.hero.full{height:100vh;height:100dvh;max-height:none;width:100vw;margin-left:calc(50% - 50vw)}
-.hero::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,rgba(0,0,0,0) 52%,rgba(0,0,0,.5) 100%)}
-.hero .herotxt{z-index:2;transition:opacity .9s}
-.hero.full .herotxt{opacity:0;padding-bottom:calc(26px + env(safe-area-inset-bottom));text-align:center}
-.hero.full.arrived .herotxt{opacity:1}
-.introtitle{position:absolute;left:0;right:0;top:13%;text-align:center;z-index:2;pointer-events:none;animation:ititle 3.3s both}
-.hero.arrived .introtitle,.hero:not(.full) .introtitle{display:none}
+.hero.stage{position:fixed;top:0;left:0;width:100vw;height:100vh;height:100dvh;min-height:0;max-height:none;margin:0;z-index:0}
+.hero.stage canvas{touch-action:pan-y}
+html.intro .hero.stage canvas{touch-action:none}
+.hero::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;background:radial-gradient(ellipse at 50% 38%,rgba(0,0,0,0) 50%,rgba(0,0,0,.5) 100%)}
+.sheet{position:relative;z-index:2;box-sizing:border-box;margin-top:52vh;min-height:48vh;padding:10px 16px 30px;border-radius:26px 26px 0 0;border-top:1px solid rgba(231,195,106,.45);background:linear-gradient(rgba(16,24,43,.93),rgba(13,20,36,.985) 150px);box-shadow:0 -14px 44px rgba(0,0,0,.6);transition:transform 1s cubic-bezier(.16,.84,.24,1)}
+.sheet.down{transform:translateY(64vh)}
+.sheet .grab{width:46px;height:5px;border-radius:99px;background:rgba(231,195,106,.5);margin:0 auto 8px}
+.shead{text-align:center;margin:0 0 14px}
+.shead h1{font-family:'Cinzel Decorative',Fraunces,Georgia,serif;font-weight:900;font-size:2.7rem;margin:0;color:var(--gold);letter-spacing:.1em;line-height:1.1}
+.shead p{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-weight:600;font-size:1.32rem;line-height:1.2;margin:.15em 0 0}
+.sheet h3{font-size:1.2rem;margin-top:4px}
+.introtitle{position:absolute;left:0;right:0;top:11%;text-align:center;z-index:2;pointer-events:none;transition:opacity .9s}
+.introtitle.out{opacity:0}
 .introtitle h1{font-family:'Cinzel Decorative',Fraunces,Georgia,serif;font-weight:900;font-size:4.2rem;margin:0;color:var(--gold);letter-spacing:.1em;text-shadow:0 3px 18px #000}
 .introtitle p{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-weight:600;font-size:1.3rem;margin:0;text-shadow:0 1px 8px #000}
-@keyframes ititle{0%{opacity:0;transform:translateY(10px)}14%{opacity:1;transform:none}78%{opacity:1}100%{opacity:0}}
-.introskip{position:absolute;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:3;background:rgba(13,20,36,.72);border:1px solid var(--line);border-radius:999px;padding:11px 18px;min-height:44px;font-weight:700;font-size:.95rem;animation:skipin .4s 1s both}
+.introskip{position:absolute;right:14px;top:14px;top:calc(14px + env(safe-area-inset-top));z-index:3;background:rgba(13,20,36,.66);border:1px solid rgba(231,195,106,.45);border-radius:999px;padding:11px 18px;min-height:44px;font-weight:700;font-size:.95rem;animation:skipin .4s 1s both}
 @keyframes skipin{from{opacity:0}to{opacity:1}}
-.hero.full.arrived .introskip{bottom:auto;top:calc(14px + env(safe-area-inset-top))}
-#heroinv{pointer-events:auto;max-width:420px;margin:0 auto}
-#heroinv .hello{font-family:Fraunces,Georgia,serif;font-style:normal;font-weight:800;font-size:1.5rem;color:var(--gold);margin:.5em 0 .45em}
-#heroinv .btn{margin-bottom:8px}#heroinv .btn.sec{background:rgba(13,20,36,.6)}
+.introskip.replay{width:46px;height:46px;min-height:0;padding:0;font-size:1.45rem;line-height:1;animation:none;position:fixed}
+@media (max-height:700px){.sheet{margin-top:44vh;min-height:56vh}.shead{margin-bottom:8px}.shead h1{font-size:2.1rem}.shead p{font-size:1.12rem}}
+@media (min-width:900px){.sheet{margin-top:56vh;min-height:44vh;padding:12px 26px 36px}.shead h1{font-size:3.1rem}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -205,6 +208,6 @@ html.intro,html.intro body{overflow:hidden}
 })();
 </script>
 <script nomodule>window.__evpFail && window.__evpFail('navigateur trop ancien (pas de modules)');</script>
-<script type="module" src="app.js?v=11"></script>
+<script type="module" src="app.js?v=12"></script>
 </body>
 </html>
