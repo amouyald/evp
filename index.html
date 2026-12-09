@@ -100,6 +100,8 @@ table{width:100%;border-collapse:collapse;font-size:.8rem}td,th{padding:5px 4px;
 .courbtn{position:absolute;right:10px;bottom:10px;display:flex;gap:8px;z-index:2}
 .courbtn button{width:46px;height:46px;border-radius:50%;background:rgba(13,20,36,.72);border:1px solid var(--line);font-size:1.35rem;line-height:1}
 .courbtn button.on{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.courbtn .skyz{display:none;font-size:1.5rem;font-weight:700;color:var(--gold)}
+.courbtn.sky .skyz{display:block}
 a.btn{text-decoration:none}
 .house em{font-style:normal;font-weight:700}
 .modal{overflow-y:auto}
@@ -169,12 +171,20 @@ html.intro,html.intro body{overflow:hidden}
 .hero.stage canvas{touch-action:pan-y}
 html.intro .hero.stage canvas{touch-action:none}
 .hero::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;background:radial-gradient(ellipse at 50% 38%,rgba(0,0,0,0) 50%,rgba(0,0,0,.5) 100%)}
-.sheet{position:relative;z-index:2;box-sizing:border-box;margin-top:52vh;min-height:48vh;padding:10px 16px 30px;border-radius:26px 26px 0 0;border-top:1px solid rgba(231,195,106,.45);background:linear-gradient(rgba(16,24,43,.93),rgba(13,20,36,.985) 150px);box-shadow:0 -14px 44px rgba(0,0,0,.6);transition:transform 1s cubic-bezier(.16,.84,.24,1)}
+.sheet{position:relative;z-index:2;box-sizing:border-box;margin-top:52vh;min-height:48vh;padding:14px 16px 30px;border-radius:26px 26px 0 0;border-top:1px solid rgba(231,195,106,.45);background:linear-gradient(rgba(16,24,43,.93),rgba(13,20,36,.985) 150px);box-shadow:0 -14px 44px rgba(0,0,0,.6);transition:transform 1s cubic-bezier(.16,.84,.24,1)}
 .sheet.down{transform:translateY(64vh)}
-.sheet .grab{width:46px;height:5px;border-radius:99px;background:rgba(231,195,106,.5);margin:0 auto 8px}
-.shead{text-align:center;margin:0 0 14px}
-.shead h1{font-family:'Cinzel Decorative',Fraunces,Georgia,serif;font-weight:900;font-size:2.7rem;margin:0;color:var(--gold);letter-spacing:.1em;line-height:1.1}
-.shead p{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-weight:600;font-size:1.32rem;line-height:1.2;margin:.15em 0 0}
+.sheet::before{content:"";position:absolute;left:50%;top:-11px;width:20px;height:20px;margin-left:-10px;transform:rotate(45deg);background:rgb(16,24,43);border-left:1px solid rgba(231,195,106,.6);border-top:1px solid rgba(231,195,106,.6);border-radius:4px 0 0 0}
+.sheet h3.whoq{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-weight:700;font-size:1.9rem;line-height:1.1;text-align:center;color:var(--gold);margin:6px 0 4px}
+.sheet #whohint{text-align:center;margin:0 auto 14px;max-width:34em}
+.herotitle{position:absolute;left:0;right:0;top:0;z-index:2;pointer-events:none;text-align:center;padding:10px 66px 26px;padding-top:calc(10px + env(safe-area-inset-top));background:linear-gradient(rgba(5,8,16,.82),rgba(5,8,16,.5) 62%,rgba(5,8,16,0));transition:opacity .9s .25s}
+.hero.full .herotitle{opacity:0;transition:opacity .3s}
+.herotitle h1{font-family:'Cinzel Decorative',Fraunces,Georgia,serif;font-weight:900;font-size:1.75rem;margin:0;color:var(--gold);letter-spacing:.12em;line-height:1.1;text-shadow:0 2px 10px #000}
+.herotitle p{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-weight:600;font-size:1.04rem;line-height:1.15;margin:.1em auto 0;max-width:21em;text-shadow:0 1px 6px #000}
+.introhook{position:absolute;left:0;right:0;bottom:11%;z-index:2;pointer-events:none;text-align:center;margin:0;padding:0 22px;font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-weight:600;font-size:1.45rem;line-height:1.2;text-shadow:0 1px 3px #000,0 2px 14px #000;opacity:0}
+.hero.on .introhook{animation:hookin 5.6s 3.3s both}
+@keyframes hookin{0%{opacity:0;transform:translateY(10px)}12%{opacity:1;transform:none}86%{opacity:1}100%{opacity:0}}
+.cards.nudge .pcard{animation:nudge .8s ease-out}
+@keyframes nudge{0%{transform:none;filter:none}35%{transform:scale(1.045);filter:brightness(1.25) drop-shadow(0 0 10px rgba(231,195,106,.8))}100%{transform:none;filter:none}}
 .sheet h3{font-size:1.2rem;margin-top:4px}
 .introtitle{position:absolute;left:0;right:0;top:11%;text-align:center;z-index:2;pointer-events:none;transition:opacity .9s}
 .introtitle.out{opacity:0}
@@ -183,8 +193,8 @@ html.intro .hero.stage canvas{touch-action:none}
 .introskip{position:absolute;right:14px;top:14px;top:calc(14px + env(safe-area-inset-top));z-index:3;background:rgba(13,20,36,.66);border:1px solid rgba(231,195,106,.45);border-radius:999px;padding:11px 18px;min-height:44px;font-weight:700;font-size:.95rem;animation:skipin .4s 1s both}
 @keyframes skipin{from{opacity:0}to{opacity:1}}
 .introskip.replay{width:46px;height:46px;min-height:0;padding:0;font-size:1.45rem;line-height:1;animation:none;position:fixed}
-@media (max-height:700px){.sheet{margin-top:44vh;min-height:56vh}.shead{margin-bottom:8px}.shead h1{font-size:2.1rem}.shead p{font-size:1.12rem}}
-@media (min-width:900px){.sheet{margin-top:56vh;min-height:44vh;padding:12px 26px 36px}.shead h1{font-size:3.1rem}}
+@media (max-height:700px){.sheet{margin-top:50vh;min-height:50vh}.sheet h3.whoq{font-size:1.6rem}.herotitle{text-align:left;padding:8px 66px 14px 14px;padding-top:calc(8px + env(safe-area-inset-top))}.herotitle h1{font-size:1.3rem}.herotitle p{font-size:.93rem;max-width:none;margin-left:0}.introhook{font-size:1.25rem}}
+@media (min-width:900px){.sheet{margin-top:56vh;min-height:44vh;padding:12px 26px 36px}.herotitle{right:auto;width:31vw;text-align:left;padding:26px 0 30px 34px;background:none}.herotitle h1{font-size:2.9rem}.herotitle p{font-size:1.4rem;margin-left:0}.introhook{font-size:1.9rem}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -208,6 +218,6 @@ html.intro .hero.stage canvas{touch-action:none}
 })();
 </script>
 <script nomodule>window.__evpFail && window.__evpFail('navigateur trop ancien (pas de modules)');</script>
-<script type="module" src="app.js?v=12"></script>
+<script type="module" src="app.js?v=13"></script>
 </body>
 </html>

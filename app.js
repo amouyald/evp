@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '12';
+const V = '13';
 
 const HOUSES = [
   { n: 'La Chasse', e: '🦌', c: '#c8443a', d: 'Les compétiteurs. Un billard, un adversaire, et la nuit est réussie.' },
@@ -215,42 +215,59 @@ function drawPortrait(cv, name, face) {
 // ----------------------------------------------------------------- accueil
 const PT = new Map();   // prénom → { cv, pris, i }
 let hall = null, wSeq = 0;
-function stopHall() { introOff(); window.removeEventListener('scroll', hallScroll); if (hall) { const s = hall.stats && hall.stats(); if (s && s.n > 30) TEL.hall = { ms: s.ms, slow: s.slow, ratio: s.ratio, niv: s.level }; hall.dispose(); hall = null; } }
+function stopHall() { introOff(); window.removeEventListener('scroll', hallScroll); window.removeEventListener('resize', aimHall); BIG.cv = null; BIG.p = null; if (hall) { const s = hall.stats && hall.stats(); if (s && s.n > 30) TEL.hall = { ms: s.ms, slow: s.slow, ratio: s.ratio, niv: s.level }; hall.dispose(); hall = null; } }
 // L'accueil : la scène du château occupe tout l'écran, en permanence ; la liste des portraits est une feuille qui monte par-dessus.
-// À l'ouverture de la page, la feuille attend en bas le temps de l'entrée (9 secondes la première fois sur ce téléphone, 4,6 ensuite) :
+// À l'ouverture de la page, la feuille attend en bas le temps de l'entrée (10 secondes, à chaque ouverture) :
 // on part de l'allée, on arrive sur le palier, la feuille monte. Un bouton « Passer », rien d'autre. Ensuite la scène reste sur le palier
 // (elle ne repart jamais toute seule) et le bouton devient « revoir l'entrée ».
-const IN = { on: false, mode: null, timer: 0, seen: false, t: 0, ready: false };
+const IN = { on: false, mode: null, timer: 0, seen: false, t: 0, ready: false }, BIG = { cv: null };
+const introHook = () => `<p class="introhook">${esc(HOOK)}</p>`;   // l'accroche passe en sous-titre pendant qu'on traverse la galerie
 const introBtn = again => again ? `<button class="introskip replay" data-act="introreplay" aria-label="Revoir l'entrée au château" title="Revoir l'entrée">↻</button>` : `<button class="introskip" data-act="introskip">Passer ›</button>`;
 function setIntroBtn(again) { const h = $('#hero'); if (!h) return; h.querySelectorAll('.introskip').forEach(x => x.remove()); h.insertAdjacentHTML('beforeend', introBtn(again)); }
-const SHIFT = 0.22;   // cadrage remonté d'autant quand la feuille couvre le bas de l'écran
+// Le grand cadre « Et toi ? » vient se poser juste au-dessus de la feuille des portraits : elle en est la bulle, la question et le choix se lisent d'un trait.
+function aimHall() { const sh = $('#wsheet'); if (!hall || !hall.aim || !sh || IN.on) return; hall.aim(Math.max(110, sh.offsetTop - 26)); }
+// Sous la souris (ou au clavier), un portrait de la liste s'affiche dans le grand cadre ; sinon le cadre attend, sans visage.
+function bigShow(name) {
+  if (!hall || !hall.big || !BIG.cv || BIG.p === (name || null)) return; BIG.p = name || null;
+  const t = name && PT.get(name), g = BIG.cv.getContext('2d');
+  if (t) { g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(t.cv, 0, 0, BIG.cv.width, BIG.cv.height); } else drawPortrait(BIG.cv, 'Et toi ?', null);
+  hall.big();
+}
+// Toucher le grand cadre : la feuille monte et les portraits se signalent.
+function bigTap() {
+  const sh = $('#wsheet'), c = $('#cards'); if (!sh || !c || IN.on) return;
+  window.scrollTo({ top: Math.max(0, sh.offsetTop - innerHeight * 0.22), behavior: 'smooth' }); c.classList.remove('nudge'); void c.offsetWidth; c.classList.add('nudge');
+}
 function introOff() { IN.on = false; clearTimeout(IN.timer); clearTimeout(IN.t); document.documentElement.classList.remove('intro'); }
 function hallScroll() { if (hall && hall.pause) hall.pause(window.scrollY > innerHeight * 0.62); }   // scène cachée par la feuille : on ne la dessine plus
 function endIntro() {
   if (!IN.on) return; introOff(); store.set('evp_intro', '1');
   const h = $('#hero'), sh = $('#wsheet'); if (!h || !sh) return;
-  h.querySelectorAll('.introtitle').forEach(x => x.remove()); setIntroBtn(true);   // « Passer » devient « revoir »
-  h.classList.remove('full'); sh.classList.remove('down'); if (hall && hall.shift) hall.shift(SHIFT);
+  h.querySelectorAll('.introtitle,.introhook').forEach(x => x.remove()); setIntroBtn(true);   // « Passer » devient « revoir »
+  h.classList.remove('full'); sh.classList.remove('down'); if (hall && hall.skip) hall.skip(); aimHall();
 }
 // Revoir l'entrée : la feuille redescend, le film complet repasse, puis elle remonte.
 function replayIntro() {
   const h = $('#hero'), sh = $('#wsheet'); if (!hall || !hall.replay || IN.on || !h || !sh) return;
   window.scrollTo(0, 0); IN.on = true; IN.mode = 'intro'; document.documentElement.classList.add('intro');
-  h.classList.add('full'); sh.classList.add('down'); setIntroBtn(false); hall.shift(0); hall.replay();
+  h.classList.add('full'); sh.classList.add('down'); setIntroBtn(false); h.insertAdjacentHTML('beforeend', introHook()); bigShow(null); hall.shift(0); hall.replay();
 }
 function introArrive(my) {
   if (my !== wSeq || !IN.on) return;
-  IN.timer = setTimeout(endIntro, IN.mode === 'short' ? 500 : 1100);   // un temps d'arrêt devant le grand cadre, puis la feuille monte
+  IN.timer = setTimeout(endIntro, 700);   // un temps d'arrêt devant le grand cadre, puis la feuille monte
 }
 async function welcome() {
   stopHall(); const my = ++wSeq;
   const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const intro = !IN.seen && !calm && !lowData() ? (store.get('evp_intro') ? 'short' : 'intro') : null; IN.seen = true; IN.ready = false;
-  app.innerHTML = `<div class="hero stage ${intro ? 'full ' + intro : ''}" id="hero"><canvas id="hall"></canvas>${intro ? `<div class="introtitle"><h1>EVP</h1><p>Le château ouvre ses portes…</p></div>${introBtn(false)}` : ''}</div>
-    <div class="sheet ${intro ? 'down' : ''}" id="wsheet"><div class="grab"></div><div class="shead"><h1>EVP</h1><p>${esc(HOOK)}</p></div>
-      <div id="invite"></div><h3>Qui es-tu ?</h3><p class="mut" id="whohint">Touche ton portrait : il n'y manque que ta tête. Déjà inscrit ? Pareil, avec ton code.</p>
+  const intro = !IN.seen && !calm && !lowData() ? 'intro' : null; IN.seen = true; IN.ready = false;   // l'entrée complète, 10 secondes, à chaque ouverture de la page
+  app.innerHTML = `<div class="hero stage ${intro ? 'full ' + intro : ''}" id="hero"><canvas id="hall"></canvas><div class="herotitle"><h1>EVP</h1><p>${esc(HOOK)}</p></div>${intro ? `<div class="introtitle"><h1>EVP</h1><p>Le château ouvre ses portes…</p></div>${introHook()}${introBtn(false)}` : ''}</div>
+    <div class="sheet ${intro ? 'down' : ''}" id="wsheet">
+      <div id="invite"></div><h3 class="whoq">Qui es-tu ?</h3><p class="mut" id="whohint">Touche ton portrait : il n'y manque que ta tête. Déjà inscrit ? Pareil, avec ton code.</p>
       <div class="cards" id="cards"><p class="mut">Chargement de la liste…</p></div></div>`;
-  window.scrollTo(0, 0); window.addEventListener('scroll', hallScroll, { passive: true });
+  window.scrollTo(0, 0); window.addEventListener('scroll', hallScroll, { passive: true }); window.addEventListener('resize', aimHall);
+  const cards0 = $('#cards');   // survol ou clavier : le portrait visé prend place dans le grand cadre
+  cards0.addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const b = e.target.closest && e.target.closest('.pcard'); if (b) bigShow(b.dataset.p); });
+  cards0.addEventListener('pointerleave', () => bigShow(null)); cards0.addEventListener('focusin', e => { const b = e.target.closest && e.target.closest('.pcard'); if (b && b.matches(':focus-visible')) bigShow(b.dataset.p); }); cards0.addEventListener('focusout', () => bigShow(null));
   if (intro) {
     IN.on = true; IN.mode = intro; document.documentElement.classList.add('intro');
     IN.timer = setTimeout(() => { if (my === wSeq && IN.on && !IN.ready) endIntro(); }, 4500);   // la 3D tarde : on n'attend pas, la liste arrive
@@ -280,17 +297,17 @@ async function welcome() {
   if (!lowData()) (IN.on ? Promise.resolve() : idle(1200)).then(load3d).then(m => {
     if (my !== wSeq || !$('#hall') || hall) return;
     if (!m) { endIntro(); return; }
-    const big = document.createElement('canvas'); big.width = 512; big.height = 680; drawPortrait(big, 'Et toi ?', null);
+    const big = document.createElement('canvas'); big.width = 512; big.height = 680; drawPortrait(big, 'Et toi ?', null); BIG.cv = big; BIG.p = null;
     const film = IN.on ? IN.mode : 'rest';   // sans entrée à jouer, la scène attend sur le palier
     hall = m.createHall($('#hall'), [...PT].map(([name, t]) => ({ name, cv: t.cv })), big, name => ACT.who({ p: name }), {
-      mode: film, onArrive: () => introArrive(my),
+      mode: film, onArrive: () => introArrive(my), onBig: bigTap,
       onReady: () => {   // la scène est chaude : on la montre, le film démarre, le titre s'efface
         if (my !== wSeq || !$('#hero')) return; IN.ready = true; $('#hero').classList.add('on');
         const ti = $('.introtitle'); if (ti) setTimeout(() => ti.classList.add('out'), 1500);
         if (!IN.on && !calm && !$('.introskip')) setIntroBtn(true);   // pas d'entrée jouée cette fois : on peut la voir avec le bouton
       } });
     if (!hall) { endIntro(); return; }
-    if (!IN.on) hall.shift(SHIFT);
+    aimHall();
   });
 }
 // Avec un lien personnel : on salue l'invité par son prénom, il n'a pas à se chercher dans la liste.
@@ -466,7 +483,7 @@ function viewCour() {
     $('#view').innerHTML = `<div id="courSlot"></div><div id="tvl"></div><div id="tvr"></div><div class="tvx"><button data-act="tvfull" aria-label="Plein écran">⛶</button><button data-act="disco" id="discob" aria-label="Musique">🪩</button><button data-act="tvoff" aria-label="Quitter le grand écran">✕</button></div>`;
     paintTv(); mountCour(); paintCourBtns(); return;
   }
-  $('#view').innerHTML = `<div id="courSlot"><div class="courbtn"><button data-act="sky" id="skyb" aria-label="Lever les yeux vers le ciel">✨</button><button data-act="disco" id="discob" aria-label="Musique">🪩</button></div></div><div class="pad" id="courList"></div>`;
+  $('#view').innerHTML = `<div id="courSlot"><div class="courbtn"><button data-act="skyin" class="skyz" aria-label="Zoomer dans le ciel">+</button><button data-act="skyout" class="skyz" aria-label="Dézoomer">−</button><button data-act="sky" id="skyb" aria-label="Lever les yeux vers le ciel">✨</button><button data-act="disco" id="discob" aria-label="Musique">🪩</button></div></div><div class="pad" id="courList"></div>`;
   paintCourList(); mountCour(); paintCourBtns();
 }
 function paintTv() {
@@ -486,7 +503,7 @@ function setTv(on) {
   else { stopDisco(); try { if (tvWake) tvWake.release(); } catch (e) {} tvWake = null; try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {} }
   if ($('#top') && S.st) { paintChrome(); render(); }
 }
-function paintCourBtns() { const a = $('#skyb'), b = $('#discob'); if (a) a.classList.toggle('on', SKY.on); if (b) b.classList.toggle('on', DISCO.on); }
+function paintCourBtns() { const a = $('#skyb'), b = $('#discob'), cb = $('.courbtn'); if (cb) cb.classList.toggle('sky', SKY.on); if (a) a.classList.toggle('on', SKY.on); if (b) b.classList.toggle('on', DISCO.on); }
 function stopDisco() { if (!DISCO.on) return; DISCO.on = false; musicStop(); if (cour) cour.setDisco(false); paintCourBtns(); }
 async function mountCour() {
   if (cour && cour.isLost()) { cour.dispose(); if (courCanvas) courCanvas.remove(); cour = null; courCanvas = null; }
@@ -546,7 +563,7 @@ function paintCourList() {
   let fz = '';
   if (st.frozen) fz = 'Les scores sont figés. Rendez-vous au brunch pour le verdict.';
   else if (st.freeze_at) { const d = ts(st.freeze_at); if (!isNaN(d)) fz = `Les scores seront figés ${d.toLocaleDateString('fr-FR', { weekday: 'long' })} à ${d.getHours()}h${String(d.getMinutes()).padStart(2, '0')}.`; }
-  el.innerHTML = `<p class="mut">Glisse pour tourner autour de la cour, touche un pantin pour voir qui c'est. Plus le socle est haut, plus le score est élevé. Le premier porte la couronne, suivi de sa cour : chevalier, bouffon, valet. ✨ lève les yeux vers le ciel, 🪩 lance la musique.</p>
+  el.innerHTML = `<p class="mut">Glisse pour tourner autour de la cour, touche un pantin pour voir qui c'est. Plus le socle est haut, plus le score est élevé. Le premier porte la couronne, suivi de sa cour : chevalier, bouffon, valet. ✨ lève les yeux vers le vrai ciel d'hiver de Tharoiseau : glisse pour le parcourir, pince (ou molette, ou + et −) pour zoomer. 🪩 lance la musique.</p>
     ${missionCard(st)}${giftCard(st)}${qrHuntCard(st)}
     <div class="houses">${hs.map(h => `<div class="house" style="--hc:${h.c}">${h.e}<b>${h.tot}</b><span>${h.cnt ? h.cnt + ' joueur' + (h.cnt > 1 ? 's' : '') : 'vide'}<br>${esc(h.n)}${h.b ? `<br><em style="color:${h.b > 0 ? 'var(--ok)' : 'var(--ko)'}">${h.b > 0 ? '+' : ''}${h.b} de maison</em>` : ''}</span></div>`).join('')}</div>
     <p class="mut">Score d'une maison = moyenne des points de ses membres, plus les points de maison que David donne ou retire. ${esc(fz)}</p>
@@ -1096,7 +1113,12 @@ const ACT = {
   },
   want3d: () => { S.want3d = true; const w = $('#want3d'); if (w) w.remove(); mountCour(); },
   update: () => doUpdate(true),
-  sky: () => { if (!cour) return; SKY.on = !SKY.on; if (SKY.on) stopDisco(); cour.lookUp(SKY.on); paintCourBtns(); },
+  sky: () => {
+    if (!cour) return; SKY.on = !SKY.on; if (SKY.on) stopDisco(); cour.lookUp(SKY.on); paintCourBtns();
+    if (SKY.on && !SKY.told) { SKY.told = true; toast('Le ciel de Tharoiseau : glisse pour le parcourir, pince ou molette pour zoomer'); }
+  },
+  skyin: () => { if (cour && cour.zoom) cour.zoom(0.7); },
+  skyout: () => { if (cour && cour.zoom) cour.zoom(1.43); },
   disco: () => {
     if (!cour) return toast('La cour 3D n\'est pas chargée');
     if (DISCO.on) return stopDisco();
