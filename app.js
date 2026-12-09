@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '16';
+const V = '17';
 
 const HOUSES = [
   { n: 'La Chasse', e: '🦌', c: '#c8443a', d: 'Les compétiteurs. Un billard, un adversaire, et la nuit est réussie.' },
@@ -412,7 +412,7 @@ const todo = st => {
 };
 
 function shell() {
-  app.innerHTML = `<header class="top" id="top"></header><main><div class="pad" id="alerts" style="padding-bottom:0"></div><div id="view"></div></main>
+  app.innerHTML = `<header class="top" id="top" data-act="tab" data-t="cour" title="Retour à la cour"></header><main><div class="pad" id="alerts" style="padding-bottom:0"></div><div id="view"></div></main>
     <nav class="tabs" id="tabs"></nav>`;
 }
 function paintChrome() {
@@ -494,7 +494,7 @@ function paintTv() {
   L.innerHTML = `<h1>EVP</h1><p class="hook">${esc(HOOK)}</p>${hs.map((h, k) => `<div class="tvh" style="--hc:${h.c}"><i>${k + 1}</i><span>${h.e} ${esc(h.n)}</span><b>${h.tot}</b></div>`).join('')}
     <p class="mut">${esc(fz)}</p><div class="tvqr"><img src="qr-accueil.svg" alt=""><span>Pour jouer, vise ce code<br><b>${esc(gameLink().replace(/^https?:\/\//, '').replace(/\/$/, ''))}</b></span></div>`;
   R2.innerHTML = `<h3>👑 La cour</h3>${st.players.slice(0, 8).map((p, i) => `<div class="rank" style="--hc:${HOUSES[p.h].c}"><i>${i + 1}</i>${img(p.id)}<span>${esc(p.p)} ${HOUSES[p.h].e}${pilOf(p) ? ' ⛓️' : ''}</span><b>${+p.s}</b></div>`).join('')}
-    ${st.feed && st.feed.length ? `<h3 style="margin-top:2vh">📜 Gazette</h3>${st.feed.slice(0, 5).map(f => `<div class="log">${feedLine(f)} <span class="mut">· ${ago(f.at)}</span></div>`).join('')}` : ''}`;
+    ${gazette(st.feed, 4)}`;
 }
 let tvWake = null;
 function setTv(on) {
@@ -524,18 +524,26 @@ async function mountCour() {
 const houseTotals = st => HOUSES.map((h, i) => { const l = st.players.filter(p => p.h === i), avg = l.length ? Math.round(l.reduce((a, p) => a + p.s, 0) / l.length) : 0, b = (st.hb && +st.hb[i]) || 0; return { ...h, cnt: l.length, avg, b, tot: avg + b }; });
 const ts = x => new Date(typeof x === 'string' ? x.replace(/(\.\d{3})\d+/, '$1') : x);   // le château envoie 6 décimales de secondes, certains navigateurs n'en lisent que 3
 function ago(at) { const m = Math.max(0, Math.round((Date.now() - ts(at)) / 60000)); return m < 1 ? 'à l\'instant' : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} j`; }
+// La gazette se lit comme un journal : papier crème, encre, un titre, la date, des brèves séparées par un filet. Pas d'icône : une rubrique en petites capitales.
+const NEWS = { house: 'Maisons', gift: 'Largesses', mission: 'Mission', egg: 'Secret', ann: 'Annonce', pil: 'Pilori', qr: 'Parchemin', bet: 'Paris', betwin: 'Paris' };
 function feedLine(f) {
   const A = f.a ? esc(P(f.a).p) : 'Quelqu\'un', sg = f.d > 0 ? '+' + (+f.d) : String(+f.d);
-  if (f.k === 'house') { const h = HOUSES[f.h] || HOUSES[0]; return `<b style="color:${f.d > 0 ? 'var(--ok)' : 'var(--ko)'}">${sg}</b> pour ${h.e} <b>${esc(h.n)}</b> : ${esc(f.t)}`; }
-  if (f.k === 'gift') return `🎁 <b>${A}</b> offre ${+f.d} points à <b>${esc(P(f.b).p)}</b> : « ${esc(f.t)} »`;
-  if (f.k === 'mission') return `🕵️ <b>${A}</b> a réussi une mission secrète (${sg})`;
-  if (f.k === 'egg') return `✨ <b>${A}</b> a percé un secret du château (${sg})`;
-  if (f.k === 'ann') return `📣 <b>Annonce</b> : ${esc(f.t)}`;
-  if (f.k === 'pil') return `⛓️ <b>${A}</b> est mis au pilori : « ${esc(f.t)} »${f.d < 0 ? ` (${+f.d} points)` : ''}`;
-  if (f.k === 'bet') return `🎲 Les paris sont ouverts : « ${esc(f.t)} » (mise de ${+f.d} points, dans la cour)`;
-  if (f.k === 'betwin') return `🎲 Pari réglé. ${esc(f.t)}${f.d > 0 ? ` : ${+f.d} points pour chacun de ceux qui avaient vu juste` : ' : personne n\'avait vu juste, les mises sont rendues'}`;
-  if (f.k === 'qr') return `🗝️ <b>${A}</b> a déniché le parchemin n° ${esc(f.t)} en premier (${sg})`;
+  if (f.k === 'house') { const hh = HOUSES[f.h] || HOUSES[0]; return `<b class="${f.d > 0 ? 'up' : 'dn'}">${sg}</b> pour <b>${esc(hh.n)}</b> : ${esc(f.t)}`; }
+  if (f.k === 'gift') return `<b>${A}</b> offre ${+f.d} points à <b>${esc(P(f.b).p)}</b> : « ${esc(f.t)} »`;
+  if (f.k === 'mission') return `<b>${A}</b> a réussi une mission secrète (${sg})`;
+  if (f.k === 'egg') return `<b>${A}</b> a percé un secret du château (${sg})`;
+  if (f.k === 'ann') return esc(f.t);
+  if (f.k === 'pil') return `<b>${A}</b> est mis au pilori : « ${esc(f.t)} »${f.d < 0 ? ` (${+f.d} points)` : ''}`;
+  if (f.k === 'bet') return `Les paris sont ouverts : « ${esc(f.t)} » (mise de ${+f.d} points, dans la cour)`;
+  if (f.k === 'betwin') return `Pari réglé. ${esc(f.t)}${f.d > 0 ? ` : ${+f.d} points pour chacun de ceux qui avaient vu juste` : ' : personne n\'avait vu juste, les mises sont rendues'}`;
+  if (f.k === 'qr') return `<b>${A}</b> a déniché le parchemin n° ${esc(f.t)} en premier (${sg})`;
   return esc(f.k);
+}
+function gazette(feed, max) {
+  if (!feed || !feed.length) return '';
+  const date = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  return `<section class="gaz"><header><h3>La Gazette du Château</h3><p>Tharoiseau · ${esc(date)}</p></header>
+    ${feed.slice(0, max).map((f, i) => `<article${i ? '' : ' class="une"'}><span class="rub">${NEWS[f.k] || 'Brève'}</span><time>${ago(f.at)}</time><p>${feedLine(f)}</p></article>`).join('')}</section>`;
 }
 function missionCard(st) {
   const m = st.me.mission; if (!m || st.frozen) return '';
@@ -609,15 +617,13 @@ function betAdminCard(st) {
 // « Quoi faire maintenant ? » : trois pistes au plus, choisies d'après ce qu'il reste à jouer. Pour le joueur qui ouvre le jeu sans savoir par où commencer.
 function nextCard(st) {
   if (st.frozen) return '';
-  const me = st.me, L = [], go = (t, ic, txt) => L.push(`<button class="todo" data-act="tab" data-t="${t}"><i>${ic}</i><span>${txt}</span><b>›</b></button>`);
-  if (+me.quiz_left > 0) go('quiz', '❓', `<b>${+me.quiz_left} question${+me.quiz_left > 1 ? 's' : ''}</b> du quiz à jouer aujourd'hui : qui a répondu quoi ?`);
-  if (me.mission && me.mission.id) L.push(`<button class="todo" data-act="msopen"><i>🕵️</i><span>Ta <b>mission secrète</b> attend : jusqu'à 10 points</span><b>›</b></button>`);
-  go('photo', '📸', 'Une <b>photo de groupe</b> rapporte des points à chacun de ceux qui sont dessus');
-  if (+me.duels_left > 0) go('defi', '⚔️', `Lance un <b>défi</b> : fléchettes, cartes, bras de fer… (${+me.duels_left} possible${+me.duels_left > 1 ? 's' : ''} aujourd'hui)`);
-  const vl = 3 - (me.pv || []).length; if (vl > 0) go('galerie', '⭐', `Il te reste <b>${vl} voix</b> pour élire la photo du week-end`);
-  const ne = myEggs(st).length;
-  const secret = ne < 6 ? `<p class="mut" style="margin:.5em 0 0">🤫 Secrets du château : <b style="color:var(--gold)">${ne} sur 6</b> trouvés. Ils se cachent dans la cour et dans le ciel : lève les yeux, parcours, zoome, guette, frappe aux fenêtres, danse.</p>` : `<p class="mut" style="margin:.5em 0 0">🤫 Secrets du château : <b style="color:var(--gold)">6 sur 6</b>. Le château n'a plus rien à te cacher.</p>`;
-  return `<div class="card" id="nextcard"><h3>🧭 Quoi faire maintenant ?</h3>${L.slice(0, 3).join('')}${secret}</div>`;
+  const me = st.me, L = [], go = (t, txt) => L.push(`<button class="todo" data-act="tab" data-t="${t}">${txt}</button>`);
+  if (+me.quiz_left > 0) go('quiz', `Quiz : ${+me.quiz_left} question${+me.quiz_left > 1 ? 's' : ''}`);
+  if (me.mission && me.mission.id) L.push(`<button class="todo" data-act="msopen">Mission secrète</button>`);
+  go('photo', 'Photo de groupe');
+  if (+me.duels_left > 0) go('defi', 'Lancer un défi');
+  if ((me.pv || []).length < 3) go('galerie', 'Élire la photo du week-end');
+  return `<div class="todos" id="nextcard"><span class="lab">À faire</span>${L.slice(0, 3).join('')}<span class="sec">Secrets : ${myEggs(st).length} sur 6</span></div>`;
 }
 function paintCourList() {
   const el = $('#courList'); if (!el) return; const st = S.st;
@@ -625,12 +631,12 @@ function paintCourList() {
   let fz = '';
   if (st.frozen) fz = 'Les scores sont figés. Rendez-vous au brunch pour le verdict.';
   else if (st.freeze_at) { const d = ts(st.freeze_at); if (!isNaN(d)) fz = `Les scores seront figés ${d.toLocaleDateString('fr-FR', { weekday: 'long' })} à ${d.getHours()}h${String(d.getMinutes()).padStart(2, '0')}.`; }
-  el.innerHTML = `${betCards(st)}${nextCard(st)}<p class="mut">Glisse pour tourner autour de la cour, touche un pantin pour voir qui c'est. Plus le socle est haut, plus le score est élevé. Le premier porte la couronne, suivi de sa cour : chevalier, bouffon, valet. ✨ lève les yeux vers le vrai ciel d'hiver de Tharoiseau : glisse pour le parcourir, pince (ou molette, ou + et −) pour zoomer. 🪩 lance la musique.</p>
-    ${missionCard(st)}${giftCard(st)}${qrHuntCard(st)}
+  el.innerHTML = `${betCards(st)}
     <div class="houses">${hs.map(h => `<div class="house" style="--hc:${h.c}">${h.e}<b>${h.tot}</b><span>${h.cnt ? h.cnt + ' joueur' + (h.cnt > 1 ? 's' : '') : 'vide'}<br>${esc(h.n)}${h.b ? `<br><em style="color:${h.b > 0 ? 'var(--ok)' : 'var(--ko)'}">${h.b > 0 ? '+' : ''}${h.b} de maison</em>` : ''}</span></div>`).join('')}</div>
-    <p class="mut">Score d'une maison = moyenne des points de ses membres, plus les points de maison que David donne ou retire. ${esc(fz)}</p>
-    ${st.feed && st.feed.length ? `<div class="card"><h3>📜 Gazette du château</h3>${st.feed.map(f => `<div class="log">${feedLine(f)} <span class="mut">· ${ago(f.at)}</span></div>`).join('')}</div>` : ''}
+    ${nextCard(st)}${missionCard(st)}${giftCard(st)}${qrHuntCard(st)}
+    ${gazette(st.feed, 6)}
     ${st.players.map((p, i) => `<div class="rank ${p.id === st.me.id ? 'me' : ''}" style="--hc:${HOUSES[p.h].c}" data-act="card" data-id="${esc(p.id)}"><i>${i + 1}</i>${img(p.id)}<span>${esc(p.p)} ${HOUSES[p.h].e}${pilOf(p) ? ' ⛓️' : ''}${i < 4 && p.s > 0 ? `<small>${COUR[i]}</small>` : ''}</span><b>${+p.s}</b></div>`).join('')}
+    <p class="mut" style="margin-top:14px">Glisse pour tourner autour de la cour, touche un pantin pour voir qui c'est : plus le socle est haut, plus le score est élevé. Score d'une maison = moyenne des points de ses membres, plus les points de maison que David donne ou retire. ${esc(fz)}</p>
     <p></p><div class="row"><button class="btn sec sm" data-act="chgselfie">Refaire mon selfie</button><button class="btn sec sm" data-act="answers">Mes réponses</button><button class="btn sec sm" data-act="logout">Me déconnecter</button></div>
     <p></p><button class="btn sec sm" data-act="tvon">📺 Grand écran (télé, ordinateur)</button>`;
   const gi = $('#gfreason'); if (gi) gi.addEventListener('input', e => { GF.reason = e.target.value; });
@@ -835,7 +841,7 @@ async function viewAdmin() {
     <div class="card"><h3>Liens personnels</h3><p class="mut">Un lien par invité, à envoyer en message privé : il le reconnaît sans prénom à choisir et le reconnecte tout seul. Pour les autres, <a href="affiche.html" target="_blank" rel="noopener" style="color:var(--gold)">l'affiche QR à imprimer</a> mène à l'accueil commun.</p>
       <button class="btn sm" data-act="admlinks">Copier tous les messages (non inscrits)</button>
       ${(a.invites || []).map(v => `<div class="log"><b>${esc(v.p)}</b>${v.pris ? ' · ✓ inscrit' : ''}<br><button class="btn sm sec" data-act="admcopy" data-p="${esc(v.p)}" data-c="${esc(v.code)}">Copier le message</button> <a class="btn sm sec" href="https://wa.me/?text=${encodeURIComponent(INVITE_MSG(v.p, inviteLink(v.code)))}" target="_blank" rel="noopener">WhatsApp</a></div>`).join('')}</div>
-    <div class="card"><h3>Gazette (${(a.feed || []).length})</h3><p class="mut">Retirer une ligne l'efface de la gazette, sans changer les points.</p>${(a.feed || []).map(f => `<div class="log">${feedLine(f)} <button class="btn sm sec" data-act="adm" data-a="feed_hide" data-arg="${arg({ id: f.id })}">Retirer</button></div>`).join('') || '<p class="mut">Rien pour l\'instant.</p>'}</div>
+    <div class="card"><h3>Gazette (${(a.feed || []).length})</h3><p class="mut">Retirer une ligne l'efface de la gazette, sans changer les points.</p>${(a.feed || []).map(f => `<div class="log"><span class="mut">${NEWS[f.k] || 'Brève'} ·</span> ${feedLine(f)} <button class="btn sm sec" data-act="adm" data-a="feed_hide" data-arg="${arg({ id: f.id })}">Retirer</button></div>`).join('') || '<p class="mut">Rien pour l\'instant.</p>'}</div>
     <div class="card"><h3>Pas encore inscrits (${a.missing.length})</h3><p>${a.missing.map(esc).join(', ') || 'Tout le monde est là.'}</p>
       <div class="row"><input type="text" id="addname" maxlength="30" placeholder="Ajouter un invité (prénom)"><button class="btn sm" style="flex:0 0 auto" data-act="admadd">Ajouter</button></div></div>
     <div class="card"><h3>Défis à arbitrer (${a.disputes.length})</h3>${a.disputes.map(d => `<div class="log">${d.status === 'dispute' ? 'Désaccord' : 'Sans résultat depuis 3h'} : ${d.members.map(m => `${nm(m.id)} vote ${m.v ? nm(m.v) : 'rien'}`).join(' ; ')}<br>
@@ -1137,7 +1143,7 @@ const ACT = {
       toast(e.message); el.disabled = false;
     }
   },
-  tab: d => go(d.t),
+  tab: d => { const same = S.tab === d.t; go(d.t); if (same) window.scrollTo(0, 0); },
   card: d => playerCard(d.id),
   resume: async (d, el) => {
     el.disabled = true;

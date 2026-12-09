@@ -178,35 +178,33 @@ export function createCour(canvas, houses, onPick, onEgg) {
   let sr = 7919; const rs = () => { sr = (sr * 1664525 + 1013904223) >>> 0; return sr / 4294967296; };
   function lawnTex() {
     const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#d9dcd2'; g.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 4; i++) { g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(i * 64, 0, 32, 256); }                                 // passages de la tondeuse
-    for (let i = 0; i < 5200; i++) { const v = rs(); g.fillStyle = v < 0.5 ? `rgba(40,70,30,${0.1 + rs() * 0.22})` : `rgba(235,255,200,${0.06 + rs() * 0.16})`; g.fillRect(rs() * 256, rs() * 256, 1 + rs() * 2, 2 + rs() * 4); }
-    for (let i = 0; i < 26; i++) { const x = rs() * 256, y = rs() * 256, r = 14 + rs() * 30, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${rs() < 0.5 ? '30,55,25' : '225,235,170'},.2)`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(22, 22); t.anisotropy = 4; return t;
+    for (let i = 0; i < 26; i++) { const x = rs() * 256, y = rs() * 256, r = 14 + rs() * 30, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${rs() < 0.5 ? '30,55,25' : '225,235,170'},.13)`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(9, 9); return t;
   }
   function gravelTex() {
-    const S = Math.min(window.innerWidth, window.innerHeight) < 700 ? 512 : 1024, c = document.createElement('canvas');   // téléphone : image deux fois plus petite
+    const S = 512, c = document.createElement('canvas');
     const K = S / 1024; c.width = c.height = S; const g = c.getContext('2d'); g.fillStyle = '#e4e0d6'; g.fillRect(0, 0, S, S);
     for (let i = 0; i < 46000 * K * K; i++) { const v = rs(), k = v < 0.45 ? `120,104,84,${0.1 + rs() * 0.25}` : v < 0.9 ? `255,250,236,${0.12 + rs() * 0.3}` : `70,62,58,${0.15 + rs() * 0.25}`; g.fillStyle = `rgba(${k})`; const d = (1 + rs() * 2.4) * Math.max(0.7, K); g.fillRect(rs() * S, rs() * S, d, d * (0.7 + rs() * 0.6)); }
     for (let i = 0; i < 60; i++) { const x = rs() * S, y = rs() * S, r = (40 + rs() * 120) * K, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${rs() < 0.5 ? '90,78,60' : '255,246,224'},.13)`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
     // le bord : il se perd dans l'herbe au lieu de finir net (un masque dégradé, grignoté par endroits)
     g.globalCompositeOperation = 'destination-out';
     for (let i = 0; i < 70; i++) { const a = rs() * 6.2832, d = S * (0.455 + rs() * 0.03), x = S / 2 + Math.cos(a) * d, y = S / 2 + Math.sin(a) * d, r = S * (0.015 + rs() * 0.03), gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(0,0,0,.9)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
-    g.globalCompositeOperation = 'destination-in'; const mk = g.createRadialGradient(S / 2, S / 2, S * 0.43, S / 2, S / 2, S * 0.475); mk.addColorStop(0, 'rgba(0,0,0,1)'); mk.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = mk; g.fillRect(0, 0, S, S);
+    g.globalCompositeOperation = 'destination-in'; const mk = g.createRadialGradient(S / 2, S / 2, S * 0.445, S / 2, S / 2, S * 0.475); mk.addColorStop(0, 'rgba(0,0,0,1)'); mk.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = mk; g.fillRect(0, 0, S, S);
     g.globalCompositeOperation = 'source-over';
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   }
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 48), new THREE.MeshLambertMaterial({ color: 0x3b6137, map: lawnTex() }));
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 48), new THREE.MeshLambertMaterial({ color: 0x3b6137, map: lawnTex(), polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 }));   // la pelouse recule d'un cran dans la profondeur : rien de ce qui est posé dessus ne clignote
   ground.rotation.x = -Math.PI / 2; scene.add(ground);
-  const gravel = new THREE.Mesh(new THREE.CircleGeometry(20.5, 48), new THREE.MeshLambertMaterial({ color: 0x9a8a6c, map: gravelTex(), transparent: true, depthWrite: false }));
-  gravel.rotation.x = -Math.PI / 2; gravel.position.y = 0.01; gravel.renderOrder = -6; scene.add(gravel);
+  const gravel = new THREE.Mesh(new THREE.CircleGeometry(20.5, 48), new THREE.MeshLambertMaterial({ color: 0x9a8a6c, map: gravelTex(), alphaTest: 0.5 }));   // opaque, bord découpé : aucun mélange à calculer sur toute la cour
+  gravel.rotation.x = -Math.PI / 2; gravel.position.y = 0.02; scene.add(gravel);
   // Les ombres de contact : une tache douce, étirée à l'opposé du soleil couchant. Pas de carte d'ombres : la cour reste légère sur les petits téléphones.
   function blobTex() { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
     gr.addColorStop(0, 'rgba(12,8,22,.74)'); gr.addColorStop(0.35, 'rgba(12,8,22,.46)'); gr.addColorStop(0.7, 'rgba(12,8,22,.12)'); gr.addColorStop(1, 'rgba(12,8,22,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); }
-  const blobM = new THREE.MeshBasicMaterial({ map: blobTex(), transparent: true, depthWrite: false, fog: false }), blobG = new THREE.PlaneGeometry(1, 1); blobG.rotateX(-Math.PI / 2);
+  const blobM = new THREE.MeshBasicMaterial({ map: blobTex(), transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }), blobG = new THREE.PlaneGeometry(1, 1); blobG.rotateX(-Math.PI / 2);
   const SUNA = Math.atan2(14, -16);   // direction des ombres au sol (le soleil est devant à gauche)
   function blob(parent, x, z, w, len, op = 1) {
     const m = new THREE.Mesh(blobG, op === 1 ? blobM : Object.assign(blobM.clone(), { opacity: op })); m.rotation.y = SUNA; m.scale.set(w, 1, len);
-    m.position.set(x + Math.sin(SUNA) * len * 0.28, 0.03, z + Math.cos(SUNA) * len * 0.28); m.renderOrder = -5; parent.add(m); return m;
+    m.position.set(x + Math.sin(SUNA) * len * 0.28, 0.05, z + Math.cos(SUNA) * len * 0.28); m.renderOrder = -5; parent.add(m); return m;
   }
 
   // ---- Le ciel : le vrai ciel d'hiver au-dessus de Tharoiseau (47,5° nord) vers 1 h du matin à la mi-décembre. Orion est plein sud, au-dessus du château.
@@ -297,7 +295,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
     }
     g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; return t;
   }
-  const domeM = new THREE.ShaderMaterial({ uniforms: { map: { value: milkyTex() }, uO: { value: 0 } }, side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
+  const domeM = new THREE.ShaderMaterial({ uniforms: { map: { value: new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1) }, uO: { value: 0 } }, side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
     vertexShader: `varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `uniform sampler2D map; uniform float uO; varying vec3 vD;
       void main() {
@@ -309,6 +307,8 @@ export function createCour(canvas, houses, onPick, onEgg) {
         col += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;          // grain très fin, contre les paliers du dégradé
         gl_FragColor = vec4(col, uO);
       }` });
+  domeM.uniforms.map.value.needsUpdate = true; let milky = false; const paintMilky = () => { if (milky) return; milky = true; const old = domeM.uniforms.map.value; domeM.uniforms.map.value = milkyTex(); old.dispose(); need = Math.max(need, 3); };
+  setTimeout(() => (window.requestIdleCallback || (f => f()))(paintMilky, { timeout: 4000 }), 3500);
   const dome = new THREE.Mesh(new THREE.SphereGeometry(SKYR * 1.03, 40, 24), domeM); dome.frustumCulled = false; dome.renderOrder = -2; dome.visible = false; sky.add(dome);
   // Une étoile filante de temps en temps : les Géminides, dont le maximum tombe ce week-end là, partent d'un point proche de Castor.
   const RAD = new THREE.Vector3(-0.416, 0.892, -0.177), met = { t: 0, next: 7, dur: 1, len: 0.2, until: 0, a: new THREE.Vector3(), ax: new THREE.Vector3() };
@@ -336,8 +336,8 @@ export function createCour(canvas, houses, onPick, onEgg) {
   blob(scene, 0, -13.2, 34, 9, 0.9); blob(scene, 13.5, -12, 9, 9, 0.8); blob(scene, -12, -12.5, 9, 8, 0.7);
   for (const [x, z, w] of [[15.5, -11, 9], [18.5, -6, 6.5], [-18, -9, 7.5], [-20, -2, 5.5], [15.5, -6, 4], [-15.5, -6, 4]]) blob(scene, x, z, w, w * 1.5, 0.75);
   const poolT = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); for (let i = 0; i < 7; i++) { const x = 52 + i * 25.3, gr = g.createRadialGradient(x, 0, 0, x, 0, 50); gr.addColorStop(0, 'rgba(255,196,110,.5)'); gr.addColorStop(1, 'rgba(255,196,110,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 64); } return new THREE.CanvasTexture(c); })();
-  const pool = new THREE.Mesh(new THREE.PlaneGeometry(27, 7), new THREE.MeshBasicMaterial({ map: poolT, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, opacity: 0.55 }));
-  pool.rotation.x = -Math.PI / 2; pool.position.set(0, 0.04, -9.3); pool.renderOrder = -4; scene.add(pool);
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(27, 7), new THREE.MeshBasicMaterial({ map: poolT, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }));
+  pool.rotation.x = -Math.PI / 2; pool.position.set(0, 0.07, -9.3); pool.renderOrder = -4; scene.add(pool);
 
   // bannières des maisons, avec leur emblème
   const banners = houses.map((h, i) => {
@@ -613,7 +613,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
   canvas.addEventListener('wheel', e => { wake(); e.preventDefault(); if (orbit.sky) zoomSky(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * 0.004)); else orbit.r = Math.min(46, Math.max(9, orbit.r * (1 + e.deltaY * 0.001))); orbit.auto = false; }, { passive: false });
   const ray = new THREE.Raycaster(), v2 = new THREE.Vector2(), v3 = new THREE.Vector3();
   // Les étoiles de la ceinture proches d'un point de l'écran, de la plus proche à la plus lointaine : [distance en pixels, numéro].
-  const beltW = i => v3.fromArray(sPos, belt[i] * 3).add(sky.position);
+  const XAX = new THREE.Vector3(1, 0, 0), TILT = 0.75, starW = i => v3.fromArray(sPos, i * 3).applyAxisAngle(XAX, starP.rotation.x).add(sky.position), beltW = i => starW(belt[i]);
   function beltNear(cx, cy, tol) {
     const r = canvas.getBoundingClientRect(), mx = ((cx - r.left) / r.width) * 2 - 1, my = -((cy - r.top) / r.height) * 2 + 1, out = [];
     belt.forEach((st, i) => { beltW(i).project(cam); if (v3.z > 1) return; const d = Math.hypot((v3.x - mx) * r.width / 2, (v3.y - my) * r.height / 2); if (d < tol) out.push([d, i]); });
@@ -638,7 +638,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
     const near = beltNear(e.clientX, e.clientY, Math.max(34, r.height * 0.075));
     if (!near.length) {   // ailleurs dans le ciel : la Polaire, la nébuleuse (seulement de près), ou un vœu pendant qu'une étoile filante passe
       if (!orbit.sky || orbit.skyK < 0.9) return;
-      const tol = Math.max(30, r.height * 0.065), dist = i => { v3.fromArray(sPos, i * 3).add(sky.position).project(cam); return v3.z > 1 ? 1e9 : Math.hypot((v3.x - v2.x) * r.width / 2, (v3.y - v2.y) * r.height / 2); };
+      const tol = Math.max(30, r.height * 0.065), dist = i => { starW(i).project(cam); return v3.z > 1 ? 1e9 : Math.hypot((v3.x - v2.x) * r.width / 2, (v3.y - v2.y) * r.height / 2); };
       const k = dist(POL) < tol ? 'polaire' : (sk.fov < 24 && dist(NEB) < tol * 1.3) ? 'nebuleuse' : met.until > performance.now() ? 'voeu' : '';
       if (k) { if (k in found) found[k] = true; if (k === 'voeu') met.until = 0; oFlash = Math.max(oFlash, 0.5); wake(120); if (onEgg) onEgg(k); }
       return;
@@ -650,11 +650,14 @@ export function createCour(canvas, houses, onPick, onEgg) {
   }
 
   let need = 0;   // images encore à dessiner en mode économe (déclaré avant le premier calcul de taille)
+  let szW = 0, szH = 0, szR = 0, drawn = false;
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
+    const same = w === szW && h === szH && renderer.getPixelRatio() === szR; szW = w; szH = h; szR = renderer.getPixelRatio(); if (same) return;
     renderer.setSize(w, h, false); cam.aspect = w / h;
     orbit.rMin = w < h ? 1.12 : 0.9; cam.updateProjectionMatrix(); need = Math.max(need, 5);
     sk.f0 = Math.max(30, Math.min(46, h * 0.0805)); if (!orbit.sky) sk.fov = sk.fovT = sk.f0;
+    if (drawn) renderer.render(scene, cam);
   }
   const ro = new ResizeObserver(resize); ro.observe(canvas); resize();
   let lost = false, fontsDirty = false;
@@ -681,7 +684,8 @@ export function createCour(canvas, houses, onPick, onEgg) {
     orbit.dK += ((orbit.intro > 0 ? 1 : 0) - orbit.dK) * Math.min(1, dt * 2.2);
     // quand on lève les yeux, la vue revient vers Orion ; ensuite on tourne librement pour voir le reste du ciel
     if (orbit.thTo != null && !ptrs.size) { orbit.theta += (orbit.thTo - orbit.theta) * Math.min(1, dt * 3); if (Math.abs(orbit.theta - orbit.thTo) < 0.004) { orbit.theta = orbit.thTo; orbit.thTo = null; } }
-    const r = orbit.r * (orbit.rMin || 1), phi = orbit.phi, th = orbit.theta * (1 - 0.8 * orbit.dK), ks = orbit.skyK * orbit.skyK * (3 - 2 * orbit.skyK);
+    if (orbit.arr > 0.001) orbit.arr += (0 - orbit.arr) * Math.min(1, dt * 1.7);
+    const r = orbit.r * (orbit.rMin || 1) * (1 + 0.13 * (orbit.arr || 0)), phi = orbit.phi, th = orbit.theta * (1 - 0.8 * orbit.dK), ks = orbit.skyK * orbit.skyK * (3 - 2 * orbit.skyK);
     cam.position.set(orbit.tx + r * Math.sin(phi) * Math.sin(th), Math.max(0.6, orbit.ty + r * Math.cos(phi)), r * Math.sin(phi) * Math.cos(th));
     cam.lookAt(orbit.tx, orbit.ty, -2);
     if (ks > 0.001) {   // le regard quitte la cour pour le ciel : on fond la position, l'orientation et le champ
@@ -691,7 +695,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
       cam.quaternion.slerpQuaternions(qO, cam.quaternion.clone(), ks); cam.position.lerpVectors(pO, SKYP, ks);
     }
     const fv = 50 + (sk.fov - 50) * ks; if (Math.abs(fv - cam.fov) > 0.005) { cam.fov = fv; cam.updateProjectionMatrix(); }
-    sky.position.copy(cam.position);   // le ciel est à l'infini : il suit l'œil
+    sky.position.copy(cam.position); starP.rotation.x = -TILT * (1 - ks);   // le ciel est à l'infini : il suit l'œil
     // disco : fondu d'entrée et de sortie, tout est calé sur le tempo
     disco.k += ((disco.on ? 1 : 0) - disco.k) * Math.min(1, dt * 3);
     const K = disco.k, dOn = K > 0.01, b = disco.beat ? disco.beat() : t * 2, pulse = Math.pow(1 - (b % 1), 2.2);
@@ -759,7 +763,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
     // le ciel : plus on zoome, plus on voit d'étoiles faibles (comme aux jumelles) ; au crépuscule de la cour, seules les plus brillantes percent
     const pr = renderer.getPixelRatio(), ppd = (canvas.clientHeight || 400) / cam.fov, lz = Math.log2(ppd / 12);
     sU.uT.value = t; sU.uDeg.value = ppd * pr; sU.uVis.value = ks; sU.uA.value = pr * Math.max(0.8, Math.min(1.5, 0.86 + 0.17 * lz));
-    sU.uLim.value = 3.0 + ks * (Math.max(4.1, Math.min(7.0, 5.0 + 1.15 * lz)) - 3.0); sU.uFlash.value = Math.min(1, oFlash);
+    sU.uLim.value = 5.0 + ks * (Math.max(4.1, Math.min(7.0, 5.0 + 1.15 * lz)) - 5.0); sU.uFlash.value = Math.min(1, oFlash);
     belt.forEach((s, i) => { beltLv[i] += ((beltLit[i] ? 1 : hover === i ? 0.5 : 0) - beltLv[i]) * Math.min(1, dt * 7); }); sU.uBelt.value.set(beltLv[0], beltLv[1], beltLv[2]);
     domeM.uniforms.uO.value = ks; dome.visible = ks > 0.004;
     for (const k in found) fLv[k] += ((found[k] ? 1 : 0) - fLv[k]) * Math.min(1, dt * 5); sU.uPol.value = fLv.polaire; sU.uNeb.value = fLv.nebuleuse;
@@ -780,19 +784,19 @@ export function createCour(canvas, houses, onPick, onEgg) {
       if (met.a.y > 0.2 && v3.copy(met.a).applyAxisAngle(met.ax, met.len).y > 0.15) { met.t = met.dur; met.until = performance.now() + (met.dur + 1.4) * 1000; mLine.visible = true; } } if (met.t <= 0) met.next = 1;
     }
     if (oFlash > 0) oFlash = Math.max(0, oFlash - dt * 0.55);
-    renderer.render(scene, cam);
+    renderer.render(scene, cam); drawn = true;
   }
   return {
     update,
     setDisco(on, beat) { wake(90); disco.on = !!on; disco.beat = on ? beat : null; canvas.classList.toggle('disco', !!on); },
     lookUp(on) {   // lever les yeux : la vue se pose sur Orion ; ensuite on parcourt et on zoome librement
-      orbit.sky = on ? 1 : 0; orbit.intro = 0; canvas.style.touchAction = on ? 'none' : '';
+      orbit.sky = on ? 1 : 0; orbit.intro = 0; canvas.style.touchAction = on ? 'none' : ''; if (on) paintMilky();
       if (on) { orbit.auto = false; orbit.thTo = 0; sk.az = Math.atan2(Math.sin(sk.az), Math.cos(sk.az)); sk.azT = AZ0; sk.elT = EL0; sk.fovT = sk.f0; }
       wake(120);
     },
     zoom(f) { if (orbit.sky) { zoomSky(f); wake(60); } },
     // pour les essais : où se trouve un secret du ciel à l'écran, faire passer une étoile filante tout de suite, où en est le fantôme
-    secretAt(k) { const r = canvas.getBoundingClientRect(); v3.fromArray(sPos, (k === 'polaire' ? POL : NEB) * 3).add(sky.position).project(cam); return { x: r.left + (v3.x + 1) / 2 * r.width, y: r.top + (1 - v3.y) / 2 * r.height, front: v3.z < 1, lit: !!found[k] }; },
+    secretAt(k) { const r = canvas.getBoundingClientRect(); starW(k === 'polaire' ? POL : NEB).project(cam); return { x: r.left + (v3.x + 1) / 2 * r.width, y: r.top + (1 - v3.y) / 2 * r.height, front: v3.z < 1, lit: !!found[k] }; },
     meteor() { met.next = 0; met.t = 0; }, ghost() { return { on: gh.t > 0, knock: gh.knock }; },
     litWindow() { const r = canvas.getBoundingClientRect(); for (let j = 4; j < 20; j++) for (let i = 2; i < 22; i++) { v2.set(i / 12 - 1, 1 - j / 12); ray.setFromCamera(v2, cam); if (ray.intersectObjects([...puppets.values()].map(u => u.hit)).length) continue; const w = ray.intersectObject(chateau, true)[0]; if (w && w.object.material === litM) return { x: r.left + (v2.x + 1) / 2 * r.width, y: r.top + (1 - v2.y) / 2 * r.height }; } return null; },
     look(az, el) { if (orbit.sky) { sk.azT = az; sk.elT = el; wake(120); } },
@@ -801,7 +805,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
     stats() { return { n: pfN, ms: pfN ? Math.round(pfSum / pfN) : 0, slow: pfN ? Math.round(100 * pfSlow / pfN) : 0, ratio, eco, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },
     setActive(on) {
       if (on === active) return; active = on;
-      if (on) { resize(); last = 0; wake(90); const now = performance.now(); if (!disco.on && !orbit.sky && now - introAt > 90000) { introAt = now; orbit.intro = 2.1; orbit.skyK = 1; orbit.dK = 1; } raf = requestAnimationFrame(frame); }
+      if (on) { resize(); last = 0; wake(90); const now = performance.now(); if (introAt < 0) { introAt = now; orbit.arr = 1; } raf = requestAnimationFrame(frame); }
       else if (raf) cancelAnimationFrame(raf);
     },
     isLost: () => lost,
