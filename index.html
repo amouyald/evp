@@ -127,6 +127,13 @@ a.btn{text-decoration:none}
 .hpbox{width:100%;max-width:520px;margin:0 auto 8px}.hpbox>div{display:flex;gap:6px;margin-top:8px}.hpbox .btn{flex:1;padding:8px 0}
 .ranks{width:100%;max-width:520px;margin:0 auto}.ranks .rank{cursor:pointer}
 #alerts:empty{display:none}
+.crier{display:inline-block;width:1.7em;height:1.7em;vertical-align:-.45em}.avis>.crier{display:block;width:64px;height:64px;margin:6px auto 0}
+#gossip select{width:100%;background:var(--bg2);border:1px solid var(--line);color:var(--txt);border-radius:12px;padding:12px;font:inherit}
+#rules{position:fixed;top:0;right:0;bottom:0;left:0;z-index:30;margin:0;overflow-y:auto;background:rgba(5,8,16,.92);padding:18px 12px calc(18px + env(safe-area-inset-bottom))}
+#rules .gzin{max-width:460px;margin:0 auto;text-align:center}#rules .gzh h2{font-size:2rem}
+.rule{display:grid;grid-template-columns:58px minmax(0,1fr);gap:14px;align-items:center;text-align:left;padding:12px 0;border-top:1px solid rgba(43,26,11,.26)}.rule:first-of-type{border-top:0;margin-top:10px}
+.rule>div{opacity:0;transition:opacity .5s .2s}.rule.open>div{opacity:1}.rule.open .wax{transform:scale(.62) rotate(14deg);opacity:.45;pointer-events:none}
+#rulesok{margin-top:14px;transition:opacity .3s}
 /* la gazette : un parchemin entre deux rouleaux */
 .gz{position:relative;margin:18px -8px 0;color:#2b1a0b;font-family:Fondamento,'Cormorant Garamond',Georgia,serif}
 .gzroll{position:relative;z-index:2;display:block;width:100%;height:44px;padding:0;background:none;color:#4a3013}
@@ -296,6 +303,6 @@ html.intro .hero.stage canvas{touch-action:none}
 })();
 </script>
 <script nomodule>window.__evpFail && window.__evpFail('navigateur trop ancien (pas de modules)');</script>
-<script type="module" src="app.js?v=26"></script>
+<script type="module" src="app.js?v=27"></script>
 </body>
 </html>

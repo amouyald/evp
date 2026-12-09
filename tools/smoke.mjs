@@ -61,7 +61,7 @@ try {
     ok('page à gratter : sans 3D, « Entrer dans le château » mène à la liste des portraits', await r.locator('.pcard').count() === 8 && await r.locator('#scratch').count() === 0 && !(await r.evaluate(() => document.documentElement.classList.contains('intro'))));
     await ctx3.close();
     // déjà inscrit : ?gratter permet de revoir la page d'arrivée
-    const ctx4 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), u = await ctx4.newPage(); await ctx4.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111111'); localStorage.setItem('evp_intro', '1'); });
+    const ctx4 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), u = await ctx4.newPage(); await ctx4.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111111'); localStorage.setItem('evp_rules', '1'); localStorage.setItem('evp_intro', '1'); });
     await attach(u, db, { admin: false }, errs); await u.goto(URL0 + '?gratter'); await u.waitForSelector('#scratch', { timeout: 20000 }).catch(() => {});
     ok('page à gratter : ?gratter la montre de nouveau à un joueur déjà inscrit', await u.locator('#scratch').count() === 1);
     ok('page à gratter : aucune erreur dans ces cas', !errs.length && !db.unknown.length, errs.concat(db.unknown).join(' | '));
@@ -82,7 +82,7 @@ try {
   {
     const errs = [], db = makeDb(N), ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), p = await ctx.newPage();
     await ctx.addInitScript(() => {
-      localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111111'); window.__m = {};
+      localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111111'); localStorage.setItem('evp_rules', '1'); window.__m = {};
       new MutationObserver(() => { const n = performance.now(), m = window.__m; if (!m.view && document.querySelector('#btv')) m.view = n; if (!m.input && document.querySelector('#btin')) m.input = n; }).observe(document, { childList: true, subtree: true });
     });
     await attach(p, db, { admin: true }, errs); await p.goto(URL0); await p.waitForSelector('#tabs button', { timeout: 20000 });
@@ -147,10 +147,26 @@ try {
     ok('jeu : aucune erreur, aucun appel inconnu', !errs.length && !db.unknown.length, errs.concat(db.unknown).join(' | '));
     await ctx.close();
   }
+  // 2 bis. Les règles (une fois), le Crieur et les indiscrétions
+  {
+    const errs = [], db = makeDb(8), ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), p = await ctx.newPage();
+    await ctx.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111112'); });
+    await attach(p, db, { admin: true }, errs); await p.goto(URL0); await p.waitForSelector('#rules', { timeout: 20000 }).catch(() => {});
+    ok('règles : à la première entrée, six sceaux et un bouton qui attend', await p.locator('#rules .rule .wax').count() === 6 && await p.locator('#rulesok:disabled').count() === 1);
+    for (let i = 0; i < 6; i++) await p.locator('#rules .rule:not(.open) .wax').first().click();
+    ok('règles : tous les sceaux rompus, on peut entrer', await p.locator('#rules .rule.open').count() === 6 && await p.locator('#rulesok:disabled').count() === 0);
+    await p.click('#rulesok'); ok('règles : montrées une seule fois', await p.locator('#rules').count() === 0 && await p.evaluate(() => localStorage.getItem('evp_rules') === '1'));
+    await p.click('#tabs button[data-t="admin"]'); await p.waitForSelector('#gossip', { timeout: 8000 }).catch(() => {});
+    ok('Crieur : ses messages sont écrits dans sa voix', /Oyez, oyez ! À table !/.test(await p.locator('textarea[id^="cri"]').first().inputValue().catch(() => '')) && /Gontran/.test(await p.locator('textarea[id^="cri"]').first().inputValue().catch(() => '')));
+    await p.selectOption('#goswho', { index: 2 }); await p.fill('#gostxt', 'a déjà raté un train pour finir un dessert.'); await p.fill('#gossrc', 'sa sœur'); await p.click('[data-act="gosadd"]'); await p.waitForTimeout(500);
+    ok('indiscrétions : la phrase part au château avec sa source, la liste montre celles déjà gardées', (db.adm || []).some(a => a.p_action === 'gossip_add' && a.p_arg.source === 'sa sœur') && /baignoire/.test(await p.locator('#gossip').innerText()));
+    ok('règles, Crieur, indiscrétions : aucune erreur', !errs.length && !db.unknown.length, errs.concat(db.unknown).join(' | '));
+    await ctx.close();
+  }
   // 3. La répétition générale : six vrais joueurs, la cour complétée à 29 par des pantins inventés (…/?foule=29)
   {
     const errs = [], db = makeDb(6), ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), p = await ctx.newPage();
-    await ctx.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111111'); });
+    await ctx.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111111'); localStorage.setItem('evp_rules', '1'); });
     await attach(p, db, { admin: false }, errs); await p.goto(URL0 + '?foule=29'); await p.waitForSelector('#tabs button', { timeout: 20000 });
     await p.waitForFunction(() => /ms entre deux images/.test((document.querySelector('#foule') || {}).textContent || ''), null, { timeout: 45000 }).catch(() => {});
     const txt = await p.locator('#foule').innerText().catch(() => ''), st = await p.evaluate(() => { const c = window.__evp && window.__evp.cour; return c ? c.stats() : null; });

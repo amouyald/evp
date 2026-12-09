@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '26';
+const V = '27';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -528,7 +528,7 @@ function reveal(house, depart) {
     for (let k = 0; k < 60; k++) conf += `<i class="conf" style="left:${Math.random() * 100}%;background:${[h.c, '#e7c36a', '#fff'][k % 3]};animation-duration:${2 + Math.random() * 3}s;animation-delay:${Math.random() * 1.5}s"></i>`;
     el.innerHTML = `${conf}<p>${esc(R.prenom || '')}, tu rejoins</p><div class="em">${h.e}</div><h1>${esc(h.n)}</h1><p>${esc(h.d)}</p>
       <p class="mut">Tu démarres avec ${+depart} points.</p><button class="btn" style="max-width:320px">Entrer dans la cour</button>`;
-    el.querySelector('button').addEventListener('click', () => { el.remove(); });
+    el.querySelector('button').addEventListener('click', () => { el.remove(); setTimeout(() => rulesShow(false), 400); });
   };
   tick();
 }
@@ -742,10 +742,14 @@ function betAdminCard(st) {
     <label class="mut">Mise de chaque joueur</label><select id="bets"><option value="2">2 points</option><option value="3" selected>3 points</option><option value="5">5 points</option></select>
     <p></p><button class="btn sm" data-act="betnew">Ouvrir le pari</button></div>`;
 }
+// Le Crieur : Gontran, crieur du château. Tricorne, cloche, joues rouges, et un avis sur tout. Il signe les annonces dans la gazette et prête sa voix aux messages pour WhatsApp.
+const CRIER = '<svg class="crier" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="37" r="15" fill="#f1c9a5" stroke="#2b1a0b" stroke-width="2"/><circle cx="22" cy="40" r="4" fill="#e2574b" opacity=".7"/><circle cx="42" cy="40" r="4" fill="#e2574b" opacity=".7"/><circle cx="26" cy="33" r="1.8" fill="#2b1a0b"/><circle cx="38" cy="33" r="1.8" fill="#2b1a0b"/><path d="M21 28.5l6 2M43 28.5l-6 2" stroke="#2b1a0b" stroke-width="2" stroke-linecap="round"/><ellipse cx="32" cy="44" rx="5.5" ry="6" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.6"/><path d="M6 25c7-15 45-15 52 0l-7 2c-10-5-28-5-38 0z" fill="#1f2c4d" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><path d="M12 25c10-5.5 30-5.5 40 0" fill="none" stroke="#e7c36a" stroke-width="2.5"/><path d="M50 47c0-5.5 9-5.5 9 0v6h-9z" fill="#e7c36a" stroke="#2b1a0b" stroke-width="1.6" stroke-linejoin="round"/><circle cx="54.5" cy="55" r="1.8" fill="#2b1a0b"/><path d="M54.5 43v-3" stroke="#2b1a0b" stroke-width="2" stroke-linecap="round"/></svg>';
+const CRIER_END = ['Qu\'on se le dise.', 'Et que nul ne prétende ne pas avoir entendu.', 'J\'ai dit.', 'Le château a parlé.', 'Faites passer.', 'Les absents auront tort, comme d\'habitude.'];
+const crierVoice = (t, id) => `🔔 Oyez, oyez ! ${String(t).trim()}\n${CRIER_END[Math.abs(+id || 0) % CRIER_END.length]}\nGontran, crieur du château`;
 // La gazette : un parchemin qui se déroule sous les corporations, écrit à la plume. Tout ce qui se lit dans la cour y tient, en sections titrées :
 // « À ton nom » (ce qui t'attend, toi), « Avis » (annonces, paris ouverts), « Nouvelles » (les brèves : l'heure en marge, un filet entre deux) et « La cour » (les quatre premiers).
 // Pas d'icône, pas de mode d'emploi : une rubrique à l'encre rouge, une heure, une phrase.
-const NEWS = { house: 'Corporations', gift: 'Largesses', mission: 'Mission', egg: 'Secret', ann: 'Annonce', pil: 'Pilori', qr: 'Parchemin', bet: 'Paris', betwin: 'Paris' };
+const NEWS = { house: 'Corporations', gift: 'Largesses', mission: 'Mission', egg: 'Secret', ann: 'Le Crieur', gos: 'Indiscrétion', pil: 'Pilori', qr: 'Parchemin', bet: 'Paris', betwin: 'Paris' };
 const GZ = { open: false, user: false, all: false, head: false, last: +store.get('evp_gz') || 0, io: null };
 const h2m = x => { const d = ts(x); return isNaN(d) ? '' : d.getHours() + ' h ' + String(d.getMinutes()).padStart(2, '0'); };
 const nb = s => String(s).replace(/ ([:;!?»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');   // espaces insécables : jamais de « : » ni de « ? » seul en début de ligne
@@ -762,7 +766,8 @@ function feedLine(f) {
   if (f.k === 'gift') return `<b>${A}</b> offre ${pts(f.d)} à <b>${esc(P(f.b).p)}</b> : « ${esc(f.t)} »`;
   if (f.k === 'mission') return `<b>${A}</b> a réussi une mission secrète : ${pts(f.d)}`;
   if (f.k === 'egg') return `<b>${A}</b> a percé un secret du château : ${pts(f.d)}`;
-  if (f.k === 'ann') return esc(f.t);
+  if (f.k === 'ann') return `Oyez, oyez ! ${esc(f.t)}`;
+  if (f.k === 'gos') return f.a ? `C'était <b>${A}</b> : ${esc(f.t)}` : `On murmure que quelqu'un, ici, ${esc(f.t)} Qui ?`;
   if (f.k === 'pil') return `<b>${A}</b> est mis au pilori : « ${esc(f.t)} »${f.d < 0 ? `, amende de ${pts(Math.abs(f.d))}` : ''}`;
   if (f.k === 'bet') return `Les paris sont ouverts : « ${esc(f.t)} »`;
   if (f.k === 'betwin') return `Pari réglé. ${esc(f.t)}${f.d > 0 ? ` : ${pts(f.d)} pour chacun de ceux qui avaient vu juste` : ' : personne n\'avait vu juste, les mises sont rendues'}`;
@@ -813,7 +818,7 @@ function gazette(st, o = {}) {
   const A = [], annNew = !tv && st.ann && String(store.get('evp_ann')) !== String(st.ann.id);
   if (!tv) {
     if (st.cer && CER.hidden) A.push(`<div class="avis">${gzRow('Cérémonie', 'en cours')}${gzBtn('data-act="cershow"', 'Y retourner')}</div>`);
-    if (annNew) A.push(`<div class="avis">${gzRow('Annonce', h2m(st.ann.at))}<p class="big">${nb(esc(st.ann.t))}</p>${gzBtn(`data-act="annok" data-id="${esc(st.ann.id)}"`, 'Vu')}</div>`);
+    if (annNew) A.push(`<div class="avis">${gzRow('Le Crieur', h2m(st.ann.at))}${CRIER}<p class="big">Oyez, oyez ! ${nb(esc(st.ann.t))}</p>${gzBtn(`data-act="annok" data-id="${esc(st.ann.id)}"`, 'Vu')}</div>`);
     if (st.bt) A.push(`<div class="avis">${gzRow('Blind test', 'en cours')}<p class="big">${nb(esc(st.bt.name))}</p>${gzBtn('data-act="tab" data-t="bt"', 'Venir jouer')}</div>`);
     for (const b of (st.bets || [])) if ((b.st === 'open' && !st.frozen) || b.st === 'closed') A.push(betBox(b));
   }
@@ -870,8 +875,21 @@ function playerCard(id) {
   sheet(`<div class="face big" style="--hc:${h.c}">${img(id)}</div><h2>${esc(p.p)}</h2><span class="chip" style="--hc:${h.c}">${esc(h.n)}</span><p>${rank <= 4 && p.s > 0 ? COUR[rank - 1].replace(/^\S+\s/, '') + ' · ' : ''}${pts(p.s)} · ${rank}ᵉ sur ${S.st.players.length}</p>
     ${jail ? `<p style="color:var(--ko);max-width:420px;text-align:center">Au pilori jusqu'à ${h2m(jail.u)} : « ${esc(jail.r)} »${jail.f ? ` · amende de ${pts(jail.f)}` : ''}</p>${me ? '' : `<button class="btn" style="max-width:300px;flex:0 0 auto" data-act="tomato" data-id="${esc(id)}">Lancer une tomate</button><p class="mut" id="tomn">${jail.tom ? `${+jail.tom} tomate${jail.tom > 1 ? 's' : ''} reçue${jail.tom > 1 ? 's' : ''}` : ''}</p>`}${S.st.me.admin ? `<button class="btn sm" style="width:auto;flex:0 0 auto" data-act="pilfree" data-id="${esc(id)}">Libérer</button>` : ''}` : ''}
     ${(p.it || []).length ? `<p style="max-width:420px;text-align:center">Porte ${p.it.map(lootName).join(', ')}.</p>` : ''}
-    ${me ? `<p class="mut">Secrets : ${myEggs(S.st).length} sur 6${q ? ` · Parchemins : ${+q.n} sur ${+q.tot}` : ''}</p><button class="btn sm" data-act="ranks">Le classement</button>
+    ${me ? `<p class="mut">Secrets : ${myEggs(S.st).length} sur 6${q ? ` · Parchemins : ${+q.n} sur ${+q.tot}` : ''}</p><button class="btn sm" data-act="ranks">Le classement</button> <button class="btn sm sec" data-act="rules">Les règles</button>
       <div class="row" id="account"><button class="btn sec sm" data-act="chgselfie">Refaire mon selfie</button><button class="btn sec sm" data-act="answers">Mes réponses</button><button class="btn sec sm" data-act="logout">Me déconnecter</button></div>` : ''}`);
+}
+// Les règles du château : six sceaux, une règle sous chacun. Montré une fois, après l'entrée dans le jeu ; on le retrouve dans sa fiche.
+function rulesShow(force) {
+  if (!S.st || (!force && store.get('evp_rules'))) return; if ($('#rules')) return;
+  let fz = 'dimanche'; if (S.st.freeze_at) { const d = ts(S.st.freeze_at); if (!isNaN(d)) fz = `${d.toLocaleDateString('fr-FR', { weekday: 'long' })} à ${h2m(d)}`; }
+  const R = [['Ta corporation', 'Son score est la moyenne de ses membres. Chaque point que tu gagnes la fait monter.'], ['Les rencontres', 'Une photo à trois ou quatre : 5 points par personne avec qui tu n\'avais jamais posé.'],
+    ['Les devinettes', 'Quiz et missions : devine qui a répondu quoi. Juste, tu gagnes. Faux, tu perds 2 points.'], ['Les défis', 'Défie qui tu veux, à ce que tu veux. Chacun mise, le gagnant rafle la cagnotte.'],
+    ['Les trésors', 'Des parchemins sont cachés dans le château. Le premier qui en scanne un porte son objet dans la cour. Le ciel aussi a ses secrets.'], ['Le verdict', `Les scores se figent ${fz}. Les coups bas sont permis, le pilori aussi.`]];
+  const el = document.createElement('div'); el.id = 'rules'; el.className = 'gz open';
+  el.innerHTML = `<div class="gzin"><header class="gzh"><h2>Les règles du château</h2><p>six sceaux à rompre</p></header>
+    ${R.map((r, i) => `<div class="rule" data-i="${i}"><button class="wax" data-act="rule" aria-label="Rompre le sceau ${ROM[i] || i + 1}">${['I', 'II', 'III', 'IV', 'V', 'VI'][i]}</button><div><span class="rub">${r[0]}</span><p>${nb(r[1])}</p></div></div>`).join('')}
+    <button class="gzb" data-act="rulesok" id="rulesok" disabled>Entrer dans la cour</button></div>`;
+  document.body.appendChild(el);
 }
 function closeModal() { document.querySelectorAll('.modal').forEach(m => { const b = m.querySelector(':scope > button.btn.sec'); if (b) b.click(); else m.remove(); }); }
 const MODAL_X = `<button class="btn sec" style="max-width:240px;flex:0 0 auto">Fermer</button>`;
@@ -974,10 +992,22 @@ async function viewGalerie(append) {
 // ----------------------------------------------------------------- admin
 let AD = null, CR = null, QA = null, CE = null;
 const ANN = ['Blind test dans 10 minutes au salon', 'À table !', 'Photo de groupe dans la cour dans 5 minutes', 'Le brunch est servi'];
+// Indiscrétions : ce que des informateurs (présents ou non) ont confié à l'admin sur un joueur. La source n'est montrée qu'ici.
+// Deux temps : en devinette dans la gazette (« On murmure que quelqu'un, ici, … Qui ? »), puis la révélation avec le prénom.
+function gossipCard(a) {
+  const G = a.gossip || [], name = id => { const p = a.players.find(x => x.id === id); return p ? p.p : '?'; };
+  return `<div class="card" id="gossip"><h3>Indiscrétions (${G.length})</h3><p class="mut">Une phrase qui commence par un verbe, comme « a déjà dormi dans une baignoire. » La source reste ici.</p>
+    <select id="goswho"><option value="">Qui est concerné ?</option>${a.players.map(p => `<option value="${esc(p.id)}">${esc(p.p)}</option>`).join('')}</select>
+    <input type="text" id="gostxt" maxlength="200" placeholder="a déjà…" style="margin:8px 0"><input type="text" id="gossrc" maxlength="60" placeholder="Source (pour toi seul)">
+    <p></p><button class="btn sm" data-act="gosadd">Garder</button>
+    ${G.map(g => `<div class="log"><b>${esc(name(g.who))}</b> ${esc(g.t)}${g.src ? ` <span class="mut">· ${esc(g.src)}</span>` : ''}<p></p>
+      ${g.out ? '<span class="mut">Révélée</span>' : `${g.riddle ? '<span class="mut">Devinette publiée</span> ' : `<button class="btn sm" data-act="adm" data-a="gossip_riddle" data-arg="${esc(JSON.stringify({ id: g.id }))}">En devinette</button> `}<button class="btn sm sec" data-act="adm" data-a="gossip_out" data-arg="${esc(JSON.stringify({ id: g.id }))}">Révéler qui c'est</button>`}
+      <button class="btn sm sec" data-act="adm" data-a="gossip_del" data-arg="${esc(JSON.stringify({ id: g.id }))}">Supprimer</button></div>`).join('')}</div>`;
+}
 function crierCard(C) {
   if (!C) return '';
-  return `<div class="card ${C.todo.length ? 'alert' : ''}"><h3>📣 Le Crieur (${C.todo.length})</h3><p class="mut">Les nouvelles qui méritent un message dans le groupe WhatsApp. Relis, corrige si tu veux, puis « WhatsApp » : le message s'ouvre tout prêt avec le lien du jeu, tu choisis le groupe et tu envoies.</p>
-    ${C.todo.map(m => `<div class="log"><textarea rows="3" id="cri${+m.id}">${esc(m.t)}</textarea><div class="row" style="margin-top:6px"><button class="btn sm" data-act="criwa" data-id="${+m.id}">WhatsApp</button><button class="btn sm sec" data-act="cricopy" data-id="${+m.id}">Copier</button><button class="btn sm sec" data-act="cri" data-a="skip" data-id="${+m.id}">Ignorer</button></div><span class="mut">${ago(m.at)}</span></div>`).join('') || '<p class="mut">Rien à crier pour l\'instant.</p>'}
+  return `<div class="card ${C.todo.length ? 'alert' : ''}"><h3>${CRIER} Gontran, le Crieur (${C.todo.length})</h3><p class="mut">Ses messages pour le groupe WhatsApp, déjà dans sa voix. Corrige si tu veux, puis « WhatsApp ».</p>
+    ${C.todo.map(m => `<div class="log"><textarea rows="4" id="cri${+m.id}">${esc(crierVoice(m.t, m.id))}</textarea><div class="row" style="margin-top:6px"><button class="btn sm" data-act="criwa" data-id="${+m.id}">WhatsApp</button><button class="btn sm sec" data-act="cricopy" data-id="${+m.id}">Copier</button><button class="btn sm sec" data-act="cri" data-a="skip" data-id="${+m.id}">Ignorer</button></div><span class="mut">${ago(m.at)}</span></div>`).join('') || '<p class="mut">Rien à crier pour l\'instant.</p>'}
     <h3 style="margin-top:12px">Faire une annonce</h3><p class="mut">Elle s'affiche en bandeau dans le jeu de chacun et dans la gazette, puis arrive ici, prête pour WhatsApp.</p>
     <div class="chips">${ANN.map((t, i) => `<button data-act="annpre" data-i="${i}">${esc(t)}</button>`).join('')}</div>
     <div class="row"><input type="text" id="anntxt" maxlength="280" placeholder="Ton annonce"><button class="btn sm" style="flex:0 0 auto" data-act="anngo">Publier</button></div>
@@ -1058,6 +1088,7 @@ async function viewAdmin() {
   const idOf = new Map(a.players.map(p => [p.p, p.id])), pilBtn = (id, name, why) => pilOf(P(id)) ? `<button class="btn sm" data-act="pilfree" data-id="${esc(id)}">Libérer du pilori</button>` : `<button class="btn sm sec" data-act="pilopen" data-id="${esc(id)}" data-p="${esc(name)}" data-why="${esc(why || '')}">⛓️ Pilori</button>`;
   $('#view').innerHTML = `<div class="pad" id="admroot"><h2>Admin</h2>
     ${crierCard(CR)}
+    ${gossipCard(a)}
     <div class="card"><b>Scores ${a.frozen ? 'figés' : 'ouverts'}</b> · figeage automatique : ${esc(auto)}<p></p>
       <button class="btn sm" data-act="adm" data-a="freeze" data-arg="${arg({ on: !a.frozen })}">${a.frozen ? 'Rouvrir le jeu' : 'Figer les scores maintenant'}</button>
       <button class="btn sm sec" data-act="admphotos">Télécharger toutes les photos (un fichier zip)</button><p></p>
@@ -1392,6 +1423,9 @@ const ACT = {
     if (cour && cour.tomato) cour.tomato(d.id); const m = document.querySelector('.modal'); if (m) m.classList.add('peek');
     try { const r = await call('tomato', { p_player: d.id }); const e = $('#tomn'); if (e && r.tom) e.textContent = `${+r.tom} tomate${r.tom > 1 ? 's' : ''} reçue${r.tom > 1 ? 's' : ''}`; } catch (e) { toast(e.message); }
   },
+  rule: (d, el) => { const r = el.closest('.rule'); if (r) r.classList.add('open'); if (!document.querySelector('#rules .rule:not(.open)')) { const b = $('#rulesok'); if (b) b.disabled = false; } },
+  rules: () => { document.querySelectorAll('.modal').forEach(m => m.remove()); rulesShow(true); },
+  rulesok: () => { store.set('evp_rules', '1'); const r = $('#rules'); if (r) r.remove(); },
   gzroll: () => { GZ.user = true; gzSet(!GZ.open); },
   gzmore: () => { GZ.all = true; paintCourList(); },
   msseal: (d, el) => {   // le sceau se rompt, la mission se lit
@@ -1568,6 +1602,7 @@ const ACT = {
   full: async d => { try { const r = await call('photo_full', { p_photo: d.id }, 45000); const s = okImg(r && r.img); if (s) modal(`<img class="full" src="${s}" alt="">`); } catch (e) { toast(e.message); } },
   gamore: () => viewGalerie(true),
   garefresh: () => { GA.loaded = false; viewGalerie(); },
+  gosadd: () => { const who = ($('#goswho') || {}).value, t = (($('#gostxt') || {}).value || '').trim(); if (!who || t.length < 3) return toast('Choisis la personne et écris la phrase'); return ACT.adm({ a: 'gossip_add', arg: JSON.stringify({ player: who, txt: t, source: ($('#gossrc') || {}).value || '' }) }); },
   adm: async d => { try { await call('admin_action', { p_action: d.a, p_arg: JSON.parse(d.arg || '{}') }); toast('Fait'); await refresh(true).catch(() => {}); if (S.tab === 'admin') viewAdmin(); } catch (e) { toast(e.message); } },
   admhp: d => { const why = (($('#hpreason') || {}).value || '').trim(); if (why.length < 3) return toast('Donne un motif (3 caractères au moins)'); return ACT.adm({ a: 'house_points', arg: JSON.stringify({ house: +d.h, delta: +d.d, reason: why }) }); },
   admhealthclear: async () => { if (!confirm('Effacer le journal des erreurs des téléphones ?')) return; try { await call('admin_health', { p_clear: true }); viewAdmin(); } catch (e) { toast(e.message); } },
@@ -1600,7 +1635,7 @@ Object.assign(ACT, BTACT);
 // Verrou anti double clic : tant qu'une action est en route vers le château, et un court instant après le réaffichage,
 // les autres actions qui changent quelque chose sont ignorées (un second toucher ne tombe plus sur le bouton apparu sous le doigt). La navigation reste libre.
 const LOCKED = new Set(['betpick', 'betnew', 'betclose', 'betwin', 'betvoid', 'login', 'register', 'selfok', 'resume', 'anssave', 'msguess', 'gfsend', 'photoyes', 'photono', 'phsend', 'qzans', 'dfsend', 'duelyes', 'duelno', 'votego', 'vph',
-  'adm', 'admhp', 'hpgive', 'admadd', 'admreset', 'admpin', 'admdel', 'cri', 'criwa', 'anngo', 'pilgo', 'pilfree', 'qron', 'cerset', 'cerstart']);
+  'adm', 'admhp', 'hpgive', 'gosadd', 'admadd', 'admreset', 'admpin', 'admdel', 'cri', 'criwa', 'anngo', 'pilgo', 'pilfree', 'qron', 'cerset', 'cerstart']);
 const LK = { n: 0, until: 0, timer: 0 };
 function unlock(quick) { LK.n = 0; LK.until = quick ? 0 : performance.now() + 450; clearTimeout(LK.timer); document.body.classList.remove('busy'); document.querySelectorAll('.wait').forEach(x => x.classList.remove('wait')); }
 document.addEventListener('click', e => {
@@ -1673,6 +1708,7 @@ async function enter(token) {
   shell(); cerSync(); paintChrome(); render(); debugPanel();   // le jeu s'affiche dès que le château a répondu ; les têtes et la 3D suivent
   syncFaces(S.st);
   claimQr();
+  if (!S.tv) setTimeout(() => { if (S.token && $('#top') && !document.querySelector('.modal,.reveal,#cer')) rulesShow(false); }, 1200);
 }
 function poll() {
   if (!S.token || !S.st || document.hidden) return;
