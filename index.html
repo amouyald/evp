@@ -56,7 +56,8 @@ nav.tabs .dot{position:absolute;top:5px;right:calc(50% - 20px);background:var(--
 #cour{width:100%;height:var(--courh,56vh);min-height:320px;display:block;touch-action:pan-y;background:linear-gradient(#141a3c 0%,#4a3566 38%,#c7734f 62%,#f0b068 72%,#2c4a2c 73%)}
 .houses{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .house{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;border-radius:12px;padding:10px 4px 9px;background:var(--card);border-top:4px solid var(--hc)}
-.house svg{width:22px;height:24px;display:block}
+.emb{display:inline-block;width:1.5em;height:1.5em;vertical-align:-.35em;background:#f3ecdc;border-radius:50%;box-shadow:0 0 0 1.5px #e7c36a}.house .emb{width:34px;height:34px;display:block;margin-bottom:2px}.reveal .em .emb,#cer .em .emb{width:1em;height:1em;vertical-align:middle}
+.modal.peek{background:rgba(5,8,16,.35);justify-content:flex-end;transition:background .3s}.modal.peek>*:not(.btn):not(#tomn){display:none}
 .house b{font-weight:700;font-size:1.5rem;line-height:1.1}.house.lead b{color:var(--gold)}
 .house span{font-size:.75rem;color:#dfe4ef;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rank{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}
@@ -243,7 +244,7 @@ body.tv #cour{position:fixed;top:0;left:0;width:100vw;height:100vh;min-height:0}
 #sheet .btn.sec{color:#0d1424;border-color:#999}
 .qsheet{display:grid;grid-template-columns:repeat(2,1fr);max-width:190mm;margin:12px auto 0}
 .qcard{border:1px dashed #888;padding:3mm 5mm;text-align:center;break-inside:avoid;page-break-inside:avoid;display:flex;flex-direction:column;align-items:center;gap:1.2mm}
-.qcard b{font-size:16pt;letter-spacing:.1em;color:#b98f35;line-height:1}.qcard i{font-size:11pt;line-height:1.1}.qcard svg{width:36mm;height:36mm}.qcard span{font-size:8.5pt;line-height:1.25;max-width:66mm}
+.qcard b{font-size:16pt;letter-spacing:.1em;color:#b98f35;line-height:1}.qcard i{font-size:11pt;line-height:1.1}.qcard svg{width:30mm;height:30mm}.qcard .qobj{width:52mm;height:52mm;object-fit:contain}.qcard span{font-size:8.5pt;line-height:1.25;max-width:66mm}
 @page{margin:10mm}
 @media print{html,body{height:auto!important;background:#fff!important}body>*:not(#sheet){display:none!important}#sheet{position:static;padding:0;overflow:visible}.qsheet{margin-top:0}.noprint{display:none!important}}
 html.intro,html.intro body{overflow:hidden}
@@ -295,6 +296,6 @@ html.intro .hero.stage canvas{touch-action:none}
 })();
 </script>
 <script nomodule>window.__evpFail && window.__evpFail('navigateur trop ancien (pas de modules)');</script>
-<script type="module" src="app.js?v=25"></script>
+<script type="module" src="app.js?v=26"></script>
 </body>
 </html>

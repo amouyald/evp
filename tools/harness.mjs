@@ -55,7 +55,7 @@ function rpcFor(db, { admin }) {
     crier: () => ({ todo: [{ id: 1, t: 'À table !', at: iso(-60000) }], done: [] }),
     qr_admin: () => ({ on: false, items: [] }),
     ceremony: () => ({ step: 0, n: 0, steps: [], frozen: false }),
-    house_points: a => { (db.hp = db.hp || []).push(a); return { ok: true }; }, client_log: () => ({ ok: true }), claim_qr: () => ({ ok: true }),
+    tomato: () => ({ ok: true, tom: 1 }), house_points: a => { (db.hp = db.hp || []).push(a); return { ok: true }; }, client_log: () => ({ ok: true }), claim_qr: () => ({ ok: true }),
   };
 }
 export async function attach(page, db, opt, errs) {
