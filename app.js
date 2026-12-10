@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '59';
+const V = '60';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -84,6 +84,7 @@ const INV = { code: store.get('evp_code'), p: null, pris: false, role: 'joueur' 
 })();
 const inWalls = () => !S.st || S.st.me.in !== false;   // dans les murs (un château d'avant la présence ne dit rien : on y est)
 const isPlebe = () => !!(S.st && S.st.me.role === 'plebe');
+const BLIND = () => store.get('evp_blind') !== '0';   // Admin : les billets du confessionnal restent scellés tant que l'admin ne demande pas à les lire (il joue aussi)
 async function pontLevis() {
   const c = store.get('evp_pont'); if (!c || !S.st) return;
   if (inWalls() || isPlebe()) { store.set('evp_pont', null); return; }
@@ -1225,7 +1226,7 @@ function gossipTab(a) {
   const by = new Map(); asks.forEach(x => { if (!by.has(x.inf)) by.set(x.inf, []); by.get(x.inf).push(x); });
   const cnt = k => asks.filter(x => x.st === k).length, ST = { todo: 'À envoyer', sent: 'En attente', done: 'Reçue', none: 'Rien' };
   const has = new Set(G.map(g => String(g.p || name(g.who)).toLowerCase())), bare = guests.filter(n => !has.has(n.toLowerCase()));
-  const cell = x => x.st === 'done' ? `<span>${esc(((a.gossip || []).find(g => g.id === x.g) || {}).t || 'reçue')}</span>`
+  const cell = x => x.st === 'done' ? `<span>${BLIND() ? 'billet scellé' : esc(((a.gossip || []).find(g => g.id === x.g) || {}).t || 'reçue')}</span>`
     : x.st === 'none' ? `<button class="btn sm sec" data-act="adm" data-a="ask_set" data-arg="${arg({ id: x.id, status: 'todo' })}">Rouvrir</button>`
     : `<input type="text" id="ans${+x.id}" maxlength="200" placeholder="a déjà…"><button class="btn sm" data-act="askkeep" data-id="${+x.id}">Garder</button> <button class="btn sm sec" data-act="adm" data-a="ask_set" data-arg="${arg({ id: x.id, status: 'none' })}">Rien</button> <button class="btn sm sec" data-act="adm" data-a="ask_del" data-arg="${arg({ id: x.id })}">×</button>`;
   const groups = [...by.entries()].map(([inf, L], i) => { const left = L.filter(x => x.st === 'todo').length;
@@ -1235,7 +1236,7 @@ function gossipTab(a) {
       <table class="askt">${L.map(x => `<tr class="st-${esc(x.st)}"><td>sur <b>${esc(x.p)}</b></td><td>${ST[x.st] || ''}</td><td>${cell(x)}</td></tr>`).join('')}</table></div>`; }).join('');
   const wait = (a.gossip || []).filter(g => g.st === 'pending');
   const queue = wait.length ? `<div class="card alert" id="gqueue"><h3>Billets à approuver (${wait.length})</h3>${wait.map(g => `<div class="log"><b>${esc(g.src || '?')}</b> sur <b>${esc(g.p || '')}</b>
-      ${g.t == null ? '<p class="mut">Sous scellé : ce billet te concerne.</p>' : `<input type="text" id="gq${+g.id}" maxlength="200" value="${esc(g.t)}" style="margin:6px 0"><button class="btn sm" data-act="gosok" data-id="${+g.id}">Approuver</button> <button class="btn sm sec" data-act="adm" data-a="gossip_no" data-arg="${arg({ id: g.id })}">Refuser</button>`}</div>`).join('')}</div>` : '';
+      ${g.t == null ? '<p class="mut">Sous scellé : ce billet te concerne.</p>' : `${BLIND() ? `<p class="mut">Billet scellé.</p><input type="hidden" id="gq${+g.id}" value="${esc(g.t)}">` : `<input type="text" id="gq${+g.id}" maxlength="200" value="${esc(g.t)}" style="margin:6px 0">`}<button class="btn sm" data-act="gosok" data-id="${+g.id}">Approuver</button> <button class="btn sm sec" data-act="adm" data-a="gossip_no" data-arg="${arg({ id: g.id })}">Refuser</button>`}</div>`).join('')}</div>` : '';
   const ru = S.st.rumor && S.st.rumor.st === 'open' ? S.st.rumor : null;
   const rumCard = ru ? `<div class="card alert"><h3>Rumeur en cours</h3><p>« ${esc(ru.t)} » · ${+ru.n} votes · fin à ${esc(h2m(ru.ends))}</p><button class="btn sm" data-act="rumadm" data-a="stop">Clore maintenant</button> <button class="btn sm sec" data-act="rumadm" data-a="void">Annuler sans résultat</button></div>` : '';
   return `${rumCard}${queue}<div class="card" id="asks"><h3>Récolte (${asks.length})</h3><p class="mut">À envoyer ${cnt('todo')} · En attente ${cnt('sent')} · Reçues ${cnt('done')} · Sans réponse ${cnt('none')}</p>${groups || '<p class="mut">Personne à interroger pour l\'instant.</p>'}</div>
@@ -1244,12 +1245,13 @@ function gossipTab(a) {
       <input type="text" id="askname" maxlength="40" placeholder="Son prénom, si elle ne vient pas" style="margin:8px 0"><input type="tel" id="asktel" maxlength="20" placeholder="Téléphone (facultatif)">
       <p class="mut" style="margin:10px 0 6px">Sur qui ?</p><div class="chips">${guests.map(n => `<button class="chip pick" data-act="askpick" data-p="${esc(n)}">${esc(n)}</button>`).join('')}</div>
       <button class="btn sm" data-act="askadd">Ajouter</button></div>
-    <div class="card" id="gossip"><h3>Indiscrétions gardées (${G.length})</h3>${bare.length ? `<p class="mut">Rien encore sur ${bare.length} invités : ${bare.map(esc).join(', ')}.</p>` : ''}
+    <div class="card" id="gossip"><h3>Indiscrétions gardées (${G.length})</h3>
+      <div class="row">${ru ? '' : '<button class="btn sm" data-act="rumrand">Rumeur au hasard (20 min)</button>'}<button class="btn sm sec" data-act="blindtog">${BLIND() ? 'Lire les billets' : 'Sceller les billets'}</button></div>${bare.length ? `<p class="mut">Rien encore sur ${bare.length} invités : ${bare.map(esc).join(', ')}.</p>` : ''}
       <select id="goswho"><option value="">Qui est concerné ?</option>${guests.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select>
       <input type="text" id="gostxt" maxlength="200" placeholder="a déjà…" style="margin:8px 0"><input type="text" id="gossrc" maxlength="60" placeholder="Source (pour toi seul)">
       <select id="gosguest" style="margin:8px 0"><option value="">La source ne joue pas</option>${everyone.map(n => `<option value="${esc(n)}">Source : ${esc(n)} (écarté de la question)</option>`).join('')}</select>
       <button class="btn sm" data-act="gosadd">Garder</button>
-      ${G.map(g => `<div class="log"><b>${esc(g.p || name(g.who))}</b> ${esc(g.t)}${g.src ? ` <span class="mut">· ${esc(g.src)}${g.sp ? ', écarté du quiz' : ''}</span>` : ''}<p></p>
+      ${G.map(g => `<div class="log"><b>${esc(g.p || name(g.who))}</b> ${BLIND() ? '<span class="mut">billet scellé</span>' : esc(g.t)}${g.src ? ` <span class="mut">· ${esc(g.src)}${g.sp ? ', écarté du quiz' : ''}</span>` : ''}<p></p>
       <button class="btn sm ${g.quiz === false ? 'sec' : ''}" data-act="adm" data-a="gossip_quiz" data-arg="${arg({ id: g.id, on: g.quiz === false })}">${g.quiz === false ? 'Hors quiz' : 'Au quiz ✓'}</button>
       ${g.out || ru ? '' : `<button class="btn sm" data-act="rumadm" data-a="start" data-arg="${arg({ id: g.id, minutes: 20 })}">Faire courir la rumeur (20 min)</button> `}
       ${g.out ? '<span class="mut">Révélée</span>' : `${g.riddle ? '<span class="mut">Devinette publiée</span> ' : `<button class="btn sm" data-act="adm" data-a="gossip_riddle" data-arg="${arg({ id: g.id })}">En devinette</button> `}<button class="btn sm sec" data-act="adm" data-a="gossip_out" data-arg="${arg({ id: g.id })}">Révéler qui c'est</button>`}
@@ -1936,6 +1938,9 @@ const ACT = {
   cfdone: () => { const el = $('#confess'); if (el) el.remove(); const f = CF.after; CF.after = null; if (f) f(); else if (CF.first && inWalls()) setTimeout(() => rulesShow(false), 600); },
   gosok: d => ACT.adm({ a: 'gossip_ok', arg: JSON.stringify({ id: +d.id, txt: (($('#gq' + d.id) || {}).value || '').trim() || undefined }) }),
   rumvote: d => act('rumor', { p_action: 'vote', p_arg: { choice: d.c } }, () => 'Ton vote est dans l\'urne'),
+  blindtog: () => { store.set('evp_blind', BLIND() ? '0' : null); viewAdmin(); },
+  // À l'aveugle : le château tire d'abord un joueur dans les murs (moins de chances s'il a déjà eu sa rumeur), puis un de ses billets neufs. L'admin la découvre avec tout le monde.
+  rumrand: async () => { try { await call('rumor_draw', { p_minutes: 20 }); toast('La rumeur court'); await refresh(true).catch(() => {}); if (S.tab === 'admin') viewAdmin(); } catch (e) { toast(e.message); } },
   rumadm: async d => { try { await call('rumor', { p_action: d.a, p_arg: JSON.parse(d.arg || '{}') }); toast('Fait'); await refresh(true).catch(() => {}); if (S.tab === 'admin') viewAdmin(); } catch (e) { toast(e.message); } },
   betpick: d => act('bet', { p_action: 'pick', p_arg: { bet: +d.b, opt: +d.o } }, r => r.changed ? 'Choix modifié' : `Mise de ${+r.paid} points placée`),
   betnew: async () => {

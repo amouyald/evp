@@ -192,7 +192,8 @@ try {
     await p.click('#tabs button[data-t="admin"]'); await p.waitForSelector('#admroot textarea[id^="cri"]', { timeout: 8000 }).catch(() => {});
     ok('Crieur : ses messages sont écrits dans sa voix', /Oyez, oyez ! À table !/.test(await p.locator('textarea[id^="cri"]').first().inputValue().catch(() => '')) && /Gontran/.test(await p.locator('textarea[id^="cri"]').first().inputValue().catch(() => '')));
     await p.click('.admnav [data-s="gossip"]'); await p.waitForSelector('#gossip', { timeout: 8000 }).catch(() => {});
-    ok('billets : la file d\'attente de l\'admin, texte modifiable', await p.locator('#gqueue .log').count() === 1 && await p.locator('#gq9').inputValue() === 'a chanté dans le métro.');
+    ok('billets : scellés par défaut dans l\'admin, lisibles et modifiables sur demande', await p.locator('#gqueue .log').count() === 1 && await p.locator('#gq9').getAttribute('type') === 'hidden' && /Billet scellé/.test(await p.locator('#gqueue').innerText()));
+    await p.click('[data-act="blindtog"]'); await p.waitForSelector('#gq9[type="text"]');
     await p.fill('#gq9', 'a déjà chanté dans le métro.'); await p.click('[data-act="gosok"]'); await p.waitForTimeout(400);
     ok('billets : approuver envoie le texte corrigé', (db.adm || []).some(a => a.p_action === 'gossip_ok' && a.p_arg.id === 9 && /déjà chanté/.test(a.p_arg.txt)));
     ok('récolte : un bloc par personne interrogée, une ligne par invité, le compte par état', await p.locator('#asks .askg').count() === 2 && await p.locator('#asks .askt tr').count() === 3 && /À envoyer 1 · En attente 1 · Reçues 1/.test(await p.locator('#asks').innerText()));
