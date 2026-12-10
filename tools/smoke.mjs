@@ -273,6 +273,7 @@ try {
       ok('confessionnal : il s\'ouvre tout seul, avec la commande du château, et « Continuer » attend un billet', await c.locator('#confess .cfcard').count() === 1 && await c.locator('[data-act="cfdone"]').isDisabled() && await c.locator('[data-act="cfmotus"]').count() === 1 && /Quelqu.un, ici,/.test(await c.locator('#confess .cfcard').innerText()));
       await c.fill('#confess textarea', 'a déjà dormi dans une baignoire.'); await c.click('[data-act="cfsend"]'); await c.waitForSelector('#confess .cfcard.done', { timeout: 5000 }).catch(() => {});
       ok('confessionnal : le billet part, la commande est cochée', (dc.cf || []).some(a => a.p_action === 'send' && a.p_arg.subject === dc.players[3].p && /baignoire/.test(a.p_arg.txt)) && await c.locator('#confess .cfcard.done').count() === 1 && !(await c.locator('[data-act="cfdone"]').isDisabled()));
+      ok('confessionnal : sans commande à traiter, des têtes sont proposées', await c.locator('.cfsug .cfp').count() >= 3 && await c.locator('.cfsug .cfp').count() <= 6);
       await c.click('[data-act="cfmore"]'); await c.locator('.cfp').first().click(); const extra = await c.locator('#confess .cfcard:not(.done)').count();
       await c.click('[data-act="cfdone"]'); await c.waitForTimeout(300);
       ok('confessionnal : « Un autre ? » ajoute un sujet au choix, « Continuer » referme', extra === 1 && await c.locator('#confess').count() === 0 && !ec.length, ec.join(' | ')); await cc.close(); }

@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '60';
+const V = '61';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -583,11 +583,11 @@ const BUTLER = '<svg class="butl" viewBox="0 0 64 64" aria-hidden="true"><circle
 // ----------------------------------------------------------------- le confessionnal
 // Chacun glisse des billets sur les joueurs : les commandes du château d'abord, puis qui il veut (trois au plus).
 // Un billet commence par un verbe, parce qu'il servira tel quel : « Quelqu'un, ici, a déjà… ». Rien ne sort sans l'accord d'un admin.
-const CF = { d: null, extra: [], pick: false, first: false, after: null, busy: false };
+const CF = { d: null, extra: [], pick: false, first: false, after: null, busy: false, sug: [] };
 const CF_EX = ['a déjà dormi dans une baignoire d\'hôtel…', 'a raté trois fois son permis…', 'collectionne en secret les sachets de sucre…', 'a déjà été figurant dans un clip…', 'connaît par cœur une chorégraphie des 2Be3…'];
 const cfFace = n => { const p = S.st && (S.st.players.find(x => x.p === n) || (S.st.village || []).find(x => x.p === n)); return p && pic(p.id) ? `<img src="${pic(p.id)}" alt="">` : `<span class="cfini">${esc(n.slice(0, 1))}</span>`; };
 async function confessOpen(first) {
-  CF.first = !!first; CF.extra = []; CF.pick = false;
+  CF.first = !!first; CF.extra = []; CF.pick = false; CF.sug = [];
   try { CF.d = await call('confess', { p_action: 'list' }); } catch (e) { CF.d = null; if (!first) toast(e.message); const f = CF.after; CF.after = null; if (f) f(); return; }
   let el = $('#confess'); if (!el) { el = document.createElement('div'); el.id = 'confess'; document.body.appendChild(el); }
   confessPaint();
@@ -601,10 +601,18 @@ function confessPaint() {
   const card = t => `<div class="cfcard" data-p="${esc(t.p)}"><div class="cfwho">${cfFace(t.p)}<b>${esc(t.p)}</b></div><label><span>Quelqu'un, ici,</span><textarea maxlength="140" rows="2" data-cf="1" placeholder="${CF_EX[(t.p.length + (t.p.charCodeAt(0) || 0)) % CF_EX.length]}"></textarea></label>
     <small class="cfn">15 caractères au moins</small><div class="row"><button class="btn sm" data-act="cfsend" data-p="${esc(t.p)}" ${off(true, '15 caractères au moins')}>Glisser le billet</button>${t.id ? `<button class="btn sm sec" style="flex:0 0 auto" data-act="cfmotus" data-id="${+t.id}">Motus</button>` : ''}</div></div>`;
   const left = (d.subjects || []).filter(n => !todo.some(t => t.p === n));
+  // Sans commande à traiter : six têtes proposées, tirées parmi ceux sur qui le château en sait le moins (la liste arrive triée ainsi), d'abord ceux qui sont déjà inscrits.
+  const can = +d.free > CF.extra.filter(n => !done.has(n)).length && left.length > 0;
+  if (!todo.length && can && !CF.pick) {
+    CF.sug = CF.sug.filter(n => left.includes(n));
+    if (CF.sug.length < Math.min(6, left.length)) { const known = n => !!(S.st && S.st.players.some(x => x.p === n)), mix = l => l.map(n => [Math.random(), n]).sort((a, b) => a[0] - b[0]).map(x => x[1]), pool = left.slice(0, 12).filter(n => !CF.sug.includes(n));
+      CF.sug = CF.sug.concat(mix(pool.filter(known)), mix(pool.filter(n => !known(n)))).slice(0, 6); }
+  }
+  const sugg = !todo.length && can && !CF.pick && CF.sug.length ? `<div class="cfpick cfsug">${CF.sug.map(n => `<button class="cfp" data-act="cfchoose" data-p="${esc(n)}">${cfFace(n)}<span>${esc(n)}</span></button>`).join('')}</div>` : '';
   el.innerHTML = `<div class="cfgrille"></div><div class="cfin"><h2>Le confessionnal</h2>
     <p class="cfwhy">Ce que tu glisses ici deviendra une rumeur : tout le château votera pour deviner de qui il s'agit. Une anecdote drôle, une habitude inavouable, un exploit oublié… Plus c'est insolite, plus ce sera dur à trouver. Ton nom ne sortira jamais.</p>
     ${[...done].map(n => `<div class="cfcard done"><div class="cfwho">${cfFace(n)}<b>${esc(n)}</b><i>✓</i></div></div>`).join('')}${todo.map(card).join('')}
-    ${CF.pick ? `<div class="cfpick">${left.map(n => `<button class="cfp" data-act="cfchoose" data-p="${esc(n)}">${cfFace(n)}<span>${esc(n)}</span></button>`).join('')}</div>` : (+d.free > CF.extra.filter(n => !done.has(n)).length && left.length ? '<button class="btn sec" data-act="cfmore">Un autre ?</button>' : '')}
+    ${sugg}${CF.pick ? `<div class="cfpick">${left.map(n => `<button class="cfp" data-act="cfchoose" data-p="${esc(n)}">${cfFace(n)}<span>${esc(n)}</span></button>`).join('')}</div>` : (+d.free > CF.extra.filter(n => !done.has(n)).length && left.length ? `<button class="btn sec" data-act="cfmore">${sugg ? 'Quelqu\'un d\'autre' : 'Un autre ?'}</button>` : '')}
     <button class="btn" data-act="cfdone" ${off(CF.first && !done.size, 'Glisse d\'abord un billet')}>${CF.first ? 'Continuer' : 'Fermer'}</button></div>`;
 }
 
