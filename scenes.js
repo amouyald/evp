@@ -254,6 +254,7 @@ export function lootImage(n, px = 512) {
   } catch (e) { return ''; }
 }
 export function createCour(canvas, houses, onPick, onEgg) {
+  const VUE = +new URLSearchParams(location.search).get('vue') || 0, HEADK = VUE ? 1.3 : 1, VILK = VUE === 2 ? 0.86 : 1;   // essai d'échelles, sans effet sans ?vue= : 1 = têtes plus grosses, 2 = têtes plus grosses, cour vue de plus près, foule plus petite
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -263,7 +264,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0x3a2f55, 34, 95);
   const cam = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
-  const orbit = { theta: 0, phi: 1.14, r: 33, auto: true, tx: 0, ty: 4.2, sky: 0, skyK: 0, intro: 0, dK: 0, thTo: null };
+  const orbit = { theta: 0, phi: 1.14, r: VUE === 2 ? 30 : 33, auto: true, tx: 0, ty: 4.2, sky: 0, skyK: 0, intro: 0, dK: 0, thTo: null };
 
   const hemi = new THREE.HemisphereLight(0xb9a8ff, 0x2a3320, 1.25); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffb86b, 2.3); sun.position.set(-14, 9, 16); scene.add(sun);
@@ -406,10 +407,12 @@ export function createCour(canvas, houses, onPick, onEgg) {
   domeM.uniforms.map.value.needsUpdate = true; let milky = false; const paintMilky = () => { if (milky) return; milky = true; const old = domeM.uniforms.map.value; domeM.uniforms.map.value = milkyTex(); old.dispose(); need = Math.max(need, 3); };
   setTimeout(() => (window.requestIdleCallback || (f => f()))(paintMilky, { timeout: 4000 }), 3500);
   const dome = new THREE.Mesh(new THREE.SphereGeometry(SKYR * 1.03, 40, 24), domeM); dome.frustumCulled = false; dome.renderOrder = -2; dome.visible = false; sky.add(dome);
-  // Une étoile filante de temps en temps : les Géminides, dont le maximum tombe ce week-end là, partent d'un point proche de Castor.
-  const RAD = new THREE.Vector3(-0.416, 0.892, -0.177), met = { t: 0, next: 7, dur: 1, len: 0.2, until: 0, a: new THREE.Vector3(), ax: new THREE.Vector3() };
-  const mGeo = new THREE.BufferGeometry(); mGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)); mGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 0.9, 0.95, 1]), 3));
-  const mLine = new THREE.Line(mGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); mLine.frustumCulled = false; mLine.visible = false; sky.add(mLine);
+  // Une étoile filante de temps en temps : les Géminides, dont le maximum tombe ce week-end là, s'éloignent d'un point proche de Castor.
+  // Elle traverse le champ de vision en deux secondes environ, tête brillante et longue traîne : on fait un vœu en la touchant (ou juste après son passage, là où elle a fini).
+  const RAD = new THREE.Vector3(-0.416, 0.892, -0.177), met = { t: 0, next: 5, dur: 1, len: 0.2, tail: 0.1, until: 0, pop: 0, a: new THREE.Vector3(), ax: new THREE.Vector3(), h: new THREE.Vector3(), b: new THREE.Vector3(), s: new THREE.Vector3() };
+  const mGeo = new THREE.BufferGeometry(); mGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3)); mGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array([0, 0, 0, 0, 0, 0, 0.8, 0.88, 1, 0.8, 0.88, 1]), 3)); mGeo.setIndex([0, 1, 2, 1, 3, 2]);
+  const mLine = new THREE.Mesh(mGeo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide })); mLine.frustumCulled = false; mLine.visible = false; sky.add(mLine);
+  const mHead = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0xe4eeff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); mHead.visible = false; sky.add(mHead);
   // Le regard dans le ciel : on se tient au bord de la cour, on tourne la tête (azimut, hauteur) et on zoome (champ de vision, en degrés).
   const SKYP = new THREE.Vector3(0, 7.5, 30), AZ0 = Math.atan2(sPos[belt[1] * 3], -sPos[belt[1] * 3 + 2]), EL0 = Math.asin(sPos[belt[1] * 3 + 1] / SKYR) - 0.03, FMIN = 9, FMAX = 82;
   const sk = { az: AZ0, el: EL0, fov: 40, azT: AZ0, elT: EL0, fovT: 40, f0: 40 }, qO = new THREE.Quaternion(), pO = new THREE.Vector3(), fogNight = new THREE.Color(0x0e101c);
@@ -446,6 +449,11 @@ export function createCour(canvas, houses, onPick, onEgg) {
     const label = makeLabel('', 512, 128); label.scale.set(5, 1.25, 1); label.position.set(0, 10.3, 0); g.add(label);
     return { flag, fg, base: Float32Array.from(fg.attributes.position.array), neon, label, text: '' };
   });
+
+  // Le Graal : il flotte au-dessus de la bannière de la corporation seule en tête, et change de mât quand la tête change. Son nom passe à l'or.
+  const grail = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.34, 0], [0.36, 0.06], [0.1, 0.13], [0.07, 0.5], [0.13, 0.6], [0.42, 0.86], [0.5, 1.25], [0.46, 1.28], [0.36, 0.95], [0, 0.72]].map(p => new THREE.Vector2(p[0], p[1])), 14),
+    new THREE.MeshLambertMaterial({ color: 0xf6cf5a, emissive: 0x8a5f10, side: THREE.DoubleSide })); grail.visible = false; scene.add(grail);
+  const gr = { h: -1, x: 0, k: 0 };
 
   function makeLabel(text, w = 256, h = 96) {
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
@@ -657,7 +665,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
   // ----- le village : la plèbe, en foule au bas de la cour, de dos, tournée vers le château. De vrais membres, une torche ou une fourche, un prénom chacun.
   // Quatre passes de dessin quel que soit leur nombre : les corps (une seule pièce, dont les sommets sont replacés à chaque image d'après un petit squelette
   // par villageois), les flammes, les halos des torches, les prénoms (un atlas). La place, la tenue et l'outil dépendent du rang d'inscription.
-  const VG = { cap: 28, n: 0, men: [], sig: null, first: true, mesh: null, fire: null, halo: null, tags: null, light: null, cv: null, tex: null, lw: [], st: [], sl: [], cheer: -99, last: 0, tick: 0, zoff: 0,
+  const VG = { cap: 28, n: 0, men: [], sig: null, first: true, mesh: null, fire: null, halo: null, tags: null, light: null, cv: null, tex: null, lw: [], st: [], sl: [], cheer: -99, heat: 0, cries: [], last: 0, tick: 0, zoff: 0,
     still: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches), v: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), m: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), s: new THREE.Vector3() };
   const vgK = i => (i * 7919 % 97) / 97, vgTorch = i => i % 2 === 0;
   function vgSlot(i) {   // des rangs en quinconce : 7, 6, 7, 6… Le premier rang, le plus près du château, est celui des premiers inscrits.
@@ -701,14 +709,15 @@ export function createCour(canvas, houses, onPick, onEgg) {
     VG.halo = new THREE.Points(hg, new THREE.PointsMaterial({ map: glowTex(), color: 0xff9a3c, size: 3.6, sizeAttenuation: true, transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); VG.halo.frustumCulled = false; scene.add(VG.halo);
     // les prénoms : un atlas de 32 cases (4 × 8), la dernière porte « … » ; un rectangle par villageois, tourné vers l'œil à chaque image
     VG.cv = document.createElement('canvas'); VG.cv.width = 1024; VG.cv.height = 512; VG.tex = new THREE.CanvasTexture(VG.cv); VG.tex.colorSpace = THREE.SRGBColorSpace;
-    const tg = new THREE.BufferGeometry(), ti = []; for (let i = 0; i < VG.cap; i++) ti.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
-    tg.setAttribute('position', dyn(new Array(VG.cap * 12).fill(0), 3)); tg.setAttribute('uv', dyn(new Array(VG.cap * 8).fill(0), 2)); tg.setIndex(ti); tg.setDrawRange(0, 0);
+    const tg = new THREE.BufferGeometry(), ti = []; for (let i = 0; i < VG.cap + 3; i++) ti.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+    tg.setAttribute('position', dyn(new Array((VG.cap + 3) * 12).fill(0), 3)); tg.setAttribute('uv', dyn(new Array((VG.cap + 3) * 8).fill(0), 2)); tg.setIndex(ti);
+    for (let j = 0; j < 3; j++) { const u0 = j / 4, o = (VG.cap + j) * 8, a = tg.attributes.uv.array; a[o] = u0; a[o + 1] = 0; a[o + 2] = u0 + 0.25; a[o + 3] = 0; a[o + 4] = u0 + 0.25; a[o + 5] = 0.125; a[o + 6] = u0; a[o + 7] = 0.125; }   // les cris : cases 28 à 30 de l'atlas
     VG.tags = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ map: VG.tex, transparent: true, depthWrite: false })); VG.tags.frustumCulled = false; VG.tags.renderOrder = 4; scene.add(VG.tags);
     VG.light = new THREE.PointLight(0xff9248, 0, 16, 1.6); VG.light.position.set(0, 3.4, 11.2); scene.add(VG.light);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (VG.n) vgNames(); });
   }
   function vgRig(i) {   // le squelette d'un villageois : des repères vides, rien n'est dessiné ici
-    const g = () => new THREE.Group(), root = g(), fig = g(); root.add(fig); fig.scale.setScalar(1.36 + vgK(i) * 0.14);
+    const g = () => new THREE.Group(), root = g(), fig = g(); root.add(fig); fig.scale.setScalar((1.36 + vgK(i) * 0.14) * VILK);
     const limb = (x, y, d1, d2) => { const a = g(); a.position.set(x, y, 0); fig.add(a); const b = g(); b.position.y = d1; a.add(b); const c = g(); c.position.y = d2; b.add(c); return [a, b, c]; };
     const [ll, lk] = limb(-0.11, 0.84, -0.42, 0), [rl, rk] = limb(0.11, 0.84, -0.42, 0), [la, le, lh] = limb(-0.27, 1.45, -0.3, -0.28), [ra, re, rh] = limb(0.27, 1.45, -0.3, -0.28);
     const cape = g(); cape.position.set(0, 1.5, 0); fig.add(cape); const head = g(); head.position.y = 1.66; fig.add(head);
@@ -718,7 +727,9 @@ export function createCour(canvas, houses, onPick, onEgg) {
   function vgNames() {
     const c = VG.cv.getContext('2d'); c.clearRect(0, 0, 1024, 512); c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 38px Inter, sans-serif'; c.lineJoin = 'round'; c.lineWidth = 9; c.strokeStyle = 'rgba(10,8,6,.86)';
     const cell = (j, text) => { const x = (j % 4) * 256 + 128, y = Math.floor(j / 4) * 64 + 33; c.strokeText(text, x, y, 246); c.fillStyle = '#f0dfb4'; c.fillText(text, x, y, 246); return Math.min(1, (c.measureText(text).width + 16) / 256); };
-    for (let i = 0; i < VG.n; i++) VG.lw[i] = cell(i, VG.men[i].name); cell(31, '…'); VG.tex.needsUpdate = true; VG.st.fill(-1);
+    for (let i = 0; i < VG.n; i++) VG.lw[i] = cell(i, VG.men[i].name); cell(31, '…');
+    c.font = 'italic 700 36px Fraunces, Georgia, serif'; for (const k of VG.cries) { const x = (k.j % 4) * 256 + 128, y = 7 * 64 + 33; c.strokeText(k.txt, x, y, 246); c.fillStyle = '#ffd56a'; c.fillText(k.txt, x, y, 246); }
+    VG.tex.needsUpdate = true; VG.st.fill(-1);
   }
   function villageSet(list) {
     list = (list || []).filter(v => v && v.p).slice(0, VG.cap); if (!VG.mesh) { if (!list.length) return; vgInit(); }
@@ -729,12 +740,22 @@ export function createCour(canvas, houses, onPick, onEgg) {
       if (o) { u.root.position.set(o[0], 0, o[1]); u.yaw = o[2]; } else if (walk) { u.root.position.set(x + (x < 0 ? -3.5 : 3.5), 0, 18 + (i % 3)); u.yaw = Math.PI; } else { u.root.position.set(x, 0, u.z); u.yaw = Math.atan2(x * 0.55, z + 3) + (u.k - 0.5) * 1.3; }   // un nouveau venu arrive à pied, par le bas de l'image
     });
     VG.n = list.length; if (VG.n) VG.first = false; const s = VG.n ? VG.sl[VG.n - 1] : null;
-    VG.mesh.geometry.setDrawRange(0, s ? s.i1 : 0); VG.fire.geometry.setDrawRange(0, s ? s.fi1 : 0); VG.tags.geometry.setDrawRange(0, VG.n * 6); VG.st.length = VG.n; vgNames(); wake(90);
+    VG.mesh.geometry.setDrawRange(0, s ? s.i1 : 0); VG.fire.geometry.setDrawRange(0, s ? s.fi1 : 0); VG.tags.geometry.attributes.position.array.fill(0); VG.tags.visible = VG.n > 0; VG.st.length = VG.n; VG.cries.length = 0; vgNames(); wake(90);
+  }
+  const CRIS = ['Hourra !', 'Vive le château !', 'Du pain !', 'Et nos RTT ?', 'Remboursez !', 'On veut entrer !', 'Santé !', 'Une chanson !', 'Vive la plèbe !', 'À boire !', 'C\'est qui le patron ?', 'Des augmentations !', 'Gontran, démission !', 'Un discours !'],
+    CRIS_PIL = ['Des tomates !', 'Au cachot !', 'Bouh !', 'Hou, la honte !', 'Pas de quartier !', 'Qu\'on l\'arrose !'], CRIS_FEU = ['À l\'assaut !', 'Ouvrez la herse !', 'Révolution !', 'Tous au buffet !', 'On prend le château !'];
+  // Une acclamation. Redemandée dans les 3 secondes, elle monte d'un cran (trois crans) : sauts plus hauts, flammes plus grandes, la foule avance, et jusqu'à trois villageois crient.
+  function vgCheer(push) {
+    if (!VG.n || VG.still) return 0; const now = performance.now() / 1000; VG.heat = push ? Math.min(1, (now - VG.cheer < 3.2 ? VG.heat : 0) + 0.34) : Math.max(VG.heat, 0.34); VG.cheer = now;
+    const jail = [...puppets.values()].some(u => u.pil >= 0), pool = (VG.heat > 0.95 ? CRIS_FEU : jail ? CRIS_PIL : CRIS).slice(), nb = Math.min(VG.n, 1 + Math.round(VG.heat * 2)), who = new Set(); VG.cries.length = 0;
+    const i0 = Math.floor(Math.random() * VG.n); for (let j = 0; j < nb; j++) { let i = (i0 + j * Math.max(1, Math.round(VG.n / nb))) % VG.n, g = 0; while (who.has(i) && g++ < 9) i = (i + 1) % VG.n; who.add(i); VG.cries.push({ i, j, txt: pool.splice(Math.floor(Math.random() * pool.length), 1)[0], t0: now + 0.25 + (VG.men[i].root.position.x + 8) * 0.07 }); }
+    vgNames(); wake(200); return VG.heat;
   }
   function villageFrame(t) {
     if (!VG.mesh) return; if (!VG.n) { VG.light.intensity = 0; VG.halo.geometry.setDrawRange(0, 0); return; }
     const dt = Math.min(0.05, Math.max(0, t - VG.last)); VG.last = t; if (VG.still) t = 0;
-    VG.light.intensity = Math.min(1, VG.n / 5) * (21 + 5 * Math.sin(t * 9) * Math.sin(t * 5.3));
+    if (t - VG.cheer > 2.8) VG.heat = Math.max(0, VG.heat - dt * 0.6); const heat = VG.heat, D = 1.9 + heat * 1.3;
+    VG.light.intensity = Math.min(1, VG.n / 5) * (21 + 5 * Math.sin(t * 9) * Math.sin(t * 5.3)) * (1 + heat * 0.9); VG.halo.material.opacity = 0.42 + heat * 0.3;
     const B = VG.mesh.userData, BP = B.p, BN = B.n, BR = B.r, OP = VG.mesh.geometry.attributes.position.array, ON = VG.mesh.geometry.attributes.normal.array;
     const F = VG.fire.userData, FP = F.p, FR = F.r, OF = VG.fire.geometry.attributes.position.array, HP = VG.halo.geometry.attributes.position.array; let nh = 0;
     for (let i = 0; i < VG.n; i++) {
@@ -743,9 +764,9 @@ export function createCour(canvas, houses, onPick, onEgg) {
       u.wa += ((moving ? 1 : 0) - u.wa) * Math.min(1, dt * 6);
       const yawTo = moving && dist > 0.5 ? Math.atan2(-dx, -dz) : Math.atan2(p.x * 0.55, p.z + 3) + (k - 0.5) * 1.3;
       let dy = yawTo - u.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); u.yaw += dy * Math.min(1, dt * 5); u.root.rotation.y = u.yaw;
-      const e = t - VG.cheer - (p.x + 8) * 0.07, c = (e > 0 && e < 1.9 && !VG.still) ? Math.sin(Math.PI * e / 1.9) * (1 - u.wa) : 0;   // l'acclamation parcourt la foule comme une vague
+      const e = t - VG.cheer - (p.x + 8) * 0.07, c = (e > 0 && e < D && !VG.still) ? Math.sin(Math.PI * e / D) * (1 - u.wa) : 0, amp = 0.75 + heat * 1.1;   // l'acclamation parcourt la foule comme une vague
       const wa = u.wa, id = 1 - wa, ph = t * 7.5 + k * 6, s = Math.sin(t * 0.7 + k * 9), hop = Math.abs(Math.sin(t * 10 + k * 3));
-      fig.rotation.z = id * s * 0.035; fig.position.x = id * s * 0.03; fig.position.y = wa * Math.abs(Math.sin(ph)) * 0.05 + c * hop * 0.16;
+      fig.rotation.z = id * s * 0.035; fig.position.x = id * s * 0.03; fig.position.y = wa * Math.abs(Math.sin(ph)) * 0.05 + c * hop * 0.2 * amp; fig.position.z = -c * heat * 0.9; fig.rotation.x = -c * heat * 0.12;
       ll.rotation.x = wa * Math.sin(ph) * 0.6 + id * Math.max(0, s) * 0.12; rl.rotation.x = -wa * Math.sin(ph) * 0.6 + id * Math.max(0, -s) * 0.12;
       lk.rotation.x = -wa * Math.max(0, Math.sin(ph + 1.2)) * 0.8 - id * Math.max(0, s) * 0.22; rk.rotation.x = -wa * Math.max(0, -Math.sin(ph + 1.2)) * 0.8 - id * Math.max(0, -s) * 0.22;
       head.rotation.y = id * Math.sin(t * 0.33 + k * 20) * 0.6 * (1 - c); head.rotation.x = 0.08 + c * 0.3;
@@ -753,10 +774,10 @@ export function createCour(canvas, houses, onPick, onEgg) {
       const fist = Math.max(c, Math.pow(Math.max(0, Math.sin(t * 0.4 + k * 30)), 10) * (k > 0.45 ? 1 : 0) * id);
       la.rotation.x = wa * -Math.sin(ph) * 0.5 + id * Math.sin(t * 0.9 + k * 4) * 0.08 + fist * (2.6 + Math.sin(t * 10 + k) * 0.22); la.rotation.z = fist * 0.2; le.rotation.x = 0.25 + fist * 0.5;
       if (u.torch) { ra.rotation.x = 1.75 + Math.sin(t * 1.6 + k * 7) * 0.07 + c * (0.25 + Math.sin(t * 10 + k) * 0.22); ra.rotation.z = -0.18 + Math.sin(t * 1.1 + k * 3) * 0.05; re.rotation.x = 0.5 - c * 0.3; }
-      else { ra.rotation.x = 0.5 + c * 0.45 + wa * 0.1; ra.rotation.z = -0.05; re.rotation.x = 1.3 - c * 0.3; tool.position.y = wa * Math.abs(Math.sin(ph)) * 0.03 + c * (0.18 + hop * 0.3); tool.rotation.z = id * Math.sin(t * 0.8 + k * 13) * 0.03; tool.rotation.x = -0.04 - wa * 0.12; }
+      else { ra.rotation.x = 0.5 + c * 0.45 + wa * 0.1; ra.rotation.z = -0.05; re.rotation.x = 1.3 - c * 0.3; tool.position.y = wa * Math.abs(Math.sin(ph)) * 0.03 + c * (0.18 + hop * 0.3 * amp); tool.rotation.z = id * Math.sin(t * 0.8 + k * 13) * 0.03; tool.rotation.x = -0.04 - wa * 0.12; }
       u.root.updateMatrixWorld(true);
       if (u.torch) {   // la flamme : au bout du manche, toujours droite, elle vacille
-        const f = 1 + 0.28 * Math.sin(t * 13 + k * 40) * Math.sin(t * 7.3 + k * 17), sc = fig.scale.x; VG.v.set(0, -0.8, 0).applyMatrix4(rh.matrixWorld);
+        const f = (1 + 0.28 * Math.sin(t * 13 + k * 40) * Math.sin(t * 7.3 + k * 17)) * (1 + c * (0.5 + heat * 1.3)), sc = fig.scale.x; VG.v.set(0, -0.8, 0).applyMatrix4(rh.matrixWorld);
         tool.matrixWorld.compose(VG.v, VG.q.setFromEuler(VG.e.set(Math.sin(t * 5 + k * 9) * 0.1, 0, Math.sin(t * 6 + k * 11) * 0.14)), VG.s.set(sc * (0.85 + f * 0.15), sc * f, sc * (0.85 + f * 0.15)));
         HP[nh * 3] = VG.v.x; HP[nh * 3 + 1] = VG.v.y + 0.24 * sc; HP[nh * 3 + 2] = VG.v.z; nh++;
       }
@@ -784,6 +805,11 @@ export function createCour(canvas, houses, onPick, onEgg) {
       const hw = VG.st[i] ? 1.5 : 0, hh = VG.st[i] ? 0.375 : 0, o = i * 12, y = VG.st[i] === 2 ? cy0 - 0.2 : cy0;
       for (let c = 0; c < 4; c++) { const sx = (c === 0 || c === 3) ? -hw : hw, sy = c < 2 ? -hh : hh; TP[o + c * 3] = cx0 + right.x * sx + upv.x * sy; TP[o + c * 3 + 1] = y + right.y * sx + upv.y * sy; TP[o + c * 3 + 2] = cz0 + right.z * sx + upv.z * sy; }
     }
+    for (let j = 0; j < 3; j++) {   // les cris : ils jaillissent au-dessus de celui qui crie, montent un peu, puis s'effacent
+      const k = VG.cries[j], o = (VG.cap + j) * 12, e = k ? (performance.now() / 1000 - k.t0) / 1.7 : -1, on = k && e > 0 && e < 1 && k.i < VG.n, pop = on ? Math.min(1, e * 7) * (e > 0.85 ? (1 - e) / 0.15 : 1) : 0;
+      const u = on ? VG.men[k.i] : null, hw = 2.0 * pop, hh = 0.5 * pop, cx0 = u ? u.root.position.x : 0, cz0 = u ? u.root.position.z : 0, y = 4.9 + (on ? e * 0.7 : 0);
+      for (let c = 0; c < 4; c++) { const sx = (c === 0 || c === 3) ? -hw : hw, sy = c < 2 ? -hh : hh; TP[o + c * 3] = cx0 + right.x * sx + upv.x * sy; TP[o + c * 3 + 1] = y + right.y * sx + upv.y * sy; TP[o + c * 3 + 2] = cz0 + right.z * sx + upv.z * sy; }
+    }
     VG.tags.geometry.attributes.position.needsUpdate = true;
   }
 
@@ -799,7 +825,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
       const el = new THREE.Group(); el.position.y = -0.27; el.rotation.x = -0.32; sh.add(el);
       const hand = new THREE.Group(); hand.position.y = -0.28; el.add(hand); sh.userData = { el, hand }; return sh; };
     const la = arm(-1), ra = arm(1);
-    const head = new THREE.Group(); head.position.y = 1.78; fig.add(head);
+    const head = new THREE.Group(); head.position.y = 1.78; head.scale.setScalar(HEADK); fig.add(head);
     const faceMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     const face = new THREE.Mesh(G.face, faceMat); face.position.z = 0.386; head.add(face);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.06, 8, 32), gold); ring.rotation.x = Math.PI / 2; ring.visible = false; root.add(ring);
@@ -930,7 +956,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
         if (!u) { u = makePuppet(p); puppets.set(p.id, u); }
         seen.add(p.id);
         const j = jail.indexOf(p), k = free.indexOf(p);
-        if ((u.pil >= 0) !== (j >= 0)) { if (j >= 0 && VG.n) { VG.cheer = performance.now() / 1000; wake(120); } u.pil = j; tintLots(u); }   // au pilori, pas de lueur disco
+        if ((u.pil >= 0) !== (j >= 0)) { if (j >= 0) vgCheer(false); u.pil = j; tintLots(u); }   // au pilori, pas de lueur disco
         u.pil = j;
         if (j >= 0) { u.x = PILX - j * 0.6; u.z = PILZ - j * 3.4; u.hTo = 0.7; const sk = stocks[j], tm = (p.pil && +p.pil.tom) || 0; if (sk.pid === p.id && tm > sk.tm) sk.q = Math.min(8, sk.q + tm - sk.tm); sk.pid = p.id; sk.tm = tm; sk.u = u; }
         else {
@@ -945,7 +971,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
         const mine = p.id === meId, txt = p.p + '|' + p.s + '|' + (j >= 0 ? 1 : 0) + (mine ? '|moi' : '');
         u.h = p.h;
         if (!!p.bdg !== !!u.bdg) { u.bdg = !!p.bdg; u.txt = ''; }   // l'insigne de sa corporation : une étoile devant le prénom
-        if (txt !== u.txt) { u.txt = txt; if (j >= 0) drawLabel(u.label, p.p, 'AU PILORI', '#ef6b6b', mine); else drawLabel(u.label, (p.bdg ? '✦ ' : '') + p.p, String(p.s), null, mine); u.label.scale.set(mine ? 3.3 : 2.4, mine ? 1.24 : 0.9, 1); u.label.position.y = mine ? 3.25 : 3.05; u.label.renderOrder = mine ? 5 : 0; }
+        if (txt !== u.txt) { u.txt = txt; if (j >= 0) drawLabel(u.label, p.p, 'AU PILORI', '#ef6b6b', mine); else drawLabel(u.label, (p.bdg ? '✦ ' : '') + p.p, String(p.s), null, mine); u.label.scale.set(mine ? 3.3 : 2.4, mine ? 1.24 : 0.9, 1); u.label.position.y = (mine ? 3.25 : 3.05) + (HEADK - 1) * 0.8; u.label.renderOrder = mine ? 5 : 0; }
         const img = selfies[p.id];
         if (img && img !== u.img) {
           u.img = img;
@@ -954,9 +980,12 @@ export function createCour(canvas, houses, onPick, onEgg) {
       });
       const bonus = (hb && +hb[h]) || 0, tot = (list.length ? Math.round(list.reduce((a, p) => a + p.s, 0) / list.length) : 0) + bonus;
       const text = houses[h].n + '|' + tot + '|' + list.length;
-      if (banners[h].text !== text) { banners[h].text = text; drawLabel(banners[h].label, houses[h].n, list.length || bonus ? String(tot) : '', '#fff'); }
+      banners[h].tot = list.length ? tot : null; banners[h].key = text; banners[h].sub = list.length || bonus ? String(tot) : '';
     });
     for (const [id, u] of puppets) if (!seen.has(id)) { scene.remove(u.root); unseat(u); puppets.delete(id); }
+    let lead = -1, best = -1e9, tie = false; banners.forEach((b, h) => { if (b.tot == null) return; if (b.tot > best) { best = b.tot; lead = h; tie = false; } else if (b.tot === best) tie = true; }); if (tie) lead = -1;
+    banners.forEach((b, h) => { const text = b.key + '|' + (h === lead); if (b.text !== text) { b.text = text; drawLabel(b.label, houses[h].n, b.sub, h === lead ? '#ffd56a' : '#fff'); } });
+    if (lead !== gr.h) { if (gr.k < 0.05 && lead >= 0) gr.x = HX[lead]; gr.h = lead; wake(240); }
     // la foule du village recule d'un rang si une corporation déborde vers elle (plus de six membres)
     let zm = 0; for (const u of puppets.values()) if (u.pil < 0) zm = Math.max(zm, u.z); const zo = Math.min(1.6, Math.max(0, zm - 5.3));
     if (zo !== VG.zoff) { for (let i = 0; i < VG.n; i++) VG.men[i].z += zo - VG.zoff; VG.zoff = zo; }
@@ -1031,8 +1060,9 @@ export function createCour(canvas, houses, onPick, onEgg) {
     if (!near.length) {   // ailleurs dans le ciel : la Polaire, la nébuleuse (seulement de près), ou un vœu pendant qu'une étoile filante passe
       if (!orbit.sky || orbit.skyK < 0.9) return;
       const tol = Math.max(30, r.height * 0.065), dist = i => { starW(i).project(cam); return v3.z > 1 ? 1e9 : Math.hypot((v3.x - v2.x) * r.width / 2, (v3.y - v2.y) * r.height / 2); };
-      const k = dist(POL) < tol ? 'polaire' : (sk.fov < 24 && dist(NEB) < tol * 1.3) ? 'nebuleuse' : met.until > performance.now() ? 'voeu' : '';
-      if (k) { if (k in found) found[k] = true; if (k === 'voeu') met.until = 0; oFlash = Math.max(oFlash, 0.5); wake(120); if (onEgg) onEgg(k); }
+      const mdist = () => { v3.copy(met.h).add(sky.position).project(cam); return v3.z > 1 ? 1e9 : Math.hypot((v3.x - v2.x) * r.width / 2, (v3.y - v2.y) * r.height / 2); };
+      const k = dist(POL) < tol ? 'polaire' : (sk.fov < 24 && dist(NEB) < tol * 1.3) ? 'nebuleuse' : (met.until > performance.now() && mdist() < Math.max(70, r.height * 0.16)) ? 'voeu' : '';
+      if (k) { if (k in found) found[k] = true; if (k === 'voeu') { met.until = 0; met.t = 0; mLine.visible = false; met.pop = 0.7; } oFlash = Math.max(oFlash, 0.5); wake(120); if (onEgg) onEgg(k); }
       return;
     }
     const i = (near.find(x => !beltLit[x[1]]) || near[0])[1];
@@ -1154,6 +1184,8 @@ export function createCour(canvas, houses, onPick, onEgg) {
       if (c < 0.5) u.head.rotation.x = 0;
     }
     syncLots();
+    gr.k += ((gr.h >= 0 ? 1 : 0) - gr.k) * Math.min(1, dt * 2.5); if (gr.h >= 0) gr.x += (HX[gr.h] - gr.x) * Math.min(1, dt * 2.2);
+    grail.visible = gr.k > 0.02; if (grail.visible) { grail.scale.setScalar(1.5 * gr.k); grail.position.set(gr.x, 11.7 + Math.sin(t * 1.4) * 0.18, -2.8); grail.rotation.y = t * 0.9; grail.rotation.z = Math.sin(t * 0.7) * 0.08; }
     // les drapeaux ondulent au vent (plus fort quand ça danse)
     banners.forEach((bn, i) => {
       const pos = bn.fg.attributes.position, base = bn.base, sp2 = 3.2 + 5 * K;
@@ -1173,15 +1205,19 @@ export function createCour(canvas, houses, onPick, onEgg) {
       ghost.position.set(gh.from.x + Math.sin(u * 9) * 0.5, gh.from.y + 0.4 + u * 6.5, gh.from.z + 0.9 + u * 2.2); const sc = 3.4 + u * 1.8; ghost.scale.set(sc, sc * 1.3, 1);
       ghost.material.opacity = Math.min(1, u * 6) * Math.min(1, (1 - u) * 3) * 0.92; if (gh.t <= 0) ghost.visible = false;
     }
-    if (met.t > 0) {
-      met.t -= dt; const u = 1 - Math.max(0, met.t) / met.dur, pa = mGeo.attributes.position;
-      v3.copy(met.a).applyAxisAngle(met.ax, Math.max(0, u * met.len - 0.09)).multiplyScalar(SKYR * 0.97); pa.setXYZ(0, v3.x, v3.y, v3.z);
-      v3.copy(met.a).applyAxisAngle(met.ax, u * met.len).multiplyScalar(SKYR * 0.97); pa.setXYZ(1, v3.x, v3.y, v3.z); pa.needsUpdate = true;
-      mLine.material.opacity = Math.sin(Math.PI * u) * ks; if (met.t <= 0) mLine.visible = false;
+    if (met.pop > 0) { met.pop -= dt; const q = Math.max(0, met.pop) / 0.7; mHead.visible = q > 0; mHead.position.copy(met.h); mHead.scale.setScalar(SKYR * (0.06 + (1 - q) * 0.2)); mHead.material.opacity = q * ks; }   // vœu fait : elle éclate
+    else if (met.t > 0) {
+      met.t -= dt; const u = 1 - Math.max(0, met.t) / met.dur, pa = mGeo.attributes.position, R = SKYR * 0.97, fade = Math.min(1, Math.sin(Math.PI * u) * 2.2) * ks;
+      met.b.copy(met.a).applyAxisAngle(met.ax, Math.max(0, u * met.len - met.tail)).multiplyScalar(R); met.h.copy(met.a).applyAxisAngle(met.ax, u * met.len).multiplyScalar(R);
+      met.s.copy(met.h).sub(met.b).cross(met.h).normalize().multiplyScalar(R * 0.0042);   // la traîne : un ruban qui s'élargit vers la tête
+      pa.setXYZ(0, met.b.x, met.b.y, met.b.z); pa.setXYZ(1, met.b.x, met.b.y, met.b.z); pa.setXYZ(2, met.h.x + met.s.x, met.h.y + met.s.y, met.h.z + met.s.z); pa.setXYZ(3, met.h.x - met.s.x, met.h.y - met.s.y, met.h.z - met.s.z); pa.needsUpdate = true;
+      mLine.material.opacity = fade; mHead.visible = true; mHead.position.copy(met.h); mHead.scale.setScalar(SKYR * 0.055 * (0.85 + 0.15 * Math.sin(t * 40))); mHead.material.opacity = fade;
+      if (met.t <= 0) { mLine.visible = false; mHead.visible = false; }
     } else if (ks > 0.95 && !eco && (met.next -= dt) < 0) {
-      met.next = 9 + Math.random() * 14; for (let tr = 0; tr < 8 && met.t <= 0; tr++) { v3.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).cross(RAD).normalize();
-      met.a.copy(RAD).applyAxisAngle(v3, 0.3 + Math.random() * 0.8); met.ax.copy(v3); met.len = 0.14 + Math.random() * 0.2; met.dur = 0.45 + Math.random() * 0.4;
-      if (met.a.y > 0.2 && v3.copy(met.a).applyAxisAngle(met.ax, met.len).y > 0.15) { met.t = met.dur; met.until = performance.now() + (met.dur + 1.4) * 1000; mLine.visible = true; } } if (met.t <= 0) met.next = 1;
+      met.next = 9 + Math.random() * 7; const fov = sk.fov * Math.PI / 180; cam.getWorldDirection(v3); met.ax.copy(RAD).cross(v3); if (met.ax.lengthSq() < 0.01) met.ax.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).cross(v3); met.ax.normalize();
+      met.len = fov * (0.5 + Math.random() * 0.25); met.tail = met.len * 0.42; met.dur = 1.7 + Math.random() * 0.6;
+      met.b.copy(v3).cross(met.ax).normalize(); met.a.copy(v3).applyAxisAngle(met.ax, -met.len / 2).applyAxisAngle(met.b, (Math.random() - 0.5) * fov * 0.45).normalize();   // elle passe près du centre du regard
+      if (met.a.y > 0.1 && met.h.copy(met.a).applyAxisAngle(met.ax, met.len).y > 0.1) { met.t = met.dur; met.until = performance.now() + (met.dur + 0.9) * 1000; mLine.visible = true; } else met.next = 1.5;
     }
     if (oFlash > 0) oFlash = Math.max(0, oFlash - dt * 0.55);
     renderer.render(scene, cam); drawn = true;
@@ -1199,9 +1235,9 @@ export function createCour(canvas, houses, onPick, onEgg) {
     // pour les essais : où se trouve un secret du ciel à l'écran, faire passer une étoile filante tout de suite, où en est le fantôme
     secretAt(k) { const r = canvas.getBoundingClientRect(); starW(k === 'polaire' ? POL : NEB).project(cam); return { x: r.left + (v3.x + 1) / 2 * r.width, y: r.top + (1 - v3.y) / 2 * r.height, front: v3.z < 1, lit: !!found[k] }; },
     village(list) { villageSet(list); },
-    cheer() { if (!VG.n) return false; VG.cheer = performance.now() / 1000; wake(120); return true; },   // la foule acclame : au pilori, à la tomate, ou à la demande
-    tomato(id) { const u = puppets.get(id); for (const sk of stocks) if (sk.u === u && sk.g.visible) { sk.q = Math.min(8, sk.q + 1); sk.tm++; wake(120); if (VG.n && performance.now() / 1000 - VG.cheer > 6) VG.cheer = performance.now() / 1000; return true; } return false; },
-    meteor() { met.next = 0; met.t = 0; }, ghost() { return { on: gh.t > 0, knock: gh.knock }; },
+    cheer() { return vgCheer(true); },   // renvoie le cran atteint (0 s'il n'y a personne), pour que le bouton vibre plus fort   // la foule acclame : au pilori, à la tomate, ou à la demande
+    tomato(id) { const u = puppets.get(id); for (const sk of stocks) if (sk.u === u && sk.g.visible) { sk.q = Math.min(8, sk.q + 1); sk.tm++; wake(120); if (performance.now() / 1000 - VG.cheer > 6) vgCheer(false); return true; } return false; },
+    meteor() { met.next = 0; met.t = 0; met.pop = 0; }, meteorAt() { const r = canvas.getBoundingClientRect(); v3.copy(met.h).add(sky.position).project(cam); return { x: r.left + (v3.x + 1) / 2 * r.width, y: r.top + (1 - v3.y) / 2 * r.height, on: met.t > 0, until: met.until > performance.now() }; }, ghost() { return { on: gh.t > 0, knock: gh.knock }; },
     litWindow() { const r = canvas.getBoundingClientRect(); for (let j = 4; j < 20; j++) for (let i = 2; i < 22; i++) { v2.set(i / 12 - 1, 1 - j / 12); ray.setFromCamera(v2, cam); if (ray.intersectObjects([...puppets.values()].map(u => u.hit)).length) continue; const w = ray.intersectObject(chateau, true)[0]; if (w && w.object.material === litM) return { x: r.left + (v2.x + 1) / 2 * r.width, y: r.top + (1 - v2.y) / 2 * r.height }; } return null; },
     look(az, el) { if (orbit.sky) { sk.azT = az; sk.elT = el; wake(120); } },
     skyView() { return { az: sk.az, el: sk.el, fov: sk.fov, lim: sU.uLim.value, n: NS, k: orbit.skyK, th: orbit.theta, ph: orbit.phi, auto: orbit.auto }; },

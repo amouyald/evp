@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '56';
+const V = '57';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -710,7 +710,7 @@ function viewCour() {
     $('#view').innerHTML = `<div id="courSlot"></div><div id="tvl"></div><div id="tvr"></div><div class="tvx"><button data-act="tvfull" aria-label="Plein écran">⛶</button><button data-act="disco" id="discob" aria-label="Musique">🪩</button><button data-act="tvoff" aria-label="Quitter le grand écran">✕</button></div>`;
     paintTv(); mountCour(); paintCourBtns(); return;
   }
-  $('#view').innerHTML = `<div id="courSlot"><div class="courtop"><button data-act="tvon" class="tvb" aria-label="Affichage pour une télé ou un ordinateur" title="Affichage télé"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v12H3zM8 21h8M12 17v4"/></svg></button><button data-act="xp" id="xpb" aria-label="Explorer la cour en grand" title="Explorer en grand"><svg class="e" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="courbtn"><button data-act="skyin" class="skyz" aria-label="Zoomer dans le ciel">+</button><button data-act="skyout" class="skyz" aria-label="Dézoomer">−</button><button data-act="cheer" id="cheerb" class="chb" hidden aria-label="Faire acclamer le village"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5c2.6 3 4.2 4.8 4.2 7.3a4.2 4.2 0 0 1-8.4 0c0-1.7.9-2.8 1.9-3.8.2 1.3.8 1.9 1.5 2.1-.2-2 .2-3.8.8-5.6z"/><path d="M9.8 15h4.4l-1 6.5h-2.4z"/></svg></button><button data-act="sky" id="skyb" aria-label="Lever les yeux vers le ciel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l1.9 5.6 5.6 1.9-5.6 1.9L12 18l-1.9-5.6-5.6-1.9 5.6-1.9z"/><path d="M19 16.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg></button><button data-act="disco" id="discob" aria-label="Musique"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></button></div></div><div class="pad" id="courList"></div>`;
+  $('#view').innerHTML = `<div id="courSlot"><div class="courtop"><button data-act="tvon" class="tvb" aria-label="Affichage pour une télé ou un ordinateur" title="Affichage télé"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v12H3zM8 21h8M12 17v4"/></svg></button><button data-act="xp" id="xpb" aria-label="Explorer la cour en grand" title="Explorer en grand"><svg class="e" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="courbtn"><button data-act="skyin" class="skyz" aria-label="Zoomer dans le ciel">+</button><button data-act="skyout" class="skyz" aria-label="Dézoomer">−</button><button data-act="cheer" id="cheerb" hidden aria-label="Faire acclamer le village"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5c2.6 3 4.2 4.8 4.2 7.3a4.2 4.2 0 0 1-8.4 0c0-1.7.9-2.8 1.9-3.8.2 1.3.8 1.9 1.5 2.1-.2-2 .2-3.8.8-5.6z"/><path d="M9.8 15h4.4l-1 6.5h-2.4z"/></svg></button><button data-act="sky" id="skyb" aria-label="Lever les yeux vers le ciel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l1.9 5.6 5.6 1.9-5.6 1.9L12 18l-1.9-5.6-5.6-1.9 5.6-1.9z"/><path d="M19 16.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg></button><button data-act="disco" id="discob" aria-label="Musique"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1.5v3.7"/><circle cx="12" cy="13.4" r="8.2"/><g transform="rotate(-18 12 13.4)"><path d="M4.3 10.6h15.4M4.3 16.2h15.4M8.6 6v14.8M15.4 6v14.8"/><path d="M8.6 10.6h6.8v5.6H8.6z" fill="currentColor" fill-opacity=".55" stroke="none"/><path d="M15.4 6.6l3.6 4h-3.6zM5 16.2h3.6v4z" fill="currentColor" fill-opacity=".3" stroke="none"/></g><path d="M21 2v3.2M19.4 3.6h3.2M2.8 4.8v2.4M1.6 6h2.4" stroke-width="1.2"/></svg></button></div></div><div class="pad" id="courList"></div>`;
   paintCourList(); mountCour(); paintCourBtns();
 }
 function paintTv() {
@@ -994,17 +994,55 @@ function villageSheet() {
   sheet(`<h2>Le village</h2><div class="ranks">${pl.map((v, i) => `<div class="rank" style="--hc:${VILLAGE.c}"><i>${i + 1}</i>${img(v.id)}<span>${esc(v.p)}${v.ch ? ` · pour ${esc(P(v.ch).p)}` : ''}</span><b>${+v.d || 0}</b></div>`).join('')}
     ${jo.map(v => `<div class="rank" style="--hc:${(HOUSES[v.h] || VILLAGE).c}"><i></i>${img(v.id)}<span>${esc(v.p)} ${HOUSES[v.h] ? HOUSES[v.h].e : ''}</span></div>`).join('')}</div>`, 'tall');
 }
+const GRAAL = '<svg class="graal" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 2.500h13c0 5.500-2.300 9.300-5.300 10.300v5.200c1.900.3 3.300 1.300 3.300 2.500v1h-9v-1c0-1.200 1.400-2.200 3.300-2.500v-5.200c-3-1-5.300-4.800-5.300-10.300z"/></svg>'.replace(/(\.\d)00/g, '$1');
+// Les mots de Gontran : une phrase en tête de la fiche d'une corporation ou d'un joueur, selon leur rang et ce qui leur arrive. Elle change toutes les dix minutes.
+const QH = [
+  { n: ['Les Salmons mènent. Ils l\'avaient prédit en slide 3.', 'En tête, et ils facturent déjà le suivi.', 'Remonter le courant, puis le classement : c\'était dans la proposition commerciale.'],
+    d: ['Derniers, mais avec un plan d\'action en trois axes.', 'Les Salmons recommandent de changer le barème.', 'Ils appellent ça une phase de cadrage.'],
+    m: ['Ni premiers ni derniers : le benchmark est formel.', 'Les Salmons nagent à contre-courant, par principe.', 'Un livrable est en cours. Depuis hier.'] },
+  { n: ['Les Cookies mènent. Ils vous suivaient déjà partout.', 'En tête : vous avez accepté sans lire.', 'Taux de clic en hausse, modestie en baisse.'],
+    d: ['Derniers. Quelqu\'un a encore tout refusé.', 'Les Cookies reciblent le podium, sans succès.', 'Une miette de retard, disent-ils.'],
+    m: ['Les Cookies testent deux versions du week-end.', 'Ni chauds ni rassis.', 'Ils savent ce que vous avez regardé hier soir.'] },
+  { n: ['Les Kbis mènent, extrait de moins de trois mois à l\'appui.', 'En tête. Les statuts le prévoyaient à l\'article 4.', 'Premiers, en trois exemplaires.'],
+    d: ['Derniers : il manquait une pièce au dossier.', 'Les Kbis contestent le classement par lettre recommandée.', 'Le greffe traite leur demande.'],
+    m: ['Les Kbis réservent leur réponse.', 'Dossier complet, résultat en attente.', 'Ils relisent les conditions générales du château.'] },
+  { n: ['Les Ultrasons mènent. Ça se voyait à l\'écho.', 'En tête : tout est bien en place.', 'Premiers, et c\'est net sur l\'image.'],
+    d: ['Derniers. On reverra ça à la prochaine écho.', 'Les Ultrasons cherchent encore le bon angle.', 'Du gel, de la patience, et ça remontera.'],
+    m: ['Les Ultrasons font un bruit que personne n\'entend.', 'Ni devant ni derrière : question de sonde.', 'L\'image est floue, le moral est bon.'] }];
+const qPick = (l, seed) => l[(Math.floor(Date.now() / 600000) + seed) % l.length];
+function houseQuote(st, i) {
+  const hs = houseTotals(st), h = hs[i], act = hs.filter(x => x.cnt); if (!h.cnt) return 'Poste à pourvoir. Débutants acceptés.';
+  const best = Math.max(...act.map(x => x.tot)), worst = Math.min(...act.map(x => x.tot)), first = h.tot === best, solo = act.filter(x => x.tot === best).length === 1, L = st.players.filter(p => p.h === i), top = L[0], jail = L.find(p => pilOf(p)), out = [];
+  if (act.length > 1 && best === worst) return 'Tout le monde à égalité. Gontran déteste les ex æquo.';
+  if (jail) out.push(`${jail.p} représente la maison au pilori. Avec dignité, presque.`);
+  if (first && !solo) out.push('Ex æquo en tête. Gontran déteste les ex æquo.');
+  if (!first && best - h.tot <= 2) out.push(`À ${best - h.tot === 1 ? 'un point' : best - h.tot + ' points'} de la tête. Ça se joue à une photo.`);
+  if (top && L.length > 1 && top.s - L[1].s >= 8) out.push(`${top.p} porte la maison. Les autres portent ${top.p} aux nues.`);
+  out.push(...QH[i][first && solo ? 'n' : h.tot === worst && act.length > 1 ? 'd' : 'm']);
+  return qPick(out, i * 7);
+}
+function playerQuote(p, rank, n) {
+  if (pilOf(p)) return qPick(['Les tomates, c\'est plein de vitamines.', 'Au pilori. Gontran appelle ça un entretien annuel.', 'Un point d\'étape, en public.'], rank);
+  if (p.in === false) return qPick(['Le château l\'attend. Le pont-levis s\'impatiente.', 'Hors les murs. Le buffet, lui, est dans les murs.'], rank);
+  if (!(p.s > 0) || n < 2) return '';
+  if (rank === 1) return qPick(['En tête. La couronne gratte un peu, paraît-il.', 'Tout le château regarde vers le haut.', 'Premier rang. Les tomates visent aussi par là.'], rank);
+  if (rank <= 4) return qPick(['Sur le podium, un pied dans le vide.', 'La couronne n\'est pas loin. Le pilori non plus.', 'À portée de trône.'], rank);
+  if (rank === n) return qPick(['Lanterne rouge. Ça éclaire toujours la cour.', 'Tout en bas, la vue sur le classement est imprenable.', 'Il faut bien que quelqu\'un ferme la marche.'], rank);
+  if (rank > n * 0.66) return qPick(['La remontée commence toujours par le bas.', 'En embuscade, loin derrière.', 'Le classement se lit aussi à l\'envers.'], rank);
+  return qPick(['Au milieu du classement, comme en réunion.', 'Ni gloire ni tomates : une carrière.', 'Le ventre mou du château. Confortable.'], rank);
+}
+const quote = q => q ? `<p class="quote">« ${esc(q)} »</p>` : '';
 function paintCourList() {
   const el = $('#courList'); if (!el) return; const st = S.st;
-  const hs = houseTotals(st), best = Math.max(-1e9, ...hs.filter(h => h.cnt).map(h => h.tot));
-  el.innerHTML = `<div class="houses">${hs.map((h, i) => `<button class="house ${h.cnt && h.tot === best ? 'lead' : ''}" style="--hc:${h.c}" data-act="house" data-h="${i}" aria-label="${esc(h.n)}, ${pts(h.tot)}">${h.e}<b>${h.tot}</b><span>${esc(h.n)}</span></button>`).join('')}</div>${villagePanel(st)}${gazette(st)}`;
+  const hs = houseTotals(st), best = Math.max(-1e9, ...hs.filter(h => h.cnt).map(h => h.tot)), solo = hs.filter(h => h.cnt && h.tot === best).length === 1;
+  el.innerHTML = `<div class="houses">${hs.map((h, i) => `<button class="house ${h.cnt && h.tot === best ? 'lead' : ''}" style="--hc:${h.c}" data-act="house" data-h="${i}" aria-label="${esc(h.n)}, ${pts(h.tot)}${solo && h.cnt && h.tot === best ? ', en tête' : ''}">${solo && h.cnt && h.tot === best ? GRAAL : ''}${h.e}<b>${h.tot}</b><span>${esc(h.n)}</span></button>`).join('')}</div>${villagePanel(st)}${gazette(st)}`;
   const gi = $('#gfreason'); if (gi) gi.addEventListener('input', e => { GF.reason = e.target.value; });
   gzAfter();
 }
 const rankRow = (p, i, me) => `<div class="rank ${p.id === me ? 'me' : ''}" style="--hc:${HOUSES[p.h].c}" data-act="card" data-id="${esc(p.id)}"><i>${i + 1}</i>${img(p.id)}<span>${spellOf(p)}${esc(p.p)}${p.bdg ? ' ' + HOUSES[p.h].e : ''}${p.in === false ? ' · hors les murs' : ''}${pilOf(p) ? ' · au pilori' : ''}${i < 4 && p.s > 0 ? `<small>${COUR[i].replace(/^\S+\s/, '')}</small>` : ''}</span><b>${+p.s}</b></div>`;
 function playerCard(id) {
   const p = P(id), h = HOUSES[p.h] || VILLAGE, rank = S.st.players.findIndex(x => x.id === id) + 1, jail = pilOf(p), me = id === S.st.me.id, q = S.st.me.qr;
-  sheet(`<div class="face big" style="--hc:${h.c}">${img(id)}</div><h2>${esc(p.p)}</h2><span class="chip" style="--hc:${h.c}">${esc(h.n)}</span><p>${rank <= 4 && p.s > 0 ? COUR[rank - 1].replace(/^\S+\s/, '') + ' · ' : ''}${pts(p.s)} · ${rank}ᵉ sur ${S.st.players.length}</p>
+  sheet(`<div class="face big" style="--hc:${h.c}">${img(id)}</div><h2>${esc(p.p)}</h2><span class="chip" style="--hc:${h.c}">${esc(h.n)}</span><p>${rank <= 4 && p.s > 0 ? COUR[rank - 1].replace(/^\S+\s/, '') + ' · ' : ''}${pts(p.s)} · ${rank}ᵉ sur ${S.st.players.length}</p>${HOUSES[p.h] && rank > 0 ? quote(playerQuote(p, rank, S.st.players.length)) : ''}
     ${jail ? `<p style="color:var(--ko);max-width:420px;text-align:center">Au pilori jusqu'à ${h2m(jail.u)} : « ${esc(jail.r)} »${jail.f ? ` · amende de ${pts(jail.f)}` : ''}</p>${me ? '' : `<button class="btn" style="max-width:300px;flex:0 0 auto" data-act="tomato" data-id="${esc(id)}">Lancer une tomate</button><p class="mut" id="tomn">${jail.tom ? `${+jail.tom} tomate${jail.tom > 1 ? 's' : ''} reçue${jail.tom > 1 ? 's' : ''}` : ''}</p>`}${perkN(3) ? `<button class="btn sm" style="width:auto;flex:0 0 auto" data-act="pkcrown" data-id="${esc(id)}">Gracier</button>` : ''}${S.st.me.admin ? `<button class="btn sm" style="width:auto;flex:0 0 auto" data-act="pilfree" data-id="${esc(id)}">Libérer</button>` : ''}` : ''}
     ${!me && !jail && p.in !== false && HOUSES[p.h] && inWalls() && Array.isArray(S.st.trib) && !S.st.trib.some(t => t.t === id) ? `<button class="btn sm" style="width:auto;flex:0 0 auto" data-act="tribask" data-id="${esc(id)}">Dénoncer</button>` : ''}
     ${me && (S.st.me.fans || []).length ? `<p class="mut">${S.st.me.fans.length} soutien${S.st.me.fans.length > 1 ? 's' : ''} au village</p><div class="faces">${S.st.me.fans.map(f => face(f)).join('')}</div>` : ''}
@@ -1622,7 +1660,7 @@ const ACT = {
   ranks: () => { const st = S.st; sheet(`<h2>Le classement</h2><div class="ranks">${st.players.map((p, i) => rankRow(p, i, st.me.id)).join('')}</div>`, 'tall'); },
   house: d => {
     const st = S.st, i = +d.h, h = houseTotals(st)[i]; if (!h) return; const L = st.players.map((p, k) => [p, k]).filter(x => x[0].h === i);
-    sheet(`<span class="chip" style="--hc:${h.c}">${esc(h.n)}</span><h2>${pts(h.tot)}</h2><p class="mut">${h.cnt ? `Moyenne de ses ${h.cnt} membre${h.cnt > 1 ? 's' : ''} : ${h.avg}` : 'Personne pour l\'instant'}${h.b ? ` · points de corporation : ${h.b > 0 ? '+' : ''}${h.b}` : ''}</p>${st.me.hp && !st.frozen ? `<div class="hpbox"><input type="text" id="hpwhy" maxlength="80" placeholder="Motif, lu par tous dans la gazette"><div>${[-3, -2, -1, 1, 2, 3].map(x => `<button class="btn sm ${x < 0 ? 'sec' : ''}" data-act="hpgive" data-h="${i}" data-d="${x}">${x > 0 ? '+' : '−'}${Math.abs(x)}</button>`).join('')}</div></div>` : ''}<div class="ranks">${L.map(x => rankRow(x[0], x[1], st.me.id)).join('')}</div>`, 'tall');
+    sheet(`<span class="chip" style="--hc:${h.c}">${esc(h.n)}</span><h2>${pts(h.tot)}</h2>${quote(houseQuote(st, i))}<p class="mut">${h.cnt ? `Moyenne de ses ${h.cnt} membre${h.cnt > 1 ? 's' : ''} : ${h.avg}` : 'Personne pour l\'instant'}${h.b ? ` · points de corporation : ${h.b > 0 ? '+' : ''}${h.b}` : ''}</p>${st.me.hp && !st.frozen ? `<div class="hpbox"><input type="text" id="hpwhy" maxlength="80" placeholder="Motif, lu par tous dans la gazette"><div>${[-3, -2, -1, 1, 2, 3].map(x => `<button class="btn sm ${x < 0 ? 'sec' : ''}" data-act="hpgive" data-h="${i}" data-d="${x}">${x > 0 ? '+' : '−'}${Math.abs(x)}</button>`).join('')}</div></div>` : ''}<div class="ranks">${L.map(x => rankRow(x[0], x[1], st.me.id)).join('')}</div>`, 'tall');
   },
   hpgive: async d => {   // réservé aux quelques donneurs désignés par l'admin : les autres ne voient pas ces boutons, et le château refuse
     const why = (($('#hpwhy') || {}).value || '').trim(); if (why.length < 3) return toast('Donne un motif (3 caractères au moins)');
@@ -1697,7 +1735,11 @@ const ACT = {
     if (!SKY.on && coarse() && !XP.on && !S.tv) { setXp(true); requestAnimationFrame(() => setTimeout(() => { if (XP.on && cour && !SKY.on) flip(); }, 260)); }
     else flip();
   },
-  cheer: () => { if (cour && cour.cheer) cour.cheer(); },
+  cheer: () => {   // chaque appui rapproché monte d'un cran : le bouton rougeoie, le téléphone vibre plus fort
+    if (!cour || !cour.cheer) return; const k = cour.cheer(), b = $('#cheerb'); if (!k) return;
+    try { if (navigator.vibrate) navigator.vibrate(k > 0.95 ? [40, 50, 40, 50, 70] : k > 0.6 ? [30, 40, 30] : 20); } catch (e) { /* pas de vibreur */ }
+    if (b) { b.classList.remove('h1', 'h2', 'h3'); void b.offsetWidth; b.classList.add(k > 0.95 ? 'h3' : k > 0.6 ? 'h2' : 'h1'); clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('h1', 'h2', 'h3'), 3200); }
+  },
   skyin: () => { if (cour && cour.zoom) cour.zoom(0.7); },
   skyout: () => { if (cour && cour.zoom) cour.zoom(1.43); },
   disco: () => {
