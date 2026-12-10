@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '31';
+const V = '32';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -769,6 +769,8 @@ function feedLine(f) {
   if (f.k === 'ann') return `Oyez, oyez ! ${esc(f.t)}`;
   if (f.k === 'badge') { const hh = HOUSES[f.h] || HOUSES[0]; return `Les <b>${esc(hh.n)}</b> ont posé au complet : ${pts(f.d || 10)} chacun, et l'insigne de la corporation pour tous ses membres`; }
   if (f.k === 'gos') return f.a ? `C'était <b>${A}</b> : ${esc(f.t)}` : `On murmure que quelqu'un, ici, ${esc(f.t)} Qui ?`;
+  if (f.k === 'rum0') return `Une rumeur court : quelqu'un, ici, ${esc(f.t)} Qui ?`;
+  if (f.k === 'rum') return f.a ? `Rumeur percée. C'était <b>${A}</b> : ${esc(f.t)}` : `La rumeur reste un mystère : ${+f.d || 0} l'avaient percée, pas assez pour démasquer qui que ce soit`;
   if (f.k === 'pil') return `<b>${A}</b> est mis au pilori : « ${esc(f.t)} »${f.d < 0 ? `, amende de ${pts(Math.abs(f.d))}` : ''}`;
   if (f.k === 'bet') return `Les paris sont ouverts : « ${esc(f.t)} »`;
   if (f.k === 'betwin') return `Pari réglé. ${esc(f.t)}${f.d > 0 ? ` : ${pts(f.d)} pour chacun de ceux qui avaient vu juste` : ' : personne n\'avait vu juste, les mises sont rendues'}`;
@@ -783,6 +785,17 @@ function betBox(b) {
   const o = b.o || [], open = b.st === 'open', mises = `${+b.n} mise${b.n > 1 ? 's' : ''}`;
   return `<div class="avis" data-bet="${+b.id}">${gzRow(open ? 'Avis de pari' : 'Les jeux sont faits', open ? `mise de ${pts(b.s)}` : mises)}<p class="big">${nb(esc(b.t))}</p>
     <div class="bopts">${o.map((x, i) => open ? `<button class="bopt ${b.mine === i ? 'on' : ''}" data-act="betpick" data-b="${+b.id}" data-o="${i}" aria-pressed="${b.mine === i}">${esc(x)}</button>` : `<div class="bopt ro ${b.mine === i ? 'on' : ''}">${esc(x)}${b.by ? `<small>${+b.by[i]}</small>` : ''}</div>`).join('')}</div></div>`;
+}
+// La rumeur : un secret sans nom, quatre suspects et « quelqu'un d'autre ». Un vote par personne, les voix se voient.
+// Si plus de la moitié trouve, l'intéressé est démasqué et finit au pilori ; sinon le mystère reste, et seuls ceux qui avaient vu juste le savent.
+function rumorBox(r) {
+  if (!r) return '';
+  const open = r.st === 'open', c = r.counts || {}, who = r.who ? P(r.who) : null, can = open && !r.mine && r.role !== 'source';
+  const opt = (k, label) => can ? `<button class="bopt" data-act="rumvote" data-c="${esc(k)}">${label}<small>${+c[k] || 0}</small></button>` : `<div class="bopt ro ${r.mine === k ? 'on' : ''} ${who && who.id === k ? 'hit' : ''}">${label}<small>${+c[k] || 0}</small></div>`;
+  const note = open ? (r.role === 'subject' ? 'C\'est toi. Brouille les pistes.' : r.role === 'source' ? 'Tu en sais trop pour voter.' : '')
+    : r.st === 'found' ? `Démasqué : ${esc(who ? who.p : '')}. Au pilori !` : `Le mystère reste entier.${r.right === true ? ' Toi, tu avais vu juste.' : r.right === false ? ' Tu t\'es trompé.' : ''}`;
+  return `<div class="avis rum" data-rum="${+r.id}">${gzRow(open ? 'Rumeur' : 'La rumeur s\'est tue', open ? `jusqu'à ${h2m(r.ends)}` : `${+r.ok || 0} sur ${+r.tot || 0} avaient vu juste`)}<p class="big">${nb(`On murmure que quelqu'un, ici, ${esc(r.t)}`)}</p>
+    <div class="bopts">${(r.opts || []).map(id => opt(id, `${img(id)}<span>${esc(P(id).p)}</span>`)).join('')}${opt('other', '<span>Quelqu\'un d\'autre</span>')}</div>${note ? `<p class="gznote">${nb(note)}</p>` : ''}</div>`;
 }
 // « À ton nom » : ce qui attend ce joueur-là, un pli par sujet.
 function gzMine(st) {
@@ -820,6 +833,7 @@ function gazette(st, o = {}) {
     if (st.cer && CER.hidden) A.push(`<div class="avis">${gzRow('Cérémonie', 'en cours')}${gzBtn('data-act="cershow"', 'Y retourner')}</div>`);
     if (annNew) A.push(`<div class="avis">${gzRow('Le Crieur', h2m(st.ann.at))}${CRIER}<p class="big">Oyez, oyez ! ${nb(esc(st.ann.t))}</p>${gzBtn(`data-act="annok" data-id="${esc(st.ann.id)}"`, 'Vu')}</div>`);
     if (st.bt) A.push(`<div class="avis">${gzRow('Blind test', 'en cours')}<p class="big">${nb(esc(st.bt.name))}</p>${gzBtn('data-act="tab" data-t="bt"', 'Venir jouer')}</div>`);
+    if (st.rumor) A.push(rumorBox(st.rumor));
     for (const b of (st.bets || [])) if ((b.st === 'open' && !st.frozen) || b.st === 'closed') A.push(betBox(b));
   }
   let news = st.feed || [];
@@ -931,7 +945,8 @@ const QZ = { q: null, res: null, loading: false, spin: false, why: '' };
 const quizIdle = () => { const me = S.st.me, n = Math.max(0, +me.quiz_left || 0);
   return `<div class="pad qzidle"><h2>Quiz</h2><div class="ecus">${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div>
     <div class="wheelbox"><b></b><div class="wheel ${QZ.spin ? 'spin' : ''}"></div></div>
-    ${n > 0 ? `<button class="btn" data-act="qzdraw" ${QZ.spin ? 'disabled' : ''}>Tourner la roue</button>` : `<p class="mut">${me.quiz_at ? `Prochain écu à ${esc(h2m(me.quiz_at))}` : (QZ.why ? esc(QZ.why) : '')}</p>`}</div>`; };
+    ${n > 0 ? `<button class="btn" data-act="qzdraw" ${QZ.spin ? 'disabled' : ''}>Tourner la roue</button>` : `<p class="mut">${me.quiz_at ? `Prochain écu à ${esc(h2m(me.quiz_at))}` : (QZ.why ? esc(QZ.why) : '')}</p>`}
+    ${S.st.rumor && S.st.rumor.st === 'open' ? `<div class="gz open qzrum"><div class="gzin">${rumorBox(S.st.rumor)}</div></div>` : ''}</div>`; };
 async function viewQuiz() {
   const v = $('#view');
   if (!QZ.q && !QZ.loading && S.st.me.quiz_open && !QZ.spin) {   // une question déjà tirée attend sa réponse
@@ -1026,7 +1041,9 @@ function gossipTab(a) {
       <button class="btn sm ${left ? '' : 'sec'}" data-act="askwa" data-inf="${esc(inf)}">WhatsApp${left ? ` (${left})` : ''}</button> <button class="btn sm sec" data-act="askcopy" data-inf="${esc(inf)}">Copier</button></div>
       <div class="row"><input type="tel" id="tel${i}" value="${esc(L[0].tel || '')}" placeholder="Téléphone"><button class="btn sm sec" style="flex:0 0 auto" data-act="asktel" data-inf="${esc(inf)}" data-i="${i}">OK</button></div>
       <table class="askt">${L.map(x => `<tr class="st-${esc(x.st)}"><td>sur <b>${esc(x.p)}</b></td><td>${ST[x.st] || ''}</td><td>${cell(x)}</td></tr>`).join('')}</table></div>`; }).join('');
-  return `<div class="card" id="asks"><h3>Récolte (${asks.length})</h3><p class="mut">À envoyer ${cnt('todo')} · En attente ${cnt('sent')} · Reçues ${cnt('done')} · Sans réponse ${cnt('none')}</p>${groups || '<p class="mut">Personne à interroger pour l\'instant.</p>'}</div>
+  const ru = S.st.rumor && S.st.rumor.st === 'open' ? S.st.rumor : null;
+  const rumCard = ru ? `<div class="card alert"><h3>Rumeur en cours</h3><p>« ${esc(ru.t)} » · ${+ru.n} votes · fin à ${esc(h2m(ru.ends))}</p><button class="btn sm" data-act="rumadm" data-a="stop">Clore maintenant</button> <button class="btn sm sec" data-act="rumadm" data-a="void">Annuler sans résultat</button></div>` : '';
+  return `${rumCard}<div class="card" id="asks"><h3>Récolte (${asks.length})</h3><p class="mut">À envoyer ${cnt('todo')} · En attente ${cnt('sent')} · Reçues ${cnt('done')} · Sans réponse ${cnt('none')}</p>${groups || '<p class="mut">Personne à interroger pour l\'instant.</p>'}</div>
     <div class="card"><h3>Demander à quelqu'un</h3>
       <select id="askwho"><option value="">Quelqu'un qui ne vient pas</option>${guests.map(n => `<option value="${esc(n)}">${esc(n)} (invité)</option>`).join('')}</select>
       <input type="text" id="askname" maxlength="40" placeholder="Son prénom, si elle ne vient pas" style="margin:8px 0"><input type="tel" id="asktel" maxlength="20" placeholder="Téléphone (facultatif)">
@@ -1039,6 +1056,7 @@ function gossipTab(a) {
       <button class="btn sm" data-act="gosadd">Garder</button>
       ${G.map(g => `<div class="log"><b>${esc(g.p || name(g.who))}</b> ${esc(g.t)}${g.src ? ` <span class="mut">· ${esc(g.src)}${g.sp ? ', écarté du quiz' : ''}</span>` : ''}<p></p>
       <button class="btn sm ${g.quiz === false ? 'sec' : ''}" data-act="adm" data-a="gossip_quiz" data-arg="${arg({ id: g.id, on: g.quiz === false })}">${g.quiz === false ? 'Hors quiz' : 'Au quiz ✓'}</button>
+      ${g.out || ru ? '' : `<button class="btn sm" data-act="rumadm" data-a="start" data-arg="${arg({ id: g.id, minutes: 20 })}">Faire courir la rumeur (20 min)</button> `}
       ${g.out ? '<span class="mut">Révélée</span>' : `${g.riddle ? '<span class="mut">Devinette publiée</span> ' : `<button class="btn sm" data-act="adm" data-a="gossip_riddle" data-arg="${arg({ id: g.id })}">En devinette</button> `}<button class="btn sm sec" data-act="adm" data-a="gossip_out" data-arg="${arg({ id: g.id })}">Révéler qui c'est</button>`}
       <button class="btn sm sec" data-act="adm" data-a="gossip_del" data-arg="${arg({ id: g.id })}">Supprimer</button></div>`).join('')}</div>
     <div class="card"><h3>Message envoyé</h3><p class="mut">{prenom} : la personne interrogée. {cibles} : le ou les invités.</p><textarea id="gmsg" rows="7" maxlength="900">${esc(a.gmsg || GOSSIP_MSG)}</textarea><p></p><button class="btn sm" data-act="gmsgsave">Enregistrer</button></div>`;
@@ -1637,6 +1655,8 @@ const ACT = {
   qrdoprint: () => window.print(),
   qrclose: () => { const el = $('#sheet'); if (el) el.remove(); },
   // cérémonie
+  rumvote: d => act('rumor', { p_action: 'vote', p_arg: { choice: d.c } }, () => 'Ton vote est dans l\'urne'),
+  rumadm: async d => { try { await call('rumor', { p_action: d.a, p_arg: JSON.parse(d.arg || '{}') }); toast('Fait'); await refresh(true).catch(() => {}); if (S.tab === 'admin') viewAdmin(); } catch (e) { toast(e.message); } },
   betpick: d => act('bet', { p_action: 'pick', p_arg: { bet: +d.b, opt: +d.o } }, r => r.changed ? 'Choix modifié' : `Mise de ${+r.paid} points placée`),
   betnew: async () => {
     const t = (($('#bett') || {}).value || '').trim(), o = (($('#beto') || {}).value || '').split('\n').map(x => x.trim()).filter(Boolean);
@@ -1701,7 +1721,7 @@ Object.assign(ACT, BTACT);
 // Verrou anti double clic : tant qu'une action est en route vers le château, et un court instant après le réaffichage,
 // les autres actions qui changent quelque chose sont ignorées (un second toucher ne tombe plus sur le bouton apparu sous le doigt). La navigation reste libre.
 const LOCKED = new Set(['betpick', 'betnew', 'betclose', 'betwin', 'betvoid', 'login', 'register', 'selfok', 'resume', 'anssave', 'msguess', 'gfsend', 'photoyes', 'photono', 'phsend', 'qzans', 'dfsend', 'duelyes', 'duelno', 'votego', 'vph',
-  'adm', 'admhp', 'hpgive', 'gosadd', 'askadd', 'askwa', 'asktel', 'askkeep', 'gmsgsave', 'admrdel', 'admpts', 'admadd', 'admreset', 'admpin', 'admdel', 'cri', 'criwa', 'anngo', 'pilgo', 'pilfree', 'qron', 'cerset', 'cerstart']);
+  'adm', 'admhp', 'hpgive', 'gosadd', 'rumvote', 'rumadm', 'askadd', 'askwa', 'asktel', 'askkeep', 'gmsgsave', 'admrdel', 'admpts', 'admadd', 'admreset', 'admpin', 'admdel', 'cri', 'criwa', 'anngo', 'pilgo', 'pilfree', 'qron', 'cerset', 'cerstart']);
 const LK = { n: 0, until: 0, timer: 0 };
 function unlock(quick) { LK.n = 0; LK.until = quick ? 0 : performance.now() + 450; clearTimeout(LK.timer); document.body.classList.remove('busy'); document.querySelectorAll('.wait').forEach(x => x.classList.remove('wait')); }
 document.addEventListener('click', e => {

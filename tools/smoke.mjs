@@ -204,6 +204,14 @@ try {
     ok('pilori : la tomate part sur le joueur puni', (db.tom || []).length === 1 && db.tom[0].p_player === db.players[6].id);
     ok('photo, insigne, objets, tomate : aucune erreur', !errs.length && !db.unknown.length, errs.concat(db.unknown).join(' | '));
     await ctx.close();
+    { const dbr = makeDb(8), cr = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), pr = await cr.newPage(), er = []; dbr.rumor = { st: 'open' };
+      await cr.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111116'); localStorage.setItem('evp_rules', '1'); });
+      await attach(pr, dbr, { admin: false }, er); await pr.goto(URL0); await pr.waitForSelector('.avis.rum', { timeout: 20000 }).catch(() => {});
+      ok('rumeur : quatre suspects et « quelqu\'un d\'autre », les voix visibles', await pr.locator('.avis.rum button.bopt').count() === 5 && (await pr.locator('.avis.rum .bopt small').allInnerTexts()).join(',') === '0,2,0,0,1' && /On murmure que quelqu.un, ici, a déjà dormi/.test((await pr.locator('.avis.rum').innerText()).replace(/\u00a0/g, ' ')));
+      await pr.locator('.avis.rum button.bopt').nth(1).click(); await pr.waitForTimeout(700);
+      ok('rumeur : un vote part, puis plus de bouton', (dbr.rum || []).length === 1 && dbr.rum[0].p_arg.choice === dbr.players[2].id && await pr.locator('.avis.rum button.bopt').count() === 0 && await pr.locator('.avis.rum .bopt.on').count() === 1);
+      dbr.rumor.st = 'found'; await pr.reload(); await pr.waitForSelector('.avis.rum', { timeout: 20000 }).catch(() => {});
+      ok('rumeur : percée, le nom tombe', /Démasqué : /.test((await pr.locator('.avis.rum').innerText()).replace(/\u00a0/g, ' ')) && await pr.locator('.avis.rum .bopt.hit').count() === 1 && !er.length, er.join(' | ')); await cr.close(); }
     const db2 = makeDb(6, { wait: { n: 3, h: [true, true, true, false] } }), c2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), q = await c2.newPage(), e2 = [];
     await c2.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111114'); localStorage.setItem('evp_rules', '1'); });
     await attach(q, db2, { admin: false }, e2); await q.goto(URL0); await q.waitForSelector('#wait', { timeout: 20000 }).catch(() => {});
