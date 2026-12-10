@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '35';
+const V = '36';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -512,8 +512,8 @@ function drawCrop(cv) {
 function questionsView() {
   const a = R.answers;
   const mc = k => `<div class="card"><h3>${esc(Q[k].t)}</h3>${Q[k].o.map((o, i) => `<button class="opt ${a[k] === i ? 'on' : ''}" data-act="ans" data-k="${k}" data-i="${i}">${esc(o)}</button>`).join('')}</div>`;
-  app.innerHTML = `<div class="pad"><h2>6 questions</h2><p class="mut">Les deux premières décident de ta corporation. Les quatre autres servent au quiz et aux missions secrètes : les autres devront deviner qui a répondu quoi. Plus c'est inattendu, plus c'est drôle.</p>
-    ${mc('q1')}${mc('q3')}${TXT.map(k => txq(k, a)).join('')}<button class="btn" data-act="register">Découvrir ma corporation</button></div>`;
+  app.innerHTML = `<div class="pad"><h2>3 questions</h2>
+    ${mc('q1')}${mc('q3')}${txq('q5', a)}<button class="btn" data-act="register">Continuer</button></div>`;
   bindTxq(a);
 }
 const txq = (k, a) => `<div class="card"><h3>${esc(Q[k].t)}</h3><input type="text" maxlength="80" data-k="${k}" class="qtxt" value="${esc(a[k] || '')}" placeholder="${esc(Q[k].ph)}"></div>`;
@@ -523,7 +523,7 @@ const AN = {};
 function answersView() {
   const cur = (S.st && S.st.me.answers) || {}; for (const k of TXT) AN[k] = cur[k] || '';
   stopDisco(); if (cour) cour.setActive(false);
-  app.innerHTML = `<div class="pad"><h2>Mes réponses</h2><p class="mut">Elles servent au quiz et aux missions secrètes. Plus c'est inattendu, plus c'est drôle.</p>
+  app.innerHTML = `<div class="pad"><h2>Mes réponses</h2>
     ${TXT.map(k => txq(k, AN)).join('')}<button class="btn" data-act="anssave">Enregistrer</button><p></p><button class="btn sec" data-act="back">Annuler</button></div>`;
   bindTxq(AN);
 }
@@ -545,6 +545,30 @@ function reveal(house, depart) {
     el.querySelector('button').addEventListener('click', () => { el.remove(); setTimeout(() => rulesShow(false), 400); });
   };
   tick();
+}
+
+// ----------------------------------------------------------------- le confessionnal
+// Chacun glisse des billets sur les joueurs : les commandes du château d'abord, puis qui il veut (trois au plus).
+// Un billet commence par un verbe, parce qu'il servira tel quel : « Quelqu'un, ici, a déjà… ». Rien ne sort sans l'accord d'un admin.
+const CF = { d: null, extra: [], pick: false, first: false, after: null, busy: false };
+const cfFace = n => { const p = S.st && (S.st.players.find(x => x.p === n) || (S.st.village || []).find(x => x.p === n)); return p && pic(p.id) ? `<img src="${pic(p.id)}" alt="">` : `<span class="cfini">${esc(n.slice(0, 1))}</span>`; };
+async function confessOpen(first) {
+  CF.first = !!first; CF.extra = []; CF.pick = false;
+  try { CF.d = await call('confess', { p_action: 'list' }); } catch (e) { CF.d = null; if (!first) toast(e.message); const f = CF.after; CF.after = null; if (f) f(); return; }
+  let el = $('#confess'); if (!el) { el = document.createElement('div'); el.id = 'confess'; document.body.appendChild(el); }
+  confessPaint();
+}
+function confessPaint() {
+  const el = $('#confess'), d = CF.d; if (!el || !d) return;
+  const done = new Set(d.done || []), open = (d.orders || []).filter(o => o.st !== 'done' && o.st !== 'none' && !done.has(o.p));
+  const todo = open.map(o => ({ p: o.p, id: o.id })).concat(CF.extra.filter(n => !done.has(n) && !open.some(o => o.p === n)).map(n => ({ p: n })));
+  const card = t => `<div class="cfcard" data-p="${esc(t.p)}"><div class="cfwho">${cfFace(t.p)}<b>${esc(t.p)}</b></div><label><span>Quelqu'un, ici,</span><textarea maxlength="140" rows="2" placeholder="a déjà…"></textarea></label>
+    <div class="row"><button class="btn sm" data-act="cfsend" data-p="${esc(t.p)}">Glisser le billet</button>${t.id ? `<button class="btn sm sec" style="flex:0 0 auto" data-act="cfmotus" data-id="${+t.id}">Motus</button>` : ''}</div></div>`;
+  const left = (d.subjects || []).filter(n => !todo.some(t => t.p === n));
+  el.innerHTML = `<div class="cfgrille"></div><div class="cfin"><h2>Le confessionnal</h2>
+    ${[...done].map(n => `<div class="cfcard done"><div class="cfwho">${cfFace(n)}<b>${esc(n)}</b><i>✓</i></div></div>`).join('')}${todo.map(card).join('')}
+    ${CF.pick ? `<div class="cfpick">${left.map(n => `<button class="cfp" data-act="cfchoose" data-p="${esc(n)}">${cfFace(n)}<span>${esc(n)}</span></button>`).join('')}</div>` : (+d.free > CF.extra.filter(n => !done.has(n)).length && left.length ? '<button class="btn sec" data-act="cfmore">Un autre ?</button>' : '')}
+    <button class="btn" data-act="cfdone" ${CF.first && !done.size ? 'disabled' : ''}>${CF.first ? 'Continuer' : 'Fermer'}</button></div>`;
 }
 
 // ----------------------------------------------------------------- coque
@@ -909,7 +933,7 @@ function playerCard(id) {
     ${jail ? `<p style="color:var(--ko);max-width:420px;text-align:center">Au pilori jusqu'à ${h2m(jail.u)} : « ${esc(jail.r)} »${jail.f ? ` · amende de ${pts(jail.f)}` : ''}</p>${me ? '' : `<button class="btn" style="max-width:300px;flex:0 0 auto" data-act="tomato" data-id="${esc(id)}">Lancer une tomate</button><p class="mut" id="tomn">${jail.tom ? `${+jail.tom} tomate${jail.tom > 1 ? 's' : ''} reçue${jail.tom > 1 ? 's' : ''}` : ''}</p>`}${S.st.me.admin ? `<button class="btn sm" style="width:auto;flex:0 0 auto" data-act="pilfree" data-id="${esc(id)}">Libérer</button>` : ''}` : ''}
     ${(p.it || []).length ? `<p style="max-width:420px;text-align:center">Porte ${p.it.map(lootName).join(', ')}.</p>` : ''}
     ${me ? `<p class="mut">Secrets : ${myEggs(S.st).length} sur 6${q ? ` · Parchemins : ${+q.n} sur ${+q.tot}` : ''}</p><button class="btn sm" data-act="ranks">Le classement</button> <button class="btn sm sec" data-act="rules">Les règles</button>
-      <div class="row" id="account"><button class="btn sec sm" data-act="chgselfie">Refaire mon selfie</button><button class="btn sec sm" data-act="answers">Mes réponses</button><button class="btn sec sm" data-act="logout">Me déconnecter</button></div>${S.st.me.role === 'joueur' && S.st.me.in === true ? '<button class="btn sec sm hold" data-hold="leave"><i></i>Quitter le château</button>' : ''}` : ''}`);
+      <div class="row" id="account"><button class="btn sec sm" data-act="chgselfie">Refaire mon selfie</button><button class="btn sec sm" data-act="answers">Mes réponses</button><button class="btn sec sm" data-act="cfopen">Confessionnal</button><button class="btn sec sm" data-act="logout">Me déconnecter</button></div>${S.st.me.role === 'joueur' && S.st.me.in === true ? '<button class="btn sec sm hold" data-hold="leave"><i></i>Quitter le château</button>' : ''}` : ''}`);
 }
 // Les règles du château : six sceaux, une règle sous chacun. Montré une fois, après l'entrée dans le jeu ; on le retrouve dans sa fiche.
 function rulesShow(force) {
@@ -1047,12 +1071,12 @@ const askLink = inf => { const tel = waNum((askGroup(inf)[0] || {}).tel); return
 // La récolte : à qui je demande un secret sur qui, où en est chaque demande, et la réponse gardée.
 // Une réponse gardée devient une indiscrétion ; si elle vient d'un invité, il ne recevra jamais la question correspondante au quiz.
 function gossipTab(a) {
-  const asks = a.asks || [], G = a.gossip || [], guests = (a.invites || []).map(v => v.p), arg = o => esc(JSON.stringify(o));
+  const asks = a.asks || [], G = (a.gossip || []).filter(g => !g.st || g.st === 'ok'), guests = (a.invites || []).map(v => v.p), arg = o => esc(JSON.stringify(o));
   const name = id => { const p = a.players.find(x => x.id === id); return p ? p.p : '?'; };
   const by = new Map(); asks.forEach(x => { if (!by.has(x.inf)) by.set(x.inf, []); by.get(x.inf).push(x); });
   const cnt = k => asks.filter(x => x.st === k).length, ST = { todo: 'À envoyer', sent: 'En attente', done: 'Reçue', none: 'Rien' };
   const has = new Set(G.map(g => String(g.p || name(g.who)).toLowerCase())), bare = guests.filter(n => !has.has(n.toLowerCase()));
-  const cell = x => x.st === 'done' ? `<span>${esc((G.find(g => g.id === x.g) || {}).t || 'gardée')}</span>`
+  const cell = x => x.st === 'done' ? `<span>${esc(((a.gossip || []).find(g => g.id === x.g) || {}).t || 'reçue')}</span>`
     : x.st === 'none' ? `<button class="btn sm sec" data-act="adm" data-a="ask_set" data-arg="${arg({ id: x.id, status: 'todo' })}">Rouvrir</button>`
     : `<input type="text" id="ans${+x.id}" maxlength="200" placeholder="a déjà…"><button class="btn sm" data-act="askkeep" data-id="${+x.id}">Garder</button> <button class="btn sm sec" data-act="adm" data-a="ask_set" data-arg="${arg({ id: x.id, status: 'none' })}">Rien</button> <button class="btn sm sec" data-act="adm" data-a="ask_del" data-arg="${arg({ id: x.id })}">×</button>`;
   const groups = [...by.entries()].map(([inf, L], i) => { const left = L.filter(x => x.st === 'todo').length;
@@ -1060,9 +1084,12 @@ function gossipTab(a) {
       <button class="btn sm ${left ? '' : 'sec'}" data-act="askwa" data-inf="${esc(inf)}">WhatsApp${left ? ` (${left})` : ''}</button> <button class="btn sm sec" data-act="askcopy" data-inf="${esc(inf)}">Copier</button></div>
       <div class="row"><input type="tel" id="tel${i}" value="${esc(L[0].tel || '')}" placeholder="Téléphone"><button class="btn sm sec" style="flex:0 0 auto" data-act="asktel" data-inf="${esc(inf)}" data-i="${i}">OK</button></div>
       <table class="askt">${L.map(x => `<tr class="st-${esc(x.st)}"><td>sur <b>${esc(x.p)}</b></td><td>${ST[x.st] || ''}</td><td>${cell(x)}</td></tr>`).join('')}</table></div>`; }).join('');
+  const wait = (a.gossip || []).filter(g => g.st === 'pending');
+  const queue = wait.length ? `<div class="card alert" id="gqueue"><h3>Billets à approuver (${wait.length})</h3>${wait.map(g => `<div class="log"><b>${esc(g.src || '?')}</b> sur <b>${esc(g.p || '')}</b>
+      ${g.t == null ? '<p class="mut">Sous scellé : ce billet te concerne.</p>' : `<input type="text" id="gq${+g.id}" maxlength="200" value="${esc(g.t)}" style="margin:6px 0"><button class="btn sm" data-act="gosok" data-id="${+g.id}">Approuver</button> <button class="btn sm sec" data-act="adm" data-a="gossip_no" data-arg="${arg({ id: g.id })}">Refuser</button>`}</div>`).join('')}</div>` : '';
   const ru = S.st.rumor && S.st.rumor.st === 'open' ? S.st.rumor : null;
   const rumCard = ru ? `<div class="card alert"><h3>Rumeur en cours</h3><p>« ${esc(ru.t)} » · ${+ru.n} votes · fin à ${esc(h2m(ru.ends))}</p><button class="btn sm" data-act="rumadm" data-a="stop">Clore maintenant</button> <button class="btn sm sec" data-act="rumadm" data-a="void">Annuler sans résultat</button></div>` : '';
-  return `${rumCard}<div class="card" id="asks"><h3>Récolte (${asks.length})</h3><p class="mut">À envoyer ${cnt('todo')} · En attente ${cnt('sent')} · Reçues ${cnt('done')} · Sans réponse ${cnt('none')}</p>${groups || '<p class="mut">Personne à interroger pour l\'instant.</p>'}</div>
+  return `${rumCard}${queue}<div class="card" id="asks"><h3>Récolte (${asks.length})</h3><p class="mut">À envoyer ${cnt('todo')} · En attente ${cnt('sent')} · Reçues ${cnt('done')} · Sans réponse ${cnt('none')}</p>${groups || '<p class="mut">Personne à interroger pour l\'instant.</p>'}</div>
     <div class="card"><h3>Demander à quelqu'un</h3>
       <select id="askwho"><option value="">Quelqu'un qui ne vient pas</option>${guests.map(n => `<option value="${esc(n)}">${esc(n)} (invité)</option>`).join('')}</select>
       <input type="text" id="askname" maxlength="40" placeholder="Son prénom, si elle ne vient pas" style="margin:8px 0"><input type="tel" id="asktel" maxlength="20" placeholder="Téléphone (facultatif)">
@@ -1201,7 +1228,7 @@ function paintAdmin() {
     ${cerAdminCard(CE)}`,
   };
   if (ADS !== 'all' && !SEC[ADS]) ADS = 'direct';   // « all » : tout sur une page, pour les essais automatiques
-  const dots = { direct: ((CR && CR.todo) || []).length + a.disputes.length, gossip: (a.asks || []).filter(x => x.st === 'sent').length, setup: a.missing.length, players: a.cheats.length };
+  const dots = { direct: ((CR && CR.todo) || []).length + a.disputes.length, gossip: (a.asks || []).filter(x => x.st === 'sent').length + (a.gossip || []).filter(g => g.st === 'pending').length, setup: a.missing.length, players: a.cheats.length };
   $('#view').innerHTML = `<div class="pad" id="admroot"><h2>Admin</h2><div class="admnav">${ADTABS.map(([k, l]) => `<button class="${k === ADS ? 'on' : ''}" data-act="admtab" data-s="${k}">${l}${dots[k] ? `<i>${dots[k]}</i>` : ''}</button>`).join('')}</div>${ADS === 'all' ? ADTABS.map(([k]) => SEC[k]()).join('') : SEC[ADS]()}</div>`;
   const nav = $('.admnav'), on = nav && nav.querySelector('.on'); if (on) nav.scrollLeft = on.offsetLeft - 60;
 }
@@ -1487,11 +1514,11 @@ const ACT = {
   chgselfie: () => { R.change = true; crop.img = null; if (cour) cour.setActive(false); selfieView(); },
   ans: d => { R.answers[d.k] = +d.i; const y = window.scrollY; questionsView(); window.scrollTo(0, y); },
   register: async (d, el) => {
-    const a = R.answers, pleb = INV.role === 'plebe'; if (!pleb && (a.q1 == null || a.q3 == null || TXT.some(k => !(a[k] || '').trim()))) return toast('Réponds aux 6 questions');
+    const a = R.answers, pleb = INV.role === 'plebe'; if (!pleb && (a.q1 == null || a.q3 == null || !(a.q5 || '').trim())) return toast('Réponds aux 3 questions');
     el.disabled = true;
     try {
       const r = await rpc('register2', { p_code: INV.code, p_pin: R.pin, p_answers: a, p_selfie: R.selfie }, 30000);
-      S.smallSent = true; await enter(r.token); if (r.role !== 'plebe') reveal(r.house, r.depart);
+      S.smallSent = true; CF.after = r.role !== 'plebe' ? () => reveal(r.house, r.depart) : null; await enter(r.token); if (!$('#confess') && CF.after) { const f = CF.after; CF.after = null; f(); }
       call('set_selfie', { p_selfie: null, p_selfie_s: R.selfieS }).catch(() => {});
     } catch (e) {
       // la première tentative est peut-être passée sans que la réponse arrive : on tente la connexion avec le code choisi
@@ -1542,7 +1569,7 @@ const ACT = {
   },
   answers: () => answersView(),
   anssave: async (d, el) => {
-    const o = {}; for (const k of TXT) { const v = (AN[k] || '').trim(); if (!v) return toast('Réponds aux 4 questions'); o[k] = v; }
+    const o = {}; for (const k of TXT) { const v = (AN[k] || '').trim(); if (v) o[k] = v; else if (k === 'q5') return toast('Garde au moins ton pire job'); }
     el.disabled = true;
     try { await call('set_answers', { p_answers: o }); toast('Réponses enregistrées'); await backToGame(); } catch (e) { toast(e.message); el.disabled = false; }
   },
@@ -1682,6 +1709,19 @@ const ACT = {
   admin2: async d => { try { await call('presence', { p_action: d.a, p_arg: JSON.parse(d.arg || '{}') }); toast('Fait'); await refresh(true).catch(() => {}); viewAdmin(); } catch (e) { toast(e.message); } },
   pontprint: () => { const po = AD && AD.pont; if (!po || !po.bits) return toast('Affiche indisponible'); const old = $('#sheet'); if (old) old.remove(); const el = document.createElement('div'); el.id = 'sheet';
     el.innerHTML = `<div class="noprint"><div class="row"><button class="btn sm" data-act="qrdoprint">Imprimer</button><button class="btn sm sec" data-act="qrclose">Fermer</button></div></div><div class="pont"><h1>Pont-levis</h1>${qrSvg(po.bits)}<p>Vise ce code avec ton téléphone pour entrer dans les murs.</p></div>`; document.body.appendChild(el); },
+  cfopen: () => { const m = document.querySelector('.modal'); if (m) m.remove(); confessOpen(false); },
+  cfmore: () => { CF.pick = true; confessPaint(); },
+  cfchoose: d => { CF.pick = false; if (!CF.extra.includes(d.p)) CF.extra.push(d.p); confessPaint(); const c = document.querySelector(`#confess .cfcard[data-p="${CSS.escape(d.p)}"] textarea`); if (c) c.focus(); },
+  cfsend: async (d, el) => {
+    const card = el.closest('.cfcard'), t = ((card && card.querySelector('textarea')) || {}).value || ''; if (t.trim().length < 15) return toast('Un peu plus long');
+    if (CF.busy) return; CF.busy = true; el.disabled = true;
+    try { const r = await call('confess', { p_action: 'send', p_arg: { subject: d.p, txt: t.trim() } }); card.classList.add('sent'); if (navigator.vibrate) navigator.vibrate(20); await new Promise(ok => setTimeout(ok, 650)); CF.d = r; if (S.st) S.st.me.billets = (r.done || []).length; confessPaint(); }
+    catch (e) { toast(e.message); el.disabled = false; }
+    CF.busy = false;
+  },
+  cfmotus: async d => { try { CF.d = await call('confess', { p_action: 'motus', p_arg: { id: +d.id } }); confessPaint(); } catch (e) { toast(e.message); } },
+  cfdone: () => { const el = $('#confess'); if (el) el.remove(); const f = CF.after; CF.after = null; if (f) f(); else if (CF.first && inWalls()) setTimeout(() => rulesShow(false), 600); },
+  gosok: d => ACT.adm({ a: 'gossip_ok', arg: JSON.stringify({ id: +d.id, txt: (($('#gq' + d.id) || {}).value || '').trim() || undefined }) }),
   rumvote: d => act('rumor', { p_action: 'vote', p_arg: { choice: d.c } }, () => 'Ton vote est dans l\'urne'),
   rumadm: async d => { try { await call('rumor', { p_action: d.a, p_arg: JSON.parse(d.arg || '{}') }); toast('Fait'); await refresh(true).catch(() => {}); if (S.tab === 'admin') viewAdmin(); } catch (e) { toast(e.message); } },
   betpick: d => act('bet', { p_action: 'pick', p_arg: { bet: +d.b, opt: +d.o } }, r => r.changed ? 'Choix modifié' : `Mise de ${+r.paid} points placée`),
@@ -1749,7 +1789,7 @@ Object.assign(ACT, BTACT);
 // Verrou anti double clic : tant qu'une action est en route vers le château, et un court instant après le réaffichage,
 // les autres actions qui changent quelque chose sont ignorées (un second toucher ne tombe plus sur le bouton apparu sous le doigt). La navigation reste libre.
 const LOCKED = new Set(['betpick', 'betnew', 'betclose', 'betwin', 'betvoid', 'login', 'register', 'selfok', 'resume', 'anssave', 'msguess', 'gfsend', 'photoyes', 'photono', 'phsend', 'qzans', 'dfsend', 'duelyes', 'duelno', 'votego', 'vph',
-  'adm', 'admhp', 'hpgive', 'gosadd', 'rumvote', 'rumadm', 'askadd', 'askwa', 'asktel', 'askkeep', 'gmsgsave', 'admrdel', 'admpts', 'admnot', 'admin2', 'leave', 'admadd', 'admreset', 'admpin', 'admdel', 'cri', 'criwa', 'anngo', 'pilgo', 'pilfree', 'qron', 'cerset', 'cerstart']);
+  'adm', 'admhp', 'hpgive', 'gosadd', 'rumvote', 'rumadm', 'askadd', 'askwa', 'asktel', 'askkeep', 'gmsgsave', 'admrdel', 'admpts', 'admnot', 'admin2', 'leave', 'gosok', 'cfmotus', 'admadd', 'admreset', 'admpin', 'admdel', 'cri', 'criwa', 'anngo', 'pilgo', 'pilfree', 'qron', 'cerset', 'cerstart']);
 const LK = { n: 0, until: 0, timer: 0 };
 function unlock(quick) { LK.n = 0; LK.until = quick ? 0 : performance.now() + 450; clearTimeout(LK.timer); document.body.classList.remove('busy'); document.querySelectorAll('.wait').forEach(x => x.classList.remove('wait')); }
 document.addEventListener('click', e => {
@@ -1833,7 +1873,8 @@ async function enter(token) {
   shell(); cerSync(); paintChrome(); render(); debugPanel(); paintWait();   // le jeu s'affiche dès que le château a répondu ; les têtes et la 3D suivent
   syncFaces(S.st);
   claimQr(); pontLevis();
-  if (!S.tv && inWalls()) setTimeout(() => { if (S.token && $('#top') && !document.querySelector('.modal,.reveal,#cer')) rulesShow(false); }, 1200);
+  if (!S.tv && S.st.me.billets === 0) confessOpen(true);   // l'accueil ne se termine qu'après un premier billet
+  if (!S.tv && inWalls()) setTimeout(() => { if (S.token && $('#top') && !document.querySelector('.modal,.reveal,#cer,#confess')) rulesShow(false); }, 1200);
 }
 function poll() {
   if (!S.token || !S.st || document.hidden) return;

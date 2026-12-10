@@ -29,7 +29,7 @@ function rpcFor(db, { admin }) {
   const feed = [{ id: 4, k: 'house', a: me.id, b: null, h: 1, d: 2, t: 'a fait la vaisselle', at: iso(-60000) }, { id: 3, k: 'gift', a: P[1].id, b: P[2].id, h: null, d: 3, t: 'un fou rire', at: iso(-600000) },
     { id: 2, k: 'egg', a: P[3].id, b: null, h: null, d: 3, t: null, at: iso(-3600000) }, { id: 1, k: 'ann', a: null, b: null, h: null, d: null, t: 'À table !', at: iso(-7200000) }];
   const state = () => ({
-    me: { id: me.id, p: me.p, h: me.h, admin, hp: admin, need_s: false, quiz_left: 2, quiz_at: null, quiz_open: false, role: db.role || 'joueur', in: db.out ? false : true, duels_left: 8, heads: 3, answers, egg: false, eggs: [], orion: false,
+    me: { id: me.id, p: me.p, h: me.h, admin, hp: admin, need_s: false, quiz_left: 2, quiz_at: null, quiz_open: false, role: db.role || 'joueur', in: db.out ? false : true, billets: db.billets == null ? 1 : db.billets, duels_left: 8, heads: 3, answers, egg: false, eggs: [], orion: false,
       gift: { done: false, open: true, need: 0 }, mission: { id: 5, q: 'q5', a: 'dresseur de puces', left: 2 }, crier: admin ? 1 : null, qr: { n: 1, tot: 8 }, pv: [] },
     players: P,
     photos: [{ id: uid(900), creator: P[1].id, orion: false, members: [{ id: P[1].id, c: true }, { id: me.id, c: null }, { id: P[2].id, c: null }] }],
@@ -54,13 +54,15 @@ function rpcFor(db, { admin }) {
     photo_full: () => ({ img: JPEG }),
     quiz_next: () => ({ qid: 1, qkey: 'q5', options: [P[1].id, P[2].id, P[3].id, P[4].id], answer: 'dresseur de puces', text: null }),
     admin_state: () => ({ players: P.map(x => ({ id: x.id, p: x.p, h: x.h, s: x.s, answers, fails: 0, ua: '', ip: '', hidden: [] })), missing: ['Lichen'], invites: P.map(x => ({ p: x.p, code: 'abcdef0123', pris: true })).concat([{ p: 'Lichen', code: 'abcdef0123', pris: false }]),
-      gossip: [{ id: 1, who: P[1].id, p: P[1].p, sp: null, quiz: true, t: 'a déjà dormi dans une baignoire.', src: 'un cousin', riddle: false, out: false }],
+      gossip: [{ id: 9, who: P[2].id, p: P[2].p, sp: P[5].p, quiz: true, t: 'a chanté dans le métro.', st: 'pending', src: P[5].p, riddle: false, out: false }, { id: 1, who: P[1].id, p: P[1].p, sp: null, quiz: true, st: 'ok', t: 'a déjà dormi dans une baignoire.', src: 'un cousin', riddle: false, out: false }],
       asks: [{ id: 1, inf: 'Tante Zoé', guest: null, tel: '0612345678', p: P[2].p, st: 'todo', g: null }, { id: 2, inf: 'Tante Zoé', guest: null, tel: '0612345678', p: P[3].p, st: 'sent', g: null }, { id: 3, inf: P[4].p, guest: P[4].p, tel: null, p: P[1].p, st: 'done', g: 1 }], gmsg: null, disputes: [], cheats: [], pairs: [], seeds: [], feed, frozen: false, freeze_at: iso(3 * 86400000), db_mb: 14 }),
     admin_action: a => { (db.adm = db.adm || []).push(a); return { ok: true }; }, admin_health: () => ({ phones: [], errors: [], sans_mesure: [] }),
     crier: () => ({ todo: [{ id: 1, t: 'À table !', at: iso(-60000) }], done: [] }),
     qr_admin: () => ({ on: false, items: [] }),
     ceremony: () => ({ step: 0, n: 0, steps: [], frozen: false }),
     rumor: a => { (db.rum = db.rum || []).push(a); if (a.p_action === 'vote') db.rumor.mine = a.p_arg.choice; return { ok: true }; },
+    confess: a => { (db.cf = db.cf || []).push(a); if (a.p_action === 'send') { db.cfdone = (db.cfdone || []).concat(a.p_arg.subject); db.billets = db.cfdone.length; }
+      return { ok: true, orders: [{ id: 7, p: P[3].p, st: (db.cfdone || []).includes(P[3].p) ? 'done' : 'todo' }], done: db.cfdone || [], free: 3, subjects: P.slice(1).map(x => x.p).filter(n => !(db.cfdone || []).includes(n)) }; },
     presence: a => { (db.pres = db.pres || []).push(a); if (a.p_action === 'enter') db.out = false; if (a.p_action === 'leave') db.out = true; return { ok: true }; },
     tomato: a => { (db.tom = db.tom || []).push(a); return { ok: true, tom: db.tom.length }; }, create_photo: a => { (db.ph = db.ph || []).push(a); return { ok: true, status: a.p_members.length ? 'pending' : 'valid', gained: 1 }; }, house_points: a => { (db.hp = db.hp || []).push(a); return { ok: true }; }, client_log: () => ({ ok: true }), claim_qr: () => ({ ok: true }),
   };

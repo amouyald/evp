@@ -176,6 +176,9 @@ try {
     await p.click('#tabs button[data-t="admin"]'); await p.waitForSelector('#admroot textarea[id^="cri"]', { timeout: 8000 }).catch(() => {});
     ok('Crieur : ses messages sont écrits dans sa voix', /Oyez, oyez ! À table !/.test(await p.locator('textarea[id^="cri"]').first().inputValue().catch(() => '')) && /Gontran/.test(await p.locator('textarea[id^="cri"]').first().inputValue().catch(() => '')));
     await p.click('.admnav [data-s="gossip"]'); await p.waitForSelector('#gossip', { timeout: 8000 }).catch(() => {});
+    ok('billets : la file d\'attente de l\'admin, texte modifiable', await p.locator('#gqueue .log').count() === 1 && await p.locator('#gq9').inputValue() === 'a chanté dans le métro.');
+    await p.fill('#gq9', 'a déjà chanté dans le métro.'); await p.click('[data-act="gosok"]'); await p.waitForTimeout(400);
+    ok('billets : approuver envoie le texte corrigé', (db.adm || []).some(a => a.p_action === 'gossip_ok' && a.p_arg.id === 9 && /déjà chanté/.test(a.p_arg.txt)));
     ok('récolte : un bloc par personne interrogée, une ligne par invité, le compte par état', await p.locator('#asks .askg').count() === 2 && await p.locator('#asks .askt tr').count() === 3 && /À envoyer 1 · En attente 1 · Reçues 1/.test(await p.locator('#asks').innerText()));
     const wa = await p.evaluate(() => { let u = ''; const o = window.open; window.open = x => { u = x; return null; }; document.querySelector('[data-act="askwa"]').click(); window.open = o; return u; }); await p.waitForTimeout(500);
     ok('récolte : le lien WhatsApp vise son numéro, avec le message à son prénom et sur le bon invité', wa.startsWith('https://wa.me/33612345678?text=') && decodeURIComponent(wa).includes('Hello Tante') && decodeURIComponent(wa).includes(db.players[2].p) && !decodeURIComponent(wa).includes(db.players[3].p) && (db.adm || []).some(a => a.p_action === 'ask_sent' && a.p_arg.informant === 'Tante Zoé'), decodeURIComponent(wa).slice(0, 90));
@@ -237,6 +240,16 @@ try {
       await cp.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111118'); });
       await attach(pp, dp, { admin: false }, ep); await pp.goto(URL0 + '#pont=abcdef0123'); await pp.waitForSelector('#tabs button', { timeout: 20000 }); await pp.waitForTimeout(1500);
       ok('plèbe : ni score ni corporation en tête, deux onglets, pas de règles', await pp.locator('#top .sc').count() === 0 && await pp.locator('#tabs button').count() === 2 && await pp.locator('#rules').count() === 0 && !ep.length, ep.join(' | ')); await cp.close(); }
+    { // confessionnal : l'accueil ne se termine qu'après un premier billet
+      const dc = makeDb(8), cc = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), c = await cc.newPage(), ec = []; dc.billets = 0;
+      await cc.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111119'); localStorage.setItem('evp_rules', '1'); });
+      await attach(c, dc, { admin: false }, ec); await c.goto(URL0); await c.waitForSelector('#confess .cfcard', { timeout: 20000 }).catch(() => {});
+      ok('confessionnal : il s\'ouvre tout seul, avec la commande du château, et « Continuer » attend un billet', await c.locator('#confess .cfcard').count() === 1 && await c.locator('[data-act="cfdone"]').isDisabled() && await c.locator('[data-act="cfmotus"]').count() === 1 && /Quelqu.un, ici,/.test(await c.locator('#confess .cfcard').innerText()));
+      await c.fill('#confess textarea', 'a déjà dormi dans une baignoire.'); await c.click('[data-act="cfsend"]'); await c.waitForSelector('#confess .cfcard.done', { timeout: 5000 }).catch(() => {});
+      ok('confessionnal : le billet part, la commande est cochée', (dc.cf || []).some(a => a.p_action === 'send' && a.p_arg.subject === dc.players[3].p && /baignoire/.test(a.p_arg.txt)) && await c.locator('#confess .cfcard.done').count() === 1 && !(await c.locator('[data-act="cfdone"]').isDisabled()));
+      await c.click('[data-act="cfmore"]'); await c.locator('.cfp').first().click(); const extra = await c.locator('#confess .cfcard:not(.done)').count();
+      await c.click('[data-act="cfdone"]'); await c.waitForTimeout(300);
+      ok('confessionnal : « Un autre ? » ajoute un sujet au choix, « Continuer » referme', extra === 1 && await c.locator('#confess').count() === 0 && !ec.length, ec.join(' | ')); await cc.close(); }
     const db2 = makeDb(6, { wait: { n: 3, h: [true, true, true, false] } }), c2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), q = await c2.newPage(), e2 = [];
     await c2.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111114'); localStorage.setItem('evp_rules', '1'); });
     await attach(q, db2, { admin: false }, e2); await q.goto(URL0); await q.waitForSelector('#wait', { timeout: 20000 }).catch(() => {});

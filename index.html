@@ -231,6 +231,18 @@ details.pl summary span{margin-left:auto;color:var(--mut);font-size:.84rem}detai
 .btn.hold.on i{transform:scaleX(1);transition:transform 1.2s linear}
 .pont{display:none}@media print{.pont{display:flex;flex-direction:column;align-items:center;gap:8mm;padding-top:30mm;font-family:Fondamento,serif;color:#000}.pont h1{font-size:54pt;margin:0}.pont svg{width:120mm;height:120mm}.pont p{font-size:18pt}}
 #sheet .pont{display:flex;flex-direction:column;align-items:center;gap:14px;color:#000;background:#fff;padding:24px;border-radius:12px}#sheet .pont svg{width:260px;height:260px}
+#confess{position:fixed;inset:0;z-index:60;overflow-y:auto;background:radial-gradient(ellipse at 50% 12%,#4a2c12 0,#1c1008 55%,#0b0604 100%);color:#f3e6cf;font-family:Fondamento,serif}
+.cfgrille{position:fixed;inset:0;pointer-events:none;opacity:.5;background:repeating-linear-gradient(45deg,transparent 0 17px,#120a05 17px 23px),repeating-linear-gradient(-45deg,transparent 0 17px,#120a05 17px 23px);-webkit-mask-image:linear-gradient(#000 0,#000 90px,transparent 210px);mask-image:linear-gradient(#000 0,#000 90px,transparent 210px)}
+.cfin{position:relative;max-width:520px;margin:0 auto;padding:120px 18px 40px;display:flex;flex-direction:column;gap:14px}.cfin h2{font-family:Fondamento,serif;font-size:2rem;text-align:center;margin:0 0 6px;color:#e7c36a}
+.cfcard{background:#f3ecdc;color:#2b1a0b;border-radius:6px;padding:14px;box-shadow:0 8px 20px rgba(0,0,0,.5);transition:transform .6s cubic-bezier(.5,0,.8,.4),opacity .6s;transform-origin:top center}
+.cfcard.sent{transform:translateY(-70px) scaleY(.08) scaleX(.7);opacity:0}.cfcard.done{padding:8px 14px;opacity:.75}
+.cfwho{display:flex;align-items:center;gap:10px;font-size:1.25rem}.cfwho img,.cfini{width:42px;height:42px;border-radius:50%;object-fit:cover;flex:0 0 auto}.cfwho i{margin-left:auto;font-style:normal;color:#3f7d3a;font-size:1.3rem}
+.cfini{display:inline-flex;align-items:center;justify-content:center;background:#8f2331;color:#f3ecdc;font-size:1.4rem}
+.cfcard label{display:block;margin:10px 0}.cfcard label span{display:block;font-size:1.15rem;margin-bottom:4px}
+.cfcard textarea{width:100%;background:transparent;border:0;border-bottom:2px solid rgba(43,26,11,.45);color:#2b1a0b;font:inherit;font-size:1.15rem;resize:none;padding:4px 0;outline:0}
+.cfcard .btn{font-family:Inter,system-ui,sans-serif}.cfcard .btn.sec{color:#2b1a0b;border-color:rgba(43,26,11,.6);background:transparent}.cfcard textarea{border-radius:0;box-shadow:none;border-top:0;border-left:0;border-right:0}.cfpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:10px}
+.cfp{background:transparent;border:0;color:inherit;font:inherit;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:.95rem}.cfp img,.cfp .cfini{width:58px;height:58px;border-radius:50%;object-fit:cover}
+#confess>.cfin>.btn{font-family:Inter,system-ui,sans-serif}
 .askg{border-top:1px solid var(--line);padding:12px 0 4px}
 .askh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}.askh b{font-size:1rem;margin-right:auto}
 .askt{width:100%;border-collapse:collapse;margin-top:8px;font-size:.86rem}
@@ -339,6 +351,6 @@ html.intro .hero.stage canvas{touch-action:none}
 })();
 </script>
 <script nomodule>window.__evpFail && window.__evpFail('navigateur trop ancien (pas de modules)');</script>
-<script type="module" src="app.js?v=35"></script>
+<script type="module" src="app.js?v=36"></script>
 </body>
 </html>
