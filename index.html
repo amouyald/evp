@@ -272,11 +272,18 @@ details.pl summary span{margin-left:auto;color:var(--mut);font-size:.84rem}detai
 .contrat .hj,.hem,.hname,.hseal,.hsig{opacity:0;transition:opacity .4s}.hire.roll .hj,.hire.roll .hem,.hire.calm .hj,.hire.calm .hem{opacity:1}
 .contrat .hj{text-align:center;margin-top:16px;font-size:1.2rem}.hem{display:flex;justify-content:center;height:84px}.hem .emb{width:84px;height:84px}
 .hname{font-family:Fondamento,serif;text-align:center;font-size:1.9rem;margin:6px 0 4px;color:var(--hc)}.hire.landed .hname{opacity:1}
-.hseal{position:relative;display:block;margin:10px auto 0;width:92px;height:92px;border-radius:50%;border:0;padding:0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;background:radial-gradient(circle at 35% 30%,#c8443a,#8f2331 55%,#5e121c);box-shadow:inset 0 0 0 5px rgba(0,0,0,.18),0 4px 10px rgba(0,0,0,.45)}
-.hseal .emb{width:58px;height:58px;filter:grayscale(1) brightness(.55) contrast(1.4);mix-blend-mode:multiply;opacity:.75}.hseal i{position:absolute;inset:0;background:#e7c36a;opacity:.55;transform:scaleY(0);transform-origin:bottom}
-.hseal.on i{transform:scaleY(1);transition:transform 1.2s linear}
-.hire.landed .hseal{opacity:1;animation:hdrop .55s cubic-bezier(.3,1.6,.5,1) both}.hire.landed .hsig{opacity:.7}@keyframes hdrop{from{transform:scale(3.2) rotate(-25deg);opacity:0}to{transform:scale(1) rotate(-8deg);opacity:1}}
-.hire.calm.landed .hseal{animation:none;transform:rotate(-8deg)}.hsig{text-align:center;font-size:.95rem;margin:8px 0 0!important}
+.hseal{position:relative;display:block;margin:14px auto 0;width:104px;height:104px;border:0;padding:0;background:none;overflow:visible;touch-action:manipulation;user-select:none;-webkit-user-select:none;cursor:pointer}
+.hwax{position:absolute;inset:6px;border-radius:48% 52% 50% 50%/53% 47% 52% 48%;background:radial-gradient(circle at 35% 28%,#d4574b,#9c2630 55%,#5e121c);box-shadow:inset 0 -5px 9px rgba(0,0,0,.35),inset 0 3px 4px rgba(255,255,255,.2),0 4px 9px rgba(43,26,11,.5);display:flex;align-items:center;justify-content:center}
+.hwax::after{content:"";position:absolute;inset:11px;border-radius:50%;box-shadow:inset 0 2px 5px rgba(0,0,0,.5),0 1px 0 rgba(255,255,255,.22);opacity:0}
+.hwax .emb{width:54px;height:54px;filter:grayscale(1) brightness(.5) contrast(1.5);mix-blend-mode:multiply;opacity:0}
+.hstamp{position:absolute;inset:-4px;border-radius:50%;background:radial-gradient(circle at 38% 30%,#f6dc8c,#c9a24a 45%,#7d5a1c 78%,#4a340d);box-shadow:0 0 0 3px #5a4212,0 26px 30px rgba(0,0,0,.55);opacity:0;transform:scale(2.3) translateY(-46px);pointer-events:none;display:flex;align-items:center;justify-content:center}
+.hstamp b{width:46%;height:46%;border-radius:50%;background:radial-gradient(circle at 36% 30%,#a8733c,#6b4321 60%,#3a2210);box-shadow:0 5px 8px rgba(0,0,0,.5),inset 0 2px 3px rgba(255,255,255,.25)}
+.hire.stamping .hstamp{animation:hstamp 1.5s cubic-bezier(.5,0,.5,1) both}.hire.stamping .hwax{animation:hsquash 1.5s both}
+.hire.stamping .hwax .emb{opacity:.8;transition:opacity 0s .45s}.hire.stamping .hwax::after{opacity:1;transition:opacity 0s .45s}
+@keyframes hstamp{0%{opacity:0;transform:scale(2.3) translateY(-46px)}18%{opacity:1}30%{opacity:1;transform:scale(1) translateY(0);box-shadow:0 0 0 3px #5a4212,0 2px 4px rgba(0,0,0,.6)}34%{transform:scale(.95)}40%,58%{opacity:1;transform:scale(.97)}82%{opacity:1}100%{opacity:0;transform:scale(2.5) translateY(-60px)}}
+@keyframes hsquash{0%,28%{transform:scale(1)}34%{transform:scale(1.1)}58%{transform:scale(1.08)}70%,100%{transform:scale(1.06)}}
+.hire.landed .hseal{opacity:1;animation:hdrop .55s cubic-bezier(.3,1.6,.5,1) both}.hire.stamping .hsig{opacity:0!important}.hire.landed .hsig{opacity:.7}@keyframes hdrop{from{transform:scale(3.2) rotate(-25deg);opacity:0}to{transform:scale(1);opacity:1}}
+.hire.calm.landed .hseal{animation:none}.hsig{text-align:center;font-size:.95rem;margin:8px 0 0!important}
 .hire.signed .contrat{transition:transform .8s,opacity .8s;transform:translateY(-30px) rotate(-.6deg) scale(.96);opacity:0}
 .hskip{position:fixed;right:14px;top:12px;z-index:2;background:rgba(0,0,0,.45);color:#fff;border:0;border-radius:999px;padding:7px 14px;font:inherit;font-size:.82rem;opacity:0;pointer-events:none;transition:opacity .3s}
 .hire.skipok:not(.landed) .hskip{opacity:1;pointer-events:auto}
@@ -400,6 +407,6 @@ html.intro .hero.stage canvas{touch-action:none}
 })();
 </script>
 <script nomodule>window.__evpFail && window.__evpFail('navigateur trop ancien (pas de modules)');</script>
-<script type="module" src="app.js?v=49"></script>
+<script type="module" src="app.js?v=50"></script>
 </body>
 </html>
