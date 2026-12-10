@@ -398,6 +398,12 @@ html.intro .hero.stage canvas{touch-action:none}
 #cer h1{text-wrap:balance}
 #cer .cbody{position:relative;z-index:1}
 .crest{font-size:2.6rem;line-height:1;text-align:center;margin:10px 0 2px}
+/* la fiche de son compte : toutes les actions visibles, rangées en trois groupes (plus de bouton « Plus ») */
+.acct{width:100%;max-width:440px;align-self:center;margin-top:4px}
+.acth{font-size:.72rem;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);text-align:left;margin:14px 2px 6px}
+.agrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.agrid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.agrid .btn,.agrid .btn.sm,.agrid .btn.hold{width:100%;margin:0;padding:8px 6px;min-height:44px;font-size:.84rem;line-height:1.15;flex:none}
 </style>
 </head>
 <body>
@@ -420,6 +426,6 @@ html.intro .hero.stage canvas{touch-action:none}
 })();
 </script>
 <script nomodule>window.__evpFail && window.__evpFail('navigateur trop ancien (pas de modules)');</script>
-<script type="module" src="app.js?v=62"></script>
+<script type="module" src="app.js?v=63"></script>
 </body>
 </html>
