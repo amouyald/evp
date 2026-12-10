@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '53';
+const V = '54';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -31,6 +31,8 @@ const perkBtns = () => { const k = (S.st.me.perks || {}), b = [];
   else if (perkN(8)) b.push('<button class="btn sm" data-act="pkmug">Exiger un verre</button>');
   if (perkN(6)) b.push('<button class="btn sm" data-act="pklute">Chanter la sérénade</button>');
   return b.join(''); };
+const off = (no, why) => no ? `aria-disabled="true" data-why="${esc(why)}"` : '';   // bouton pas encore utilisable : il reste touchable et dit pourquoi
+const setOff = (b, no, why) => { if (!b) return; if (no) { b.setAttribute('aria-disabled', 'true'); b.dataset.why = why; } else b.removeAttribute('aria-disabled'); };
 const Q = {
   q1: { t: 'Samedi, 3h du matin, tu es…', o: ['en train de défier quelqu\'un au billard', 'sur la piste', 'couché', 'devant le four à pizzas'] },
   q3: { t: 'Si tu enterrais ta vie pro demain, tu ferais quoi ?', o: ['un Ironman', 'six mois de fêtes et voyages', 'je (re)monte une boîte', 'aucune idée...'] },
@@ -492,7 +494,7 @@ function selfieView() {
   app.innerHTML = `<div class="pad"><h2>${R.change ? 'Refaire mon selfie' : 'Ton selfie'}</h2><p>Il ira sur ton portrait dans l'escalier et sur la tête de ton pantin dans la cour. Cadre bien ton visage dans le rond.</p>
     <div id="cropzone"></div>
     <label class="btn ${crop.img ? 'sec' : ''}">${crop.img ? 'Reprendre la photo' : '📸 Prendre mon selfie'}<input id="selfin" type="file" accept="image/*" capture="user" hidden></label>
-    <p></p><button class="btn" data-act="selfok" ${crop.img ? '' : 'disabled'}>C'est bon</button>${R.change ? '<p></p><button class="btn sec" data-act="back">Annuler</button>' : ''}</div>`;
+    <p></p><button class="btn" data-act="selfok" ${off(!crop.img, 'Prends d\'abord ta photo')}>C'est bon</button>${R.change ? '<p></p><button class="btn sec" data-act="back">Annuler</button>' : ''}</div>`;
   $('#selfin').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
     try { crop.img = await loadImg(f); crop.z = 1; crop.x = 0; crop.y = 0; selfieView(); } catch (er) { toast(er.message); }
@@ -574,19 +576,19 @@ async function confessOpen(first) {
   confessPaint();
 }
 document.addEventListener('input', e => { const t = e.target; if (!t || !t.dataset || !t.dataset.cf) return; const c = t.closest('.cfcard'), n = t.value.trim().length, b = c && c.querySelector('[data-act="cfsend"]'), s = c && c.querySelector('.cfn');
-  if (b) b.disabled = n < 15; if (s) s.textContent = n < 15 ? `encore ${15 - n} caractère${15 - n > 1 ? 's' : ''}` : `${n} sur 140`; });
+  setOff(b, n < 15, `Encore ${15 - n} caractère${15 - n > 1 ? 's' : ''}`); if (s) s.textContent = n < 15 ? `encore ${15 - n} caractère${15 - n > 1 ? 's' : ''}` : `${n} sur 140`; });
 function confessPaint() {
   const el = $('#confess'), d = CF.d; if (!el || !d) return;
   const done = new Set(d.done || []), open = (d.orders || []).filter(o => o.st !== 'done' && o.st !== 'none' && !done.has(o.p));
   const todo = open.map(o => ({ p: o.p, id: o.id })).concat(CF.extra.filter(n => !done.has(n) && !open.some(o => o.p === n)).map(n => ({ p: n })));
   const card = t => `<div class="cfcard" data-p="${esc(t.p)}"><div class="cfwho">${cfFace(t.p)}<b>${esc(t.p)}</b></div><label><span>Quelqu'un, ici,</span><textarea maxlength="140" rows="2" data-cf="1" placeholder="${CF_EX[(t.p.length + (t.p.charCodeAt(0) || 0)) % CF_EX.length]}"></textarea></label>
-    <small class="cfn">15 caractères au moins</small><div class="row"><button class="btn sm" data-act="cfsend" data-p="${esc(t.p)}" disabled>Glisser le billet</button>${t.id ? `<button class="btn sm sec" style="flex:0 0 auto" data-act="cfmotus" data-id="${+t.id}">Motus</button>` : ''}</div></div>`;
+    <small class="cfn">15 caractères au moins</small><div class="row"><button class="btn sm" data-act="cfsend" data-p="${esc(t.p)}" ${off(true, '15 caractères au moins')}>Glisser le billet</button>${t.id ? `<button class="btn sm sec" style="flex:0 0 auto" data-act="cfmotus" data-id="${+t.id}">Motus</button>` : ''}</div></div>`;
   const left = (d.subjects || []).filter(n => !todo.some(t => t.p === n));
   el.innerHTML = `<div class="cfgrille"></div><div class="cfin"><h2>Le confessionnal</h2>
     <p class="cfwhy">Ce que tu glisses ici deviendra une rumeur : tout le château votera pour deviner de qui il s'agit. Une anecdote drôle, une habitude inavouable, un exploit oublié… Plus c'est insolite, plus ce sera dur à trouver. Ton nom ne sortira jamais.</p>
     ${[...done].map(n => `<div class="cfcard done"><div class="cfwho">${cfFace(n)}<b>${esc(n)}</b><i>✓</i></div></div>`).join('')}${todo.map(card).join('')}
     ${CF.pick ? `<div class="cfpick">${left.map(n => `<button class="cfp" data-act="cfchoose" data-p="${esc(n)}">${cfFace(n)}<span>${esc(n)}</span></button>`).join('')}</div>` : (+d.free > CF.extra.filter(n => !done.has(n)).length && left.length ? '<button class="btn sec" data-act="cfmore">Un autre ?</button>' : '')}
-    <button class="btn" data-act="cfdone" ${CF.first && !done.size ? 'disabled' : ''}>${CF.first ? 'Continuer' : 'Fermer'}</button></div>`;
+    <button class="btn" data-act="cfdone" ${off(CF.first && !done.size, 'Glisse d\'abord un billet')}>${CF.first ? 'Continuer' : 'Fermer'}</button></div>`;
 }
 
 // ----------------------------------------------------------------- coque
@@ -904,7 +906,7 @@ function gzMine(st) {
     else {
       const mine = P(me.id), cand = st.players.filter(p => p.id !== mine.id && p.h !== mine.h && (p.g || 0) < 3);
       L.push(`<div class="pli" id="gift">${gzRow('Largesse', '3 points')}<div class="faces">${cand.map(p => face(p.id, GF.sel === p.id ? 'on' : '', 'gfsel')).join('')}</div>
-        <input type="text" id="gfreason" maxlength="80" placeholder="Pourquoi ? Tout le monde le lira" value="${esc(GF.reason)}"><div class="gzbs">${gzBtn(`data-act="gfsend" ${GF.sel && !GF.busy ? '' : 'disabled'}`, 'Offrir')}${gzBtn('data-act="gfclose"', 'Plus tard')}</div></div>`);
+        <input type="text" id="gfreason" maxlength="80" placeholder="Pourquoi ? Tout le monde le lira" value="${esc(GF.reason)}"><div class="gzbs">${gzBtn(`data-act="gfsend" ${GF.busy ? 'disabled' : off(!GF.sel, 'Choisis d\'abord quelqu\'un')}`, 'Offrir')}${gzBtn('data-act="gfclose"', 'Plus tard')}</div></div>`);
     }
   }
   for (const b of (st.bets || [])) if (b.mine != null && (b.st === 'done' || b.st === 'void'))
@@ -1009,7 +1011,7 @@ function playerCard(id) {
 }
 // Les règles du château : six sceaux, une règle sous chacun. Montré une fois, après l'entrée dans le jeu ; on le retrouve dans sa fiche.
 function rulesShow(force) {
-  if (!S.st || (!force && store.get('evp_rules'))) return; if ($('#rules')) return;
+  if (!S.st || (!force && (store.get('evp_rules') || !store.get('evp_new')))) return; if ($('#rules')) return;   // d'elle-même, la lettre ne vient qu'une fois, sur le téléphone de l'inscription
   let fz = 'dimanche'; if (S.st.freeze_at) { const d = ts(S.st.freeze_at); if (!isNaN(d)) fz = `${d.toLocaleDateString('fr-FR', { weekday: 'long' })} à ${h2m(d)}`; }
   const R = [['🏰', 'Cour', 'Le classement, la gazette et les nouvelles du château.'], ['📸', 'Photo', 'Pose avec d\'autres invités. Plus vous êtes nombreux, et nouveaux les uns pour les autres, plus ça rapporte.'],
     ['❓', 'Quiz', 'Devine qui a répondu quoi. Juste, tu gagnes. Faux, tu perds un peu.'], ['⚔️', 'Défi', 'Défie qui tu veux, à ce que tu veux. Le gagnant rafle la mise.'], ['🖼️', 'Galerie', 'Toutes les photos du week-end. Vote pour ta préférée.']];
@@ -1017,9 +1019,9 @@ function rulesShow(force) {
   // Une seule lettre cachetée. Le sceau rompu, le rabat se lève et la lettre se déplie : la règle du jeu, puis une ligne par onglet, avec la barre du bas en légende.
   el.innerHTML = `<p class="rhint">Touche le sceau pour le rompre</p>
     <button class="env" data-act="rule" aria-label="Rompre le sceau"><span class="envf"></span><span class="seal2"><i class="h1"><b>EVP</b></i><i class="h2"><b>EVP</b></i></span></button>
-    <div class="letter"><h2>Les règles du château</h2><p class="lead">${nb(`Tu fais partie d'une corporation. Chaque point que tu gagnes compte pour elle. La meilleure, ${fz}, hérite du château.`)}</p>
+    <div class="letter"><div class="lbody"><h2>Les règles du château</h2><p class="lead">${nb(`Tu fais partie d'une corporation. Chaque point que tu gagnes compte pour elle. La meilleure, ${fz}, hérite du château.`)}</p>
       ${R.map(r => `<div class="rl"><span class="ric">${r[0]}</span><div><b>${r[1]}</b><p>${nb(r[2])}</p></div></div>`).join('')}
-      <div class="rnav">${R.map(r => `<span><b>${r[0]}</b>${r[1]}</span>`).join('')}</div><p class="rleg">les onglets, en bas de ton écran</p>
+      <div class="rnav">${R.map(r => `<span><b>${r[0]}</b>${r[1]}</span>`).join('')}</div><p class="rleg">les onglets, en bas de ton écran</p></div>
       <button class="gzb" data-act="rulesok" id="rulesok">Entrer dans la cour</button></div>`;
   document.body.appendChild(el);
   setTimeout(() => { if (el.isConnected && !el.classList.contains('open')) el.classList.add('hint'); }, 4000);   // rien ne s'est passé : on dit quoi faire
@@ -1089,12 +1091,13 @@ async function viewQuiz() {
 // ----------------------------------------------------------------- défi
 const DF = { sel: new Set(), type: '', detail: '' };
 const DTYPES = ['🎯 Fléchettes', '🎮 Switch', '🎲 Jeu de société', '🃏 Cartes', '✊ Pierre-feuille-ciseaux', '💪 Bras de fer', '🧠 Culture générale', '🏃 Épreuve sportive', '✨ Autre'];
+const dfWhy = () => !DF.sel.size ? 'Touche d\'abord au moins un adversaire' : 'Choisis un type de défi, ou précise-le';
 const dfOk = () => DF.sel.size >= 1 && DF.sel.size <= 7 && (!!DF.type || DF.detail.trim().length >= 3);
 const PKP = { act: '', n: 0, to: null };
 function pickSheet(title, ok, label) { const me = S.st.me.id; PKP.to = null;
-  sheet(`<h2>${esc(title)}</h2><div class="faces">${S.st.players.filter(p => p.id !== me && p.in !== false && ok(p)).map(p => face(p.id, '', 'pkpick')).join('')}</div><p></p><button class="btn" data-act="pkpickgo" disabled>${esc(label)}</button>`); }
+  sheet(`<h2>${esc(title)}</h2><div class="faces">${S.st.players.filter(p => p.id !== me && p.in !== false && ok(p)).map(p => face(p.id, '', 'pkpick')).join('')}</div><p></p><button class="btn" data-act="pkpickgo" ${off(true, 'Choisis d\'abord quelqu\'un')}>${esc(label)}</button>`); }
 function mugSheet() { const me = S.st.me.id;
-  sheet(`<h2>La chope</h2><div class="faces">${S.st.players.filter(p => p.id !== me && p.in !== false).map(p => face(p.id, PKM.to === p.id ? 'on' : '', 'pkmugto')).join('')}</div><input type="text" id="pkd" maxlength="40" placeholder="Ce que tu veux boire" value="${esc(PKM.drink || '')}"><p></p><button class="btn" data-act="pkmuggo" ${PKM.to ? '' : 'disabled'}>Exiger ce verre</button>`); }
+  sheet(`<h2>La chope</h2><div class="faces">${S.st.players.filter(p => p.id !== me && p.in !== false).map(p => face(p.id, PKM.to === p.id ? 'on' : '', 'pkmugto')).join('')}</div><input type="text" id="pkd" maxlength="40" placeholder="Ce que tu veux boire" value="${esc(PKM.drink || '')}"><p></p><button class="btn" data-act="pkmuggo" ${off(!PKM.to, 'Choisis d\'abord quelqu\'un')}>Exiger ce verre</button>`); }
 function viewDefi() {
   const st = S.st, me = st.me.id, lance = DF.lance && perkN(5) > 0, stake = (DF.sel.size >= 4 ? 5 : 10) * (lance ? 3 : 1);
   let h = `<div class="pad"><h2>Défi</h2>`;
@@ -1115,9 +1118,9 @@ function viewDefi() {
   h += `<h3 style="margin-top:14px">Lancer un défi</h3><p class="mut">1. Touche 1 à 7 adversaires. Ils devront accepter.</p><div class="faces">${st.players.filter(p => p.id !== me).map(p => face(p.id, DF.sel.has(p.id) ? 'on' : '', 'dfsel')).join('')}</div>
     <p class="mut" style="margin-top:14px">2. Quel défi ? Que chacun sache à quoi il s'engage.</p><div class="chips">${DTYPES.map((t, i) => `<button class="${DF.type === t ? 'on' : ''}" data-act="dftype" data-i="${i}">${esc(t)}</button>`).join('')}</div>
     ${perkN(5) ? `<div class="chips" style="margin-top:8px"><button class="${lance ? 'on' : ''}" data-act="dflance">Lance : mise ×3</button></div>` : ''}<input type="text" id="dfdetail" maxlength="40" placeholder="Précision, si tu veux (ex. : en 301, en 3 manches)" value="${esc(DF.detail)}"><p></p>
-    <button class="btn" data-act="dfsend" ${dfOk() ? '' : 'disabled'}>⚔️ Lancer le défi (mise ${stake} points)</button></div>`;
+    <button class="btn" data-act="dfsend" ${off(!dfOk(), dfWhy())}>⚔️ Lancer le défi (mise ${stake} points)</button></div>`;
   $('#view').innerHTML = h;
-  const di = $('#dfdetail'); if (di) di.addEventListener('input', e => { DF.detail = e.target.value; const b = $('[data-act="dfsend"]'); if (b) b.disabled = !dfOk(); });
+  const di = $('#dfdetail'); if (di) di.addEventListener('input', e => { DF.detail = e.target.value; setOff($('[data-act="dfsend"]'), !dfOk(), dfWhy()); });
 }
 
 // ----------------------------------------------------------------- galerie
@@ -1601,7 +1604,7 @@ const ACT = {
     const a = R.answers, pleb = INV.role === 'plebe'; if (!pleb && (a.q1 == null || a.q3 == null || !(a.q5 || '').trim())) return toast('Réponds aux 3 questions');
     el.disabled = true;
     try {
-      const r = await rpc('register2', { p_code: INV.code, p_pin: R.pin, p_answers: a, p_selfie: R.selfie }, 30000);
+      const r = await rpc('register2', { p_code: INV.code, p_pin: R.pin, p_answers: a, p_selfie: R.selfie }, 30000); store.set('evp_new', '1');
       S.smallSent = true; CF.after = () => reveal(r.role === 'plebe' ? null : r.house, r.depart); await enter(r.token); if (!$('#confess') && CF.after) { const f = CF.after; CF.after = null; f(); }
       call('set_selfie', { p_selfie: null, p_selfie_s: R.selfieS }).catch(() => {});
     } catch (e) {
@@ -1627,7 +1630,7 @@ const ACT = {
   },
   rule: () => { const R0 = $('#rules'); if (!R0 || R0.classList.contains('crack')) return; R0.classList.remove('hint'); R0.classList.add('crack'); if (navigator.vibrate) navigator.vibrate([12, 30, 25]); setTimeout(() => R0.classList.add('open'), 520); },
   rules: () => { document.querySelectorAll('.modal').forEach(m => m.remove()); rulesShow(true); },
-  rulesok: () => { store.set('evp_rules', '1'); const r = $('#rules'); if (r) r.remove(); },
+  rulesok: () => { store.set('evp_rules', '1'); store.set('evp_new', null); const r = $('#rules'); if (r) r.remove(); },
   gzroll: () => { GZ.user = true; gzSet(!GZ.open); },
   gzmore: () => { GZ.all = true; paintCourList(); },
   msseal: (d, el) => {   // le sceau se rompt, la mission se lit
@@ -1727,7 +1730,7 @@ const ACT = {
   qzdraw: async () => { if (QZ.spin) return; QZ.spin = true; QZ.why = ''; viewQuiz();
     const [r] = await Promise.all([call('quiz_next').catch(e => ({ done: true, why: e.message })), new Promise(ok => setTimeout(ok, 1700))]);
     QZ.spin = false; QZ.q = r; QZ.res = null; await refresh(true).catch(() => {}); if (S.tab === 'quiz') viewQuiz(); },
-  dfsel: d => { DF.sel.has(d.id) ? DF.sel.delete(d.id) : (DF.sel.size < 7 && DF.sel.add(d.id)); viewDefi(); },
+  dfsel: d => { if (DF.sel.has(d.id)) DF.sel.delete(d.id); else if (DF.sel.size >= 7) return toast('7 adversaires au plus'); else DF.sel.add(d.id); viewDefi(); },
   tribask: d => { sheet(`<h2>Dénoncer ${esc(P(d.id).p)}</h2><input type="text" id="trr" maxlength="80" placeholder="Le motif"><p></p><button class="btn" data-act="tribgo" data-id="${esc(d.id)}">Dénoncer</button>`); },
   tribgo: async d => { const r = await act('tribunal', { p_action: 'accuse', p_arg: { player: d.id, reason: ($('#trr') || {}).value || '' } }, 'Accusation portée. Cinq signatures et c\'est le pilori.'); if (r) closeModal(); },
   tribsign: d => act('tribunal', { p_action: 'sign', p_arg: { id: +d.id } }, 'Signé.'),
@@ -1740,7 +1743,7 @@ const ACT = {
   pkfalcongo: async () => { const t = ($('#pkf') || {}).value || ''; const r = await act('perk', { p_action: 'falcon', p_arg: { txt: t } }, 'Le faucon attend le sceau du château.'); if (r) closeModal(); },
   pklute: () => { PKP.act = 'lute'; PKP.n = 6; pickSheet('La sérénade', p => p.h !== P(S.st.me.id).h, 'Chanter pour lui'); },
   pkgive: d => { PKP.act = 'give'; PKP.n = +d.n; pickSheet(`Offrir ${lootName(d.n)}`, p => !(p.it || []).length, 'Offrir'); },
-  pkpick: d => { PKP.to = d.id; document.querySelectorAll('.modal .face[data-act="pkpick"]').forEach(f => f.classList.toggle('on', f.dataset.id === d.id)); const b = $('[data-act="pkpickgo"]'); if (b) b.disabled = false; },
+  pkpick: d => { PKP.to = d.id; document.querySelectorAll('.modal .face[data-act="pkpick"]').forEach(f => f.classList.toggle('on', f.dataset.id === d.id)); setOff($('[data-act="pkpickgo"]'), false); },
   pkpickgo: async () => { if (!PKP.to) return; const r = await act('perk', { p_action: PKP.act, p_arg: { player: PKP.to, n: PKP.n } }, PKP.act === 'give' ? 'Offert.' : 'La sérénade est chantée : 5 points chacun.'); if (r) closeModal(); },
   pkmug: () => { PKM.to = null; mugSheet(); },
   pkmugto: d => { PKM.to = d.id; PKM.drink = ($('#pkd') || {}).value || ''; mugSheet(); },
@@ -1924,6 +1927,7 @@ const LK = { n: 0, until: 0, timer: 0 };
 function unlock(quick) { LK.n = 0; LK.until = quick ? 0 : performance.now() + 450; clearTimeout(LK.timer); document.body.classList.remove('busy'); document.querySelectorAll('.wait').forEach(x => x.classList.remove('wait')); }
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el || el.disabled) return;
+  if (el.getAttribute('aria-disabled') === 'true') return toast(el.dataset.why || 'Pas encore possible');
   const name = el.dataset.act, f = ACT[name]; if (!f) return;
   const lock = LOCKED.has(name);
   if (lock && (LK.n > 0 || performance.now() < LK.until)) { e.preventDefault(); if (LK.n > 0) toast('Un instant, l\'action précédente se termine…'); return; }
@@ -1939,7 +1943,7 @@ document.addEventListener('click', e => {
 // Appui long (1,2 s) : pour les gestes qu'on ne veut pas faire d'un doigt qui glisse.
 let holdT = null;
 document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('[data-hold]'); if (!b) return; b.classList.add('on'); clearTimeout(holdT); holdT = setTimeout(() => { b.classList.remove('on'); const f = ACT[b.dataset.hold]; if (f) f(b.dataset, b); }, 1200); });
-for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) document.addEventListener(ev, () => { clearTimeout(holdT); document.querySelectorAll('[data-hold].on').forEach(b => b.classList.remove('on')); }, true);
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) document.addEventListener(ev, () => { clearTimeout(holdT); const was = document.querySelectorAll('[data-hold].on'); if (ev === 'pointerup' && was.length) toast('Reste appuyé pour confirmer'); was.forEach(b => b.classList.remove('on')); }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'pin') { const b = app.querySelector('[data-act="login"],[data-act="pinok"]'); if (b) b.click(); } });
 
 // ----------------------------------------------------------------- cycle

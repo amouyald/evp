@@ -178,12 +178,15 @@ try {
   {
     const errs = [], db = makeDb(8), ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), p = await ctx.newPage();
     await ctx.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111112'); });
-    await attach(p, db, { admin: true }, errs); await p.goto(URL0); await p.waitForSelector('#rules', { timeout: 20000 }).catch(() => {});
+    await attach(p, db, { admin: true }, errs); await p.goto(URL0); await p.waitForSelector('#tabs button', { timeout: 20000 }); await p.waitForTimeout(2200);
+    ok('règles : sur un téléphone qui n\'a pas fait l\'inscription, la lettre ne vient pas d\'elle-même', await p.locator('#rules').count() === 0);
+    await p.evaluate(() => localStorage.setItem('evp_new', '1')); await p.reload(); await p.waitForSelector('#rules', { timeout: 20000 }).catch(() => {});
     ok('règles : à la première entrée, une seule lettre cachetée', await p.locator('#rules .env .seal2').count() === 1 && await p.locator('#rules.open').count() === 0 && await p.locator('#rules.hint').count() === 0);
     await p.waitForTimeout(4300); ok('règles : sans geste pendant 4 secondes, une indication apparaît', await p.locator('#rules.hint').count() === 1 && /Touche le sceau/.test(await p.locator('.rhint').innerText()));
     await p.click('#rules .env'); await p.waitForSelector('#rules.open', { timeout: 3000 }).catch(() => {}); await p.waitForTimeout(900);
     const lt = await p.locator('.letter').innerText().catch(() => ''), fits = await p.evaluate(() => { const r = document.querySelector('.letter').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; });
     ok('règles : le sceau rompu, la lettre se déplie, tient à l\'écran, une ligne par onglet, sans pilori ni secrets ni rumeur', await p.locator('.letter .rl').count() === 5 && await p.locator('.rnav span').count() === 5 && fits && !/pilori|secret|rumeur|écu/i.test(lt) && /corporation/.test(lt), 'tient : ' + fits);
+    for (const [w, hh] of [[393, 600], [375, 540], [360, 560]]) { await p.setViewportSize({ width: w, height: hh }); await p.waitForTimeout(250); const vis = await p.evaluate(() => { const b = document.querySelector('#rulesok').getBoundingClientRect(), l = document.querySelector('.letter').getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight && l.top >= 0 && l.bottom <= innerHeight + 1; }); ok(`règles : « Entrer dans la cour » visible sans défiler sur ${w} × ${hh}`, vis); } await p.setViewportSize({ width: 390, height: 844 });
     await p.click('#rulesok'); ok('règles : montrées une seule fois', await p.locator('#rules').count() === 0 && await p.evaluate(() => localStorage.getItem('evp_rules') === '1'));
     await p.click('#tabs button[data-t="admin"]'); await p.waitForSelector('#admroot textarea[id^="cri"]', { timeout: 8000 }).catch(() => {});
     ok('Crieur : ses messages sont écrits dans sa voix', /Oyez, oyez ! À table !/.test(await p.locator('textarea[id^="cri"]').first().inputValue().catch(() => '')) && /Gontran/.test(await p.locator('textarea[id^="cri"]').first().inputValue().catch(() => '')));
