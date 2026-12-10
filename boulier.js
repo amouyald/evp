@@ -7,9 +7,9 @@ import * as THREE from './vendor/three.module.min.js';
 const BR = 0.165, N = 18, RI = 1 - 0.03 - BR;   // rayon d'une boule, effectif, rayon utile du globe (rayon 1)
 const G = 12, W_SPIN = 3.2;                      // pesanteur et vitesse du globe : juste sous le seuil où les boules resteraient collées à la paroi
 const PAL = [0xa51f30, 0xe0ac32, 0x24497a, 0xf1e7d2];
-const PW = 0.66, PH = 0.7;                       // un quart du billet
+const PW = 0.8, PH = 0.64;                       // un quart du billet : il est plus large que haut, comme le cadre du dessin (5 sur 4)
 const FOLD = Math.PI * 0.985;
-const READ_Z = -2.78;                             // distance de lecture : le billet ouvert couvre 89 % de la largeur du dessin et 94 % de sa hauteur
+const TAN = Math.tan(Math.PI / 12);               // demi-angle de vue de la caméra (30° en tout)
 const GUT = z => -1.22 - 0.12 * ((z + 0.12) / 1.14) - 0.035;   // hauteur du centre d'une boule posée dans la rigole
 const REST = new THREE.Vector3(0, GUT(1.02), 1.02);
 const ease = u => u * u * (3 - 2 * u), eout = u => 1 - (1 - u) * (1 - u), ein = u => u * u, sat = u => Math.min(1, Math.max(0, u));
@@ -64,13 +64,13 @@ function drawSheet(c, slip) {
   g.strokeStyle = 'rgba(122,28,41,.7)'; g.lineWidth = 2; const tw = g.measureText('Rumeur').width / 2 + 26;
   for (const s of [-1, 1]) { g.beginPath(); g.moveTo(W / 2 + s * tw, 114); g.lineTo(W / 2 + s * (W * 0.40), 114); g.stroke(); g.beginPath(); g.arc(W / 2 + s * (tw + 2), 114, 4, 0, 6.3); g.fillStyle = '#7a1c29'; g.fill(); }
   const wrap = (txt, px, fam, st, maxW) => { g.font = F(px, fam, st); const out = []; let line = ''; for (const w of String(txt).trim().split(/ +/)) { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t; } if (line) out.push(line); return out; };
-  const maxW = W * 0.78, ans = slip.a ? `«\u00a0${slip.a}\u00a0»` : '';
-  let qp = ans ? 60 : 74, ap = 88, ql, al, total;
+  const maxW = W * 0.82, ans = slip.a ? `«\u00a0${slip.a}\u00a0»` : '';
+  let qp = ans ? 62 : 78, ap = 92, ql, al, total;
   for (let k = 0; k < 14; k++) {   // on réduit le corps jusqu'à ce que tout tienne
     ql = wrap(slip.t || '', qp, SER, 'italic 600', maxW); al = ans ? wrap(ans, ap, SER, 'italic 600', maxW) : [];
-    total = ql.length * qp * 1.18 + (al.length ? 44 + al.length * ap * 1.12 : 0); if (total <= H * 0.36) break; qp *= 0.92; ap *= 0.92;
+    total = ql.length * qp * 1.18 + (al.length ? 44 + al.length * ap * 1.12 : 0); if (total <= H * 0.345) break; qp *= 0.92; ap *= 0.92;
   }
-  let y = H * 0.355 - total / 2 + qp * 0.59;   // le bas du billet reste libre : les quatre visages s'y posent (app.js, .qzvote)
+  let y = H * 0.35 - total / 2 + qp * 0.59;   // le bas du billet reste libre : les quatre visages s'y posent (app.js, .qzvote)
   g.fillStyle = ink; g.font = F(qp, SER, 'italic 600'); for (const l of ql) { g.fillText(l, W / 2, y); y += qp * 1.18; }
   if (al.length) { y += 44 - qp * 0.59 + ap * 0.56; g.fillStyle = '#8f2331'; g.font = F(ap, SER, 'italic 600'); for (const l of al) { g.fillText(l, W / 2, y); y += ap * 1.12; } }
   // le cachet de cire
@@ -118,7 +118,7 @@ export function createBoulier() {
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); } catch (e) { return null; }
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.setClearColor(0x000000, 0);
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.5, 60);
-  cam.position.set(1.85, 0.8, 7.5); cam.lookAt(0, -0.4, 0.1); scene.add(cam);
+  cam.position.set(1.6, 0.72, 6.75); cam.lookAt(0, -0.4, 0.1); scene.add(cam);
 
   // --- reflets
   const st = studio(), pm = new THREE.PMREMGenerator(renderer);
@@ -236,8 +236,8 @@ export function createBoulier() {
   M(gUp, mHero, lid).position.z = BR; M(new THREE.SphereGeometry(BR * 0.97, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), mHeroIn, lid).position.z = BR;
 
   // --- le billet plié en quatre : A (haut gauche) porte B (haut droit) et C (bas gauche) ; B porte D (bas droit)
-  const sheetC = document.createElement('canvas'); sheetC.width = 1024; sheetC.height = 1086; drawSheet(sheetC, null);
-  const backC = document.createElement('canvas'); backC.width = 512; backC.height = 543; drawSheet(backC, null);
+  const sheetC = document.createElement('canvas'); sheetC.width = 1280; sheetC.height = 1024; drawSheet(sheetC, null);
+  const backC = document.createElement('canvas'); backC.width = 640; backC.height = 512; drawSheet(backC, null);
   const tSheet = new THREE.CanvasTexture(sheetC), tBack = new THREE.CanvasTexture(backC); tSheet.colorSpace = tBack.colorSpace = THREE.SRGBColorSpace; tSheet.anisotropy = 8;
   const mFace = new THREE.MeshStandardMaterial({ map: tSheet, emissiveMap: tSheet, emissive: 0xffffff, emissiveIntensity: 0.22, roughness: 0.92, envMapIntensity: 0.5, alphaTest: 0.5 });
   const mBack = new THREE.MeshStandardMaterial({ map: tBack, emissiveMap: tBack, emissive: 0xffffff, emissiveIntensity: 0.2, roughness: 0.92, envMapIntensity: 0.5, alphaTest: 0.5, side: THREE.BackSide });
@@ -259,6 +259,8 @@ export function createBoulier() {
   try { document.fonts.load("italic 600 40px 'Cormorant Garamond'"); document.fonts.load("700 40px 'Cinzel Decorative'"); } catch (e) {}   // les deux écritures du billet, prêtes avant le premier tirage
   const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const p0 = new THREE.Vector3(), q0 = new THREE.Quaternion(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), qT = new THREE.Quaternion(), qR = new THREE.Quaternion();
+  // Distance de lecture : le billet ouvert remplit le cadre (96 % de la hauteur ou de la largeur, selon ce qui limite).
+  const readZ = () => -Math.max(PH / (0.96 * TAN), PW / (0.965 * TAN * cam.aspect));
   const camPt = (x, y, z, out) => out.set(x, y, z).applyMatrix4(cam.matrixWorld);
   const go = p => { phase = p; pt = 0; };
   const done = () => { const p = pending; pending = null; speed = 1; if (p) p.ok(); };
@@ -307,7 +309,7 @@ export function createBoulier() {
       if (u >= 1) { q0.copy(paper.quaternion); v2.copy(paper.position); go('unfold'); }
     } else if (phase === 'unfold') {
       const u = sat(pt / 0.95), e = ease(seg(u, 0, 0.6));
-      camPt(0, 0.0, READ_Z, v1); paper.position.lerpVectors(v2, v1, e); paper.position.y += Math.sin(e * Math.PI) * 0.1;
+      camPt(0, 0.0, readZ(), v1); paper.position.lerpVectors(v2, v1, e); paper.position.y += Math.sin(e * Math.PI) * 0.1;
       qR.copy(cam.quaternion); paper.quaternion.slerpQuaternions(q0, qR, e); paper.scale.setScalar(0.2 + 0.8 * e);
       const b = seg(u, 0.22, 0.66), s = seg(u, 0.52, 1), over = x => x < 0.8 ? ease(x / 0.8) * 1.035 : 1.035 - 0.035 * ease((x - 0.8) / 0.2);
       setFold(Math.max(0.02, 1 - over(b)) , Math.max(0.03, 1 - over(s)));
@@ -331,7 +333,7 @@ export function createBoulier() {
   function resize() {
     if (!canvas.isConnected) return; const wpx = canvas.clientWidth || 320, hpx = canvas.clientHeight || wpx, dpr = Math.min(2, window.devicePixelRatio || 1);
     if (canvas.width !== Math.round(wpx * dpr) || canvas.height !== Math.round(hpx * dpr)) { renderer.setPixelRatio(dpr); renderer.setSize(wpx, hpx, false); cam.aspect = wpx / hpx; cam.updateProjectionMatrix(); dirty = true; }
-    cam.updateMatrixWorld(true);
+    cam.updateMatrixWorld(true); if (phase === 'done' && paper.visible) camPt(0, 0, readZ(), paper.position);
   }
   function reset() {
     if (chosen >= 0) { const k = chosen * 3; alive[chosen] = 1; pos.set([0, 0.35, 0], k); vel.set([0.3, 0, 0.2], k); chosen = -1; }
@@ -356,7 +358,7 @@ export function createBoulier() {
     // Pose d'emblée le billet ouvert, sans tirage (question déjà tirée qui attend sa réponse, ou tirage interrompu).
     show(slip) {
       const p = pending; pending = null; if (p) p.ok(); reset(); drawSheet(sheetC, slip || { t: '' }); tSheet.needsUpdate = true; cam.updateMatrixWorld(true);
-      camPt(0, 0, READ_Z, paper.position); paper.quaternion.copy(cam.quaternion); paper.scale.setScalar(1); setFold(0.02, 0.03); paper.visible = veil.visible = true; veil.material.opacity = 0.82;
+      camPt(0, 0, readZ(), paper.position); paper.quaternion.copy(cam.quaternion); paper.scale.setScalar(1); setFold(0.02, 0.03); paper.visible = veil.visible = true; veil.material.opacity = 0.82;
       go('done'); quiet = 0; wake();
     },
     spin() { if (phase !== 'idle' && phase !== 'done') return; reset(); spinT = 0; go('spin'); wake(); },
