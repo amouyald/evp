@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '66';
+const V = '67';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -855,7 +855,7 @@ const dayName = x => {   // rien pour aujourd'hui, « Hier », sinon le jour de 
 function nextMove(st) {
   const me = st.me; if (!me || me.role !== 'joueur' || me.in === false || st.frozen || st.cer) return null;
   const left = st.players.filter(p => p.in !== false).length - 1 - (+me.heads || 0);
-  if (+me.quiz_left > 0) return [`${+me.quiz_left} écu${me.quiz_left > 1 ? 's' : ''} à jouer au quiz.`, 'quiz', 'Tourner la roue'];
+  if (+me.quiz_left > 0) return [`${+me.quiz_left} écu${me.quiz_left > 1 ? 's' : ''} à jouer au quiz.`, 'quiz', 'Tirer une boule'];
   if (left > 0) return [`${left} visage${left > 1 ? 's' : ''} avec qui tu n'as pas encore posé.`, 'photo', 'Prendre une photo'];
   if (+me.duels_left > 0 && P(me.id).s >= 10) return ['Personne ne t\'a encore défié ? Lance-toi.', 'defi', 'Lancer un défi'];
   return null;
@@ -1142,11 +1142,16 @@ function viewPhoto() {
 // ----------------------------------------------------------------- quiz
 const QZ = { q: null, res: null, loading: false, spin: false, why: '' };
 // Trois écus au départ : chaque question en coûte un. Une fois la bourse vide, un écu revient une heure après la dernière question, un seul à la fois.
-// La question se tire à la roue de la Fortune.
+// La question se tire au boulier des rumeurs : un globe de verre en 3D (boulier.js, chargé à part). Sans 3D, il reste la roue.
+let boul = null, boulP = null;
+function loadBoulier() { return boulP || (boulP = import('./boulier.js?v=' + V).then(m => (boul = m.createBoulier() || false)).catch(() => (boul = false))); }
+function mountBoulier() { const put = () => { const h = $('#boulier'); if (boul && h && S.tab === 'quiz') { h.classList.add('on'); boul.mount(h); } else if (boul === false && h && S.tab === 'quiz') viewQuiz(); }; if (boul) put(); else if (boul === null) loadBoulier().then(put); }
+// Le billet plié dans la boule : la question, et la réponse à attribuer quand il y en a une.
+const quizSlip = q => { const def = Q[q.qkey]; return q.text ? { t: q.text } : def ? { t: def.t, a: String(def.o ? def.o[q.answer] : q.answer) } : { t: '' }; };
 const quizIdle = () => { const me = S.st.me, n = Math.max(0, +me.quiz_left || 0);
   return `<div class="pad qzidle"><h2>Quiz</h2><p class="mut" style="align-self:flex-start;margin:-10px 0 0">Devine qui a répondu quoi. Une question par écu, un écu revient chaque heure.</p><div class="ecus">${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div>
-    <div class="wheelbox"><b></b><div class="wheel ${QZ.spin ? 'spin' : ''}"></div></div>
-    ${S.st.frozen ? FROZEN('Le quiz est fermé.') : n > 0 ? `<button class="btn" data-act="qzdraw" ${QZ.spin ? 'disabled' : ''}>Tourner la roue</button>` : `<p class="mut">${me.quiz_at ? `Prochain écu à ${esc(h2m(me.quiz_at))}` : (QZ.why ? esc(QZ.why) : '')}</p>${perkN(1) ? `<button class="btn sec" data-act="pkhorse">Enfourcher le destrier · ${perkN(1)}</button>` : ''}`}
+    ${boul === false ? `<div class="wheelbox"><b></b><div class="wheel ${QZ.spin ? 'spin' : ''}"></div></div>` : `<div class="boulier" id="boulier"></div>`}
+    ${S.st.frozen ? FROZEN('Le quiz est fermé.') : n > 0 ? `<button class="btn" data-act="qzdraw" ${QZ.spin ? 'disabled' : ''}>${boul === false ? 'Tourner la roue' : 'Tirer une boule'}</button>` : `<p class="mut">${me.quiz_at ? `Prochain écu à ${esc(h2m(me.quiz_at))}` : (QZ.why ? esc(QZ.why) : '')}</p>${perkN(1) ? `<button class="btn sec" data-act="pkhorse">Enfourcher le destrier · ${perkN(1)}</button>` : ''}`}
     ${S.st.rumor && S.st.rumor.st === 'open' ? `<div class="gz open qzrum"><div class="gzin">${rumorBox(S.st.rumor)}</div></div>` : ''}</div>`; };
 async function viewQuiz() {
   const v = $('#view');
@@ -1156,7 +1161,7 @@ async function viewQuiz() {
     QZ.loading = false; if (S.tab !== 'quiz' || !$('#view')) return;
   }
   if (QZ.q && QZ.q.done) { QZ.why = QZ.q.wait ? '' : QZ.q.why; QZ.q = null; }
-  if (!QZ.q) { v.innerHTML = quizIdle(); return; }
+  if (!QZ.q) { v.innerHTML = quizIdle(); mountBoulier(); return; }
   const q = QZ.q;
   let h = `<div class="pad"><h2>Quiz</h2>`;
   {
@@ -1823,7 +1828,9 @@ const ACT = {
   qzans: async d => { if (!QZ.q || QZ.res) return; try { const r = await call('quiz_answer', { p_qid: QZ.q.qid, p_choice: d.id }); QZ.res = { ...r, choice: d.id }; await refresh(true).catch(() => {}); } catch (e) { toast(e.message); QZ.q = null; } if (S.tab === 'quiz') viewQuiz(); },
   qznext: () => { QZ.q = null; QZ.res = null; if ((+S.st.me.quiz_left || 0) > 0 && !S.st.frozen) return ACT.qzdraw(); viewQuiz(); },
   qzdraw: async () => { if (QZ.spin) return; QZ.spin = true; QZ.why = ''; viewQuiz();
-    const [r] = await Promise.all([call('quiz_next').catch(e => ({ done: true, why: e.message })), new Promise(ok => setTimeout(ok, 1700))]);
+    const b = boul === null ? await loadBoulier() : boul, turn = b ? (b.spin(), null) : new Promise(ok => setTimeout(ok, 1700)), r = await call('quiz_next').catch(e => ({ done: true, why: e.message }));
+    // le globe s'arrête, une boule sort, le billet se déplie ; si le téléphone s'endort en route, la question arrive quand même
+    await (b ? Promise.race([r && !r.done ? b.reveal(quizSlip(r)) : b.stop(), new Promise(ok => setTimeout(ok, 12000))]) : turn);
     QZ.spin = false; QZ.q = r; QZ.res = null; await refresh(true).catch(() => {}); if (S.tab === 'quiz') viewQuiz(); },
   dfsel: d => { if (DF.sel.has(d.id)) DF.sel.delete(d.id); else if (DF.sel.size >= 7) return toast('7 adversaires au plus'); else DF.sel.add(d.id); viewDefi(); },
   tribask: d => { sheet(`<h2>Dénoncer ${esc(P(d.id).p)}</h2><input type="text" id="trr" maxlength="80" placeholder="Le motif"><p></p><button class="btn" data-act="tribgo" data-id="${esc(d.id)}">Dénoncer</button>`); },

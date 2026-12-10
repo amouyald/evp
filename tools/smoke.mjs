@@ -124,10 +124,10 @@ try {
     ok('photo : la vignette de la photo à confirmer arrive, demandée à part', await p.locator('#alerts img.shot').count() === 1);
     await p.waitForTimeout(400); await tab('cour'); await tab('photo'); await p.waitForTimeout(400);
     ok('photo : la vignette n\'est demandée qu\'une fois', db.photoThumbCalls === 1, db.photoThumbCalls + ' appels');
-    await tab('quiz'); await p.waitForSelector('.wheel', { timeout: 5000 }).catch(() => {});
-    ok('quiz : la bourse (2 écus sur 3) et la roue, aucune question tirée d\'office', await p.locator('.ecus i.on').count() === 2 && await p.locator('.ecus i').count() === 3 && await p.locator('#view .face.big').count() === 0 && !db.calls.quiz_next, String(db.calls.quiz_next || 0) + ' appel');
-    const tq = Date.now(); await p.click('[data-act="qzdraw"]'); await p.waitForSelector('#view .face.big', { timeout: 6000 }).catch(() => {}); const spun = Date.now() - tq;
-    ok('quiz : la roue tourne puis la question arrive', spun > 1500 && spun < 4500, spun + ' ms');
+    await tab('quiz'); await p.waitForSelector('#boulier canvas', { timeout: 8000 }).catch(() => {});
+    ok('quiz : la bourse (2 écus sur 3) et le boulier en 3D, aucune question tirée d\'office', await p.locator('#boulier canvas').count() === 1 && await p.locator('.ecus i.on').count() === 2 && await p.locator('.ecus i').count() === 3 && await p.locator('#view .face.big').count() === 0 && !db.calls.quiz_next, String(db.calls.quiz_next || 0) + ' appel');
+    const tq = Date.now(); await p.click('[data-act="qzdraw"]'); await p.waitForSelector('#view .face.big', { timeout: 14000 }).catch(() => {}); const spun = Date.now() - tq;
+    ok('quiz : le globe tourne, une boule sort, le billet se déplie, puis la question arrive', spun > 4500 && spun < 10000, spun + ' ms');
     ok('quiz : une question et quatre têtes', await p.locator('#view .face.big').count() === 4);
     await tab('defi');
     ok('défi : l\'invitation reçue et le formulaire', /te lance un défi/.test(await p.locator('#alerts').innerText()) && await p.locator('[data-act="dfsend"]').count() === 1);

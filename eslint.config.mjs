@@ -11,6 +11,6 @@ const rules = {
 
 export default [
   { ignores: ['vendor/**', 'node_modules/**'] },
-  { files: ['app.js', 'scenes.js'], languageOptions: { ecmaVersion: 2020, sourceType: 'module', globals: { ...globals.browser } }, rules },
+  { files: ['app.js', 'scenes.js', 'boulier.js'], languageOptions: { ecmaVersion: 2020, sourceType: 'module', globals: { ...globals.browser } }, rules },
   { files: ['tools/**/*.mjs', '*.mjs'], languageOptions: { ecmaVersion: 2023, sourceType: 'module', globals: { ...globals.node, ...globals.browser } }, rules },
 ];
