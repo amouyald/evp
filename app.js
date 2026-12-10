@@ -1337,7 +1337,7 @@ function cerAdminCard(C) {
     if (c.t === 'intro') t = 'Ouverture';
     else if (c.t === 'trophy') t = `${esc(c.icon)} ${esc(c.title)} : <b>${nm(c.ids)}</b>${c.more ? ` et ${+c.more} autres` : ''} (${esc(c.val)})`;
     else if (c.t === 'photo') t = `⭐ Photo du week-end : <b>${nm(c.ids)}</b> (${esc(c.val)})`;
-    else if (c.t === 'house') t = `${ord(c.rank)} corporation : ${(HOUSES[c.h] || HOUSES[0]).e} <b>${esc((HOUSES[c.h] || HOUSES[0]).n)}</b> (${+c.tot})`;
+    else if (c.t === 'house') t = `${ord(c.rank)} corporation : ${(HOUSES[c.h] || HOUSES[0]).e} <b>${esc((HOUSES[c.h] || HOUSES[0]).n)}</b> (${+c.tot})${c.second && c.second.length ? `, devant ${c.second.map(x => esc((HOUSES[x.h] || HOUSES[0]).n) + ' (' + (+x.tot) + ')').join(' et ')}` : ''}`;
     else if (c.t === 'podium') t = `${c.rank === 1 ? '👑 Héritier du château' : ord(c.rank) + ' joueur'} : <b>${esc(P(c.id).p)}</b> (${+c.s})`;
     return `<div class="log" ${C.step === i + 1 ? 'style="background:rgba(231,195,106,.14)"' : ''}>${i + 1}. ${t} <button class="btn sm sec" data-act="cerset" data-s="${i + 1}">Montrer</button></div>`;
   };
@@ -2205,7 +2205,7 @@ function cerPaint() {
   else if (k.t === 'photo') { const src = okImg(k.thumb); conf = true; h = `<p class="mut">Vous avez voté</p><h1>⭐ La photo du week‑end</h1>${src ? `<img class="cphoto" src="${src}" alt="">` : ''}<p>${names(k.ids || [])}</p><p class="val">${esc(k.val)}</p>`; }
   else if (k.t === 'house') {
     const H = HOUSES[k.h] || HOUSES[0], first = k.rank === 1; hc = H.c; conf = first;
-    h = `<p class="mut">${first ? 'La corporation victorieuse' : ord(k.rank) + ' corporation sur ' + (+k.of)}</p><div class="em">${H.e}</div><h1>${esc(H.n)}</h1><p class="val">${+k.tot} points</p><div class="cfaces">${S.st.players.filter(p => p.h === k.h).map(p => fc(p.id)).join('')}</div>`;
+    h = `<p class="mut">${first ? 'La corporation victorieuse' : ord(k.rank) + ' corporation sur ' + (+k.of)}</p><div class="em">${H.e}</div><h1>${esc(H.n)}</h1><p class="val">${+k.tot} points</p>${first && k.second && k.second.length ? `<p class="mut">devant ${k.second.map(x => `${(HOUSES[x.h] || HOUSES[0]).e} ${esc((HOUSES[x.h] || HOUSES[0]).n)} (${+x.tot})`).join(' et ')}</p>` : ''}<div class="cfaces">${S.st.players.filter(p => p.h === k.h).map(p => fc(p.id)).join('')}</div>`;   // la 2e n'a pas sa carte : après la 3e, elle désignerait la gagnante
   } else if (k.t === 'podium') {
     const p = P(k.id), first = k.rank === 1; hc = HOUSES[p.h].c; conf = first;
     h = `<p class="mut">${first ? 'La vie pro de David est enterrée. Le château revient à' : ord(k.rank) + ' du classement'}</p><div class="em">${first ? '👑' : k.rank === 2 ? '🥈' : '🥉'}</div><div class="cfaces">${fc(k.id, true)}</div>${first ? '<h1>L\'héritier du château</h1>' : ''}<p class="val">${+k.s} points</p>${+k.eq ? `<p class="mut">Ex æquo aux points avec ${+k.eq} autre${k.eq > 1 ? 's' : ''} joueur${k.eq > 1 ? 's' : ''}</p>` : ''}`;
