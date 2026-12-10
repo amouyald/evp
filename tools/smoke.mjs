@@ -226,7 +226,7 @@ try {
     const withB = await p.locator('.modal .rank svg.emb').count();
     ok('insigne : les membres d\'une corporation photographiée au complet le portent au classement', withB === db.players.filter(x => x.h === 1).length, withB + ' insignes');
     await p.locator(`.modal .rank[data-id="${db.players[2].id}"]`).click(); await p.waitForTimeout(400);
-    ok('objets : la fiche d\'un joueur dit ce qu\'il porte', /Porte le destrier, le faucon/.test(await p.locator('.modal').last().innerText()));
+    ok('objets : la fiche d\'un joueur dit ce qu\'il porte', await p.locator('.modal .pk').count() >= 2 && /Destrier[\s\S]*Faucon/.test(await p.locator('.modal').last().innerText()));
     await p.locator('.modal > button.btn.sec').last().click(); await p.waitForTimeout(300); if (!await p.locator('.modal .rank').count()) { await p.click('[data-act="ranks"]'); await p.waitForSelector('.modal .rank'); }
     await p.locator(`.modal .rank[data-id="${db.players[6].id}"]`).click(); await p.waitForSelector('[data-act="tomato"]', { timeout: 3000 }).catch(() => {});
     await p.locator('[data-act="tomato"]').click().catch(() => {}); await p.waitForTimeout(500);

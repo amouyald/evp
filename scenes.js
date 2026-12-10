@@ -453,13 +453,17 @@ export function createCour(canvas, houses, onPick, onEgg) {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
     s.userData = { cv, tex }; drawLabel(s, text); return s;
   }
-  function drawLabel(s, text, sub, color) {
+  function drawLabel(s, text, sub, color, me) {
     const { cv, tex } = s.userData, c = cv.getContext('2d');
     c.clearRect(0, 0, cv.width, cv.height);
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.font = `700 ${cv.height * 0.42}px Inter, sans-serif`; c.lineWidth = 8; c.strokeStyle = 'rgba(0,0,0,.75)';
     const y = sub ? cv.height * 0.3 : cv.height * 0.5;
-    c.strokeText(text, cv.width / 2, y); c.fillStyle = '#fff'; c.fillText(text, cv.width / 2, y);
+    if (me) {   // moi : mon prénom sur un cartouche doré, pour me retrouver d'un coup d'œil
+      const w = Math.min(cv.width - 8, c.measureText(text).width + 34), hh = cv.height * 0.5, x0 = (cv.width - w) / 2, y0 = y - hh / 2;
+      c.fillStyle = '#e7c36a'; c.beginPath(); if (c.roundRect) c.roundRect(x0, y0, w, hh, hh / 2); else c.rect(x0, y0, w, hh); c.fill(); c.lineWidth = 4; c.strokeStyle = '#2b1a0b'; c.stroke(); c.lineWidth = 8; c.strokeStyle = 'rgba(0,0,0,.75)';
+      c.fillStyle = '#1a1206'; c.fillText(text, cv.width / 2, y + 2);
+    } else { c.strokeText(text, cv.width / 2, y); c.fillStyle = '#fff'; c.fillText(text, cv.width / 2, y); }
     if (sub) {
       c.font = `800 ${cv.height * 0.4}px Fraunces, Georgia, serif`;
       c.strokeText(sub, cv.width / 2, cv.height * 0.74); c.fillStyle = color || '#e7c36a'; c.fillText(sub, cv.width / 2, cv.height * 0.74);
@@ -838,10 +842,10 @@ export function createCour(canvas, houses, onPick, onEgg) {
         const role = p.s > 0 ? p._rank - 1 : 9;
         for (let r = 0; r < 4; r++) { if (r === role && !u.roles[r]) u.roles[r] = dress(u, r); if (u.roles[r]) for (const o of u.roles[r]) o.visible = r === role; }
         u.ring.visible = p.id === meId;
-        const txt = p.p + '|' + p.s + '|' + (j >= 0 ? 1 : 0);
+        const mine = p.id === meId, txt = p.p + '|' + p.s + '|' + (j >= 0 ? 1 : 0) + (mine ? '|moi' : '');
         u.h = p.h;
         if (!!p.bdg !== !!u.bdg) { u.bdg = !!p.bdg; u.txt = ''; }   // l'insigne de sa corporation : une étoile devant le prénom
-        if (txt !== u.txt) { u.txt = txt; if (j >= 0) drawLabel(u.label, p.p, 'AU PILORI', '#ef6b6b'); else drawLabel(u.label, (p.bdg ? '✦ ' : '') + p.p, String(p.s)); }
+        if (txt !== u.txt) { u.txt = txt; if (j >= 0) drawLabel(u.label, p.p, 'AU PILORI', '#ef6b6b', mine); else drawLabel(u.label, (p.bdg ? '✦ ' : '') + p.p, String(p.s), null, mine); u.label.scale.set(mine ? 3.3 : 2.4, mine ? 1.24 : 0.9, 1); u.label.position.y = mine ? 3.25 : 3.05; u.label.renderOrder = mine ? 5 : 0; }
         const img = selfies[p.id];
         if (img && img !== u.img) {
           u.img = img;

@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '54';
+const V = '55';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -25,12 +25,14 @@ const LOOT_PERK = { 1: 'Voyages d\'affaires validés en classe destrier : tu arr
 const LOOT_DO = { 1: '2 relances du quiz sans attendre.', 2: '2 messages à tout le château.', 3: 'Une grâce : sors quelqu\'un du pilori.', 4: 'Un joker : un défi perdu devient gagné. Une seule fois.', 6: 'Une sérénade : 5 points pour un joueur d\'une autre corporation, et 5 pour toi. Une seule fois.', 5: 'Triple la mise d\'un défi. Une seule fois.', 7: 'Ton premier pilori te rapporte au lieu de coûter.', 8: 'Exige un verre d\'un joueur. Une seule fois.' };
 const perkN = n => +((((S.st && S.st.me.perks) || {}).own || {})[n] || 0);
 const PKM = { to: null };
-const perkBtns = () => { const k = (S.st.me.perks || {}), b = [];
-  if (perkN(2)) b.push(`<button class="btn sm" data-act="pkfalcon">Lâcher le faucon · ${perkN(2)}</button>`);
-  if (k.mug) b.push(`<p style="max-width:420px;text-align:center">Tu as exigé de <b>${esc(P(k.mug.to).p)}</b> : ${esc(k.mug.drink)}</p><div class="row"><button class="btn sm" data-act="pkmugok">Servi</button><button class="btn sm sec" data-act="pkmugno">Pas servi</button></div>`);
-  else if (perkN(8)) b.push('<button class="btn sm" data-act="pkmug">Exiger un verre</button>');
-  if (perkN(6)) b.push('<button class="btn sm" data-act="pklute">Chanter la sérénade</button>');
-  return b.join(''); };
+const perkBtn = n => { const k = (S.st.me.perks || {});
+  if (n === 2 && perkN(2)) return `<button class="btn sm" data-act="pkfalcon">Lâcher le faucon · ${perkN(2)}</button>`;
+  if (n === 6 && perkN(6)) return '<button class="btn sm" data-act="pklute">Chanter la sérénade</button>';
+  if (n === 8 && k.mug) return `<span>Tu as exigé de <b>${esc(P(k.mug.to).p)}</b> : ${esc(k.mug.drink)}</span><div class="row"><button class="btn sm" data-act="pkmugok">Servi</button><button class="btn sm sec" data-act="pkmugno">Pas servi</button></div>`;
+  if (n === 8 && perkN(8)) return '<button class="btn sm" data-act="pkmug">Exiger un verre</button>';
+  return ''; };
+// Un objet = une carte : son nom, ce qu'il permet (pour son porteur), la blague, et son bouton.
+const perkCard = (n, me) => `<div class="pk"><b>${esc(lootName(n).replace(/^(le |la |l')/, '').replace(/^./, c => c.toUpperCase()))}</b>${me && LOOT_DO[+n] ? `<span>${esc(LOOT_DO[+n])}</span>` : ''}${LOOT_PERK[+n] ? `<i>${esc(LOOT_PERK[+n])}</i>` : ''}${me ? perkBtn(+n) : ''}</div>`;
 const off = (no, why) => no ? `aria-disabled="true" data-why="${esc(why)}"` : '';   // bouton pas encore utilisable : il reste touchable et dit pourquoi
 const setOff = (b, no, why) => { if (!b) return; if (no) { b.setAttribute('aria-disabled', 'true'); b.dataset.why = why; } else b.removeAttribute('aria-disabled'); };
 const Q = {
@@ -1005,7 +1007,7 @@ function playerCard(id) {
     ${!me && !jail && p.in !== false && HOUSES[p.h] && inWalls() && Array.isArray(S.st.trib) && !S.st.trib.some(t => t.t === id) ? `<button class="btn sm" style="width:auto;flex:0 0 auto" data-act="tribask" data-id="${esc(id)}">Dénoncer</button>` : ''}
     ${me && (S.st.me.fans || []).length ? `<p class="mut">${S.st.me.fans.length} soutien${S.st.me.fans.length > 1 ? 's' : ''} au village</p><div class="faces">${S.st.me.fans.map(f => face(f)).join('')}</div>` : ''}
     ${jail && jail.tomv ? `<p class="mut">${+jail.tomv} tomate${jail.tomv > 1 ? 's' : ''} venue${jail.tomv > 1 ? 's' : ''} du village</p>` : ''}
-    ${(p.it || []).length ? `<p style="max-width:420px;text-align:center">Porte ${p.it.map(lootName).join(', ')}.</p>${p.it.map(n => LOOT_PERK[+n] ? `<p class="perk">${esc(LOOT_PERK[+n])}${me && LOOT_DO[+n] ? `<b>${esc(LOOT_DO[+n])}</b>` : ''}</p>` : '').join('')}${me ? perkBtns() : ''}` : ''}${me ? ((S.st.me.perks || {}).spare || []).map(n => `<button class="btn sm" data-act="pkgive" data-n="${+n}">Offrir ${esc(lootName(n))}</button>`).join('') : ''}
+    ${(p.it || []).map(n => perkCard(n, me)).join('')}${me ? ((S.st.me.perks || {}).spare || []).map(n => `<div class="pk"><b>${esc(lootName(n).replace(/^(le |la |l')/, '').replace(/^./, c => c.toUpperCase()))}</b><span>Trouvé en plus du tien : offre-le à qui tu veux.</span><button class="btn sm" data-act="pkgive" data-n="${+n}">L'offrir</button></div>`).join('') : ''}
     ${me ? `<p class="mut">Secrets : ${myEggs(S.st).length} sur 6${q ? ` · Parchemins : ${+q.n} sur ${+q.tot}` : ''}</p><button class="btn sm" data-act="ranks">Le classement</button>
       <div class="row" id="account"><button class="btn sec sm" data-act="cfopen">Confessionnal</button><button class="btn sec sm" data-act="contract">Mon contrat</button><button class="btn sm" data-act="acctmore">Plus</button></div><div class="row" id="account2" hidden><button class="btn sec sm" data-act="rules">Les règles</button><button class="btn sec sm" data-act="chgselfie">Refaire mon selfie</button><button class="btn sec sm" data-act="answers">Mes réponses</button><button class="btn sec sm" data-act="logout">Me déconnecter</button></div>${S.st.me.role === 'joueur' && S.st.me.in === true ? '<button class="btn sec sm hold" data-hold="leave"><i></i>Quitter le château</button>' : ''}` : ''}`);
 }
