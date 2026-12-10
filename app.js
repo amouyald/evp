@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '57';
+const V = '58';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -415,6 +415,8 @@ function gatePaint() {
   const b = (act, label, sec, extra = '') => `<button class="btn ${sec ? 'sec' : ''}" data-act="${act}" ${extra}>${label}</button>`;
   let body = '';
   if (GT.step === 'ask') body = b('gatein', 'Je suis déjà inscrit') + b('gateno', 'Pas encore', true);
+  else if (GT.step === 'gq') body = b('grpyes', 'Oui, j\'y serai') + b('grpno', 'Hélas non', true) + b('grpback', 'Je suis déjà inscrit', true);
+  else if (GT.step === 'gpick') body = `<div class="gnames">${(GT.gl || []).map(n => `<button class="chip pick" data-act="grpwho" data-p="${esc(n)}">${esc(n)}</button>`).join('')}</div>` + (GT.gk === 'pris' ? '' : b('grpother', 'Mon nom n\'y est pas', true)) + b('gateback', 'Retour', true);
   else if (GT.step === 'pick') body = `<div class="gnames">${GT.list.map(n => `<button class="chip pick" data-act="gatewho" data-p="${esc(n)}">${esc(n)}</button>`).join('')}</div>` + b('gateback', 'Retour', true);
   else if (GT.step === 'pin') body = `<input class="pin" id="gpin" type="tel" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="Code à 4 chiffres">` + b('gateback', 'Ce n\'est pas moi', true);
   else if (GT.step === 'confirm') body = b('gateyes', 'Oui, c\'est moi') + b('gatenotme', 'Non', true);
@@ -427,6 +429,7 @@ function gateShow(my) {   // la caméra est devant la porte (ou il n'y a pas de 
   if (my !== wSeq || !$('#gate') || GT.step) return;
   const t = $('.introtitle'); if (t) t.classList.add('out');
   if (INV.code && INV.p) { GT.name = INV.p; if (INV.pris) { GT.step = 'pin'; GT.say = `Bon retour, ${INV.p}. Votre badge, je vous prie ?`; } else { GT.step = 'confirm'; GT.say = `Bonsoir. Vous devez être ${INV.p} : la direction vous attendait. C'est bien vous ?`; } }
+  else if (GRP.code) { GT.step = 'gq'; GT.say = 'Bonsoir. La direction a convié du beau monde. Serez-vous des nôtres au château ce week-end ?'; }
   else { GT.step = 'ask'; GT.say = 'Bonsoir. Le château ne reçoit que sur invitation. Qui dois-je annoncer ?'; }
   gatePaint();
 }
@@ -476,6 +479,16 @@ async function welcome() {
       onReady: () => { if (my !== wSeq || !$('#hero')) return; IN.ready = true; $('#hero').classList.add('on'); const ti = $('.introtitle'); if (ti) setTimeout(() => ti.classList.add('out'), 1500); } });
     if (!hall) noFilm();
   });
+}
+// Lien du groupe (…/#g=code) : un seul lien pour tout le monde. Le majordome demande si l'on vient au château, puis son nom ; le nom choisi donne le lien personnel, et la suite est la même.
+const GRP = { code: store.get('evp_g'), list: null };
+(() => { const m = /[#&]g=([a-f0-9]{10})\b/i.exec(location.hash || ''); if (!m) return; GRP.code = m[1].toLowerCase(); store.set('evp_g', GRP.code); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} })();
+async function grpPick(kind) {
+  try { if (!GRP.list) GRP.list = (await rpc('group_list', { p_g: GRP.code })).list || []; }
+  catch (e) { if (/Lien inconnu/.test(e.message)) { GRP.code = null; store.set('evp_g', null); } GT.step = 'no'; GT.say = /Lien inconnu/.test(e.message) ? 'Ce pli n\'est plus valable. Veuillez contacter votre hôte.' : 'Impossible de joindre le château : ' + e.message; return gatePaint(); }
+  GT.gk = kind; GT.gl = GRP.list.filter(x => kind === 'pris' ? x.pris : (!x.pris && x.role === kind)).map(x => x.p); GT.step = 'gpick';
+  GT.say = !GT.gl.length ? (kind === 'pris' ? 'Personne n\'est encore entré.' : 'Tous ceux de cette liste sont déjà entrés.') : kind === 'pris' ? 'Bon retour. Votre nom, je vous prie ?' : kind === 'plebe' ? 'Quel dommage. Le village, lui, vous tend les bras. Votre nom, je vous prie ?' : 'À la bonne heure. Votre nom, je vous prie ?';
+  gatePaint();
 }
 const R = { prenom: '', pin: '', selfie: '', selfieS: '', answers: {}, change: false };
 function loginView(p) {
@@ -848,6 +861,8 @@ function feedLine(f) {
   if (f.k === 'spell') return `Un sort s'abat sur <b>${A}</b> : le voilà ${(SPELLS[f.t] || ['', '', 'ensorcelé'])[2]}`;
   if (f.k === 'unspell') return `Le sort de <b>${A}</b> est rompu. C'était <b>${esc(P(f.b).p)}</b>`;
   if (f.k === 'champ') return `<b>${A}</b>, au village, mise sur <b>${esc(P(f.b).p)}</b>`;
+  if (f.k === 'hire') return `<b>${A}</b> signe${f.a && HOUSES[P(f.a).h] ? ` chez <b>${esc(HOUSES[P(f.a).h].n)}</b> Corp.` : ' son contrat'}`;
+  if (f.k === 'vil') return `<b>${A}</b> s'installe au village`;
   if (f.k === 'in') return `<b>${A}</b>${f.a && HOUSES[P(f.a).h] ? `, des ${esc(HOUSES[P(f.a).h].n)},` : ''} franchit le pont-levis`;
   if (f.k === 'out') return `<b>${A}</b> quitte le château`;
   if (f.k === 'rum0') return `Une rumeur court : quelqu'un, ici, ${esc(f.t)} Qui ?`;
@@ -977,11 +992,18 @@ function gzAfter() {
 const VG = { pick: false, stake: 2, spell: 'crapaud' };
 const SPELLS = { crapaud: ['🐸', 'Crapaud', 'crapaud'], poule: ['🐔', 'Poule', 'poule'], ane: ['🫏', 'Âne', 'âne'] };
 const spellOf = p => (p && p.sp && SPELLS[p.sp]) ? SPELLS[p.sp][0] + ' ' : '';
+// Le pont-levis : un joueur hors les murs le franchit lui-même, une fois sur place. Avant vendredi 15 h le château refuse (pont_from dans la base, même heure ici pour le compte à rebours).
+const PONT_AT = Date.parse('2026-12-11T15:00:00+01:00');
+function pontCard() {
+  if (inWalls() || isPlebe()) return ''; const d = PONT_AT - Date.now();
+  if (d > 0) { const h = Math.floor(d / 3600000), m = Math.floor(d % 3600000 / 60000); return `<div class="card pontc"><h3>Le pont-levis</h3><p>Il s'abaisse vendredi à 15 h, pour ceux qui sont sur place au château. Encore ${h ? h + ' h ' : ''}${m} min. D'ici là, tu regardes la cour se remplir.</p></div>`; }
+  return `<div class="card pontc"><h3>Le pont-levis</h3><p>Tu es hors les murs : tu regardes, tu ne marques pas encore.</p><button class="btn" data-act="pontask">Je suis au château</button></div>`;
+}
 function villagePanel(st) {
   if (inWalls()) return '';
   const me = st.me, ch = me.champion ? P(me.champion) : null, pleb = isPlebe(), J = st.players;
   const pick = `<div class="faces">${J.filter(p => p.id !== me.champion).map(p => face(p.id, '', 'champ')).join('')}</div>`;
-  return `<div class="card vg">${pleb ? `<h3>Ton champion</h3>${ch ? `<div class="row vgch">${face(ch.id, 'on', 'card')}<div><b>${pts(ch.s)}</b>${me.champ_left && !VG.pick ? '<br><button class="btn sm sec" data-act="champmore">Changer</button>' : ''}</div></div>${VG.pick ? pick : ''}` : pick}` : ''}
+  return pontCard() + `<div class="card vg">${pleb ? `<h3>Ton champion</h3>${ch ? `<div class="row vgch">${face(ch.id, 'on', 'card')}<div><b>${pts(ch.s)}</b>${me.champ_left && !VG.pick ? '<br><button class="btn sm sec" data-act="champmore">Changer</button>' : ''}</div></div>${VG.pick ? pick : ''}` : pick}` : ''}
     <button class="btn sm sec" data-act="vgsheet">Le village (${(st.village || []).length})</button>${me.spells !== 'off' && me.spell_ok ? ' <button class="btn sm" data-act="spellopen">Jeter un sort</button>' : ''}</div>`;
 }
 function spellSheet() {
@@ -1859,6 +1881,11 @@ const ACT = {
   qrdoprint: () => window.print(),
   qrclose: () => { const el = $('#sheet'); if (el) el.remove(); },
   // cérémonie
+  pontask: () => sheet(`<h2>Franchir le pont-levis</h2><p class="pontw">À faire uniquement quand tu es sur place, au château de Tharoiseau.</p>
+    <p>Une fois franchi, tu joues pour de bon : photos, défis, quiz, et tes points comptent pour ta corporation. Toute la cour est prévenue de ton entrée.</p>
+    <p class="pontw">Le franchir avant d'être arrivé est interdit. Ça se voit tout de suite, et ça se paie : retour hors les murs, tribunal, pilori et points en moins.</p>
+    <button class="btn" data-hold="pontgo">Je suis au château (reste appuyé)</button>`),
+  pontgo: async () => { try { await call('pont_cross', {}); const m = document.querySelector('.modal'); if (m) m.remove(); toast('Le pont-levis s\'abaisse. Bienvenue dans les murs.'); S.tab = 'cour'; await refresh(true); paintChrome(); render(); setTimeout(() => rulesShow(false), 1500); } catch (e) { toast(e.message); } },
   leave: async () => { try { await call('presence', { p_action: 'leave' }); const m = document.querySelector('.modal'); if (m) m.remove(); toast('Tu as quitté le château'); await refresh(true); paintChrome(); render(); } catch (e) { toast(e.message); } },
   admin2: async d => { try { await call('presence', { p_action: d.a, p_arg: JSON.parse(d.arg || '{}') }); toast('Fait'); await refresh(true).catch(() => {}); viewAdmin(); } catch (e) { toast(e.message); } },
   pontprint: () => { const po = AD && AD.pont; if (!po || !po.bits) return toast('Affiche indisponible'); const old = $('#sheet'); if (old) old.remove(); const el = document.createElement('div'); el.id = 'sheet';
@@ -1885,7 +1912,12 @@ const ACT = {
     try { const r = await rpc('login', { p_prenom: GT.name, p_pin: i.value }); GT.busy = false; GT.banq = true; bigShow(GT.name); gateOpen(() => enter(r.token).catch(e => { toast(e.message); welcome(); })); }
     catch (e) { GT.busy = false; GT.say = /Code faux/.test(e.message) ? 'Ce n\'est pas le bon badge.' : e.message; gatePaint(); } },
   gateyes: () => gateOpen(() => ACT.who({ p: INV.p })),
-  gatenotme: () => { GT.step = 'no'; GT.say = 'Alors ce pli n\'est pas pour vous. Veuillez contacter votre hôte.'; gatePaint(); },
+  grpyes: () => grpPick('joueur'), grpno: () => grpPick('plebe'), grpback: () => grpPick('pris'), grpother: () => grpPick(GT.gk === 'joueur' ? 'plebe' : 'joueur'),
+  grpwho: async d => { if (GT.busy) return; GT.busy = true;
+    try { const r = await rpc('group_claim', { p_g: GRP.code, p_prenom: d.p }), v = await rpc('invite', { p_code: r.code }); INV.code = r.code; store.set('evp_code', r.code); INV.p = v.p; INV.pris = !!v.pris; INV.role = v.role || 'joueur'; GT.busy = false; GT.step = ''; gateShow(wSeq); }
+    catch (e) { GT.busy = false; GT.say = e.message; gatePaint(); } },
+  gatenotme: () => { if (GRP.code) { INV.code = null; INV.p = null; INV.pris = false; store.set('evp_code', null); GT.step = ''; GT.name = ''; return gateShow(wSeq); }   // lien du groupe : on revient à la question
+    GT.step = 'no'; GT.say = 'Alors ce pli n\'est pas pour vous. Veuillez contacter votre hôte.'; gatePaint(); },
   gateskip: () => { if (hall && hall.skip) hall.skip(); const b = $('.introskip'); if (b) b.remove(); },
   noinvite: () => { const b = $('#bub'); if (b) { b.textContent = 'Désolé, on n\'entre pas au château sans invitation. Veuillez contacter votre hôte.'; b.classList.add('no'); b.scrollIntoView({ block: 'center', behavior: 'smooth' }); } },
   cfopen: () => { const m = document.querySelector('.modal'); if (m) m.remove(); confessOpen(false); },
