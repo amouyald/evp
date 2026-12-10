@@ -239,7 +239,12 @@ try {
       const dp = makeDb(8), cp = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), pp = await cp.newPage(), ep = []; dp.out = true; dp.role = 'plebe';
       await cp.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111118'); });
       await attach(pp, dp, { admin: false }, ep); await pp.goto(URL0 + '#pont=abcdef0123'); await pp.waitForSelector('#tabs button', { timeout: 20000 }); await pp.waitForTimeout(1500);
-      ok('plèbe : ni score ni corporation en tête, deux onglets, pas de règles', await pp.locator('#top .sc').count() === 0 && await pp.locator('#tabs button').count() === 2 && await pp.locator('#rules').count() === 0 && !ep.length, ep.join(' | ')); await cp.close(); }
+      ok('plèbe : ses deniers en tête, le choix du champion', /12\s*deniers/.test(await pp.locator('#top').innerText()) && await pp.locator('.vg [data-act="champ"]').count() >= 5);
+      await pp.locator('.vg [data-act="champ"]').nth(2).click(); await pp.waitForTimeout(700);
+      ok('plèbe : le champion est choisi, un seul changement reste proposé', (dp.vil || []).some(a => a.p_action === 'champion' && !!a.p_arg.player) && await pp.locator('.vg [data-act="champmore"]').count() === 1 && await pp.locator('.vg [data-act="champ"]').count() === 0);
+      const bx = pp.locator('.avis[data-bet] [data-act="vbet"]'); if (await bx.count()) { await pp.locator('[data-act="vstake"][data-n="5"]').first().click(); await pp.locator('.avis[data-bet] [data-act="vbet"]').first().click(); await pp.waitForTimeout(600); }
+      ok('plèbe : pari en deniers, dans la caisse du village', (dp.vil || []).some(a => a.p_action === 'bet' && a.p_arg.stake === 5) && !(dp.calls.bet), JSON.stringify((dp.vil || []).map(a => a.p_action)));
+      ok('plèbe : pas de corporation en tête, deux onglets, pas de règles', !/Salmons|Cookies|Kbis|Ultrasons/.test(await pp.locator('#top').innerText()) && await pp.locator('#tabs button').count() === 2 && await pp.locator('#rules').count() === 0 && !ep.length, ep.join(' | ')); await cp.close(); }
     { // confessionnal : l'accueil ne se termine qu'après un premier billet
       const dc = makeDb(8), cc = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), c = await cc.newPage(), ec = []; dc.billets = 0;
       await cc.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111119'); localStorage.setItem('evp_rules', '1'); });

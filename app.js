@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '37';
+const V = '38';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -617,7 +617,7 @@ function paintChrome() {
   const st = S.st, me = P(st.me.id), rank = st.players.findIndex(p => p.id === me.id) + 1, h = HOUSES[me.h] || VILLAGE, n = todo(st), out = !inWalls(), pleb = isPlebe();
   $('#top').style.setProperty('--hc', h.c); document.body.classList.toggle('village', out);
   $('#top').innerHTML = `${img(me.id)}<div><b>${esc(me.p)}</b><br>${pleb ? '' : `<span class="chip" style="--hc:${h.c}">${esc(h.n)}</span>`}${out ? ' <span class="chip" style="--hc:#6f6250">Au village</span>' : ''}</div>
-    ${pleb ? '' : `<div class="sc">${+me.s}<small>${rank}ᵉ sur ${st.players.length}${st.frozen ? ' · figé' : ''}${S.offline ? ' · hors ligne' : ''}</small></div>`}`;
+    ${pleb ? `<div class="sc">${+st.me.den || 0}<small>deniers</small></div>` : `<div class="sc">${+me.s}<small>${rank}ᵉ sur ${st.players.length}${st.frozen ? ' · figé' : ''}${S.offline ? ' · hors ligne' : ''}</small></div>`}`;
   const tabs = out ? [['cour', '🏰', 'Cour', 0], ['galerie', '🖼️', 'Galerie', 0]] : [['cour', '🏰', 'Cour', 0], ['photo', '📸', 'Photo', n.ph], ['quiz', '❓', 'Quiz', 0], ['defi', '⚔️', 'Défi', n.du], ['galerie', '🖼️', 'Galerie', 0]];
   if (!out && (st.bt || S.tab === 'bt')) tabs.push(['bt', '🎵', 'Blind', 0]);
   if (st.me.admin) tabs.push(['admin', '🛠️', 'Admin', +st.me.crier || 0]);
@@ -818,6 +818,7 @@ function feedLine(f) {
   if (f.k === 'ann') return `Oyez, oyez ! ${esc(f.t)}`;
   if (f.k === 'badge') { const hh = HOUSES[f.h] || HOUSES[0]; return `Les <b>${esc(hh.n)}</b> ont posé au complet : ${pts(f.d || 10)} chacun, et l'insigne de la corporation pour tous ses membres`; }
   if (f.k === 'gos') return f.a ? `C'était <b>${A}</b> : ${esc(f.t)}` : `On murmure que quelqu'un, ici, ${esc(f.t)} Qui ?`;
+  if (f.k === 'champ') return `<b>${A}</b>, au village, mise sur <b>${esc(P(f.b).p)}</b>`;
   if (f.k === 'in') return `<b>${A}</b>${f.a && HOUSES[P(f.a).h] ? `, des ${esc(HOUSES[P(f.a).h].n)},` : ''} franchit le pont-levis`;
   if (f.k === 'out') return `<b>${A}</b> quitte le château`;
   if (f.k === 'rum0') return `Une rumeur court : quelqu'un, ici, ${esc(f.t)} Qui ?`;
@@ -834,6 +835,10 @@ const gzPli = (txt, btn = '') => `<div class="pli"><p>${nb(txt)}</p>${btn}</div>
 // Un pari ouvert (ou fermé, en attente du résultat) : un avis encadré. Une fois réglé, il devient une brève parmi les nouvelles.
 function betBox(b) {
   const o = b.o || [], open = b.st === 'open', mises = `${+b.n} mise${b.n > 1 ? 's' : ''}`;
+  if (!inWalls()) { const mine = ((S.st.me.vbets || {})[b.id]) || null, can = open && isPlebe() && !mine;   // hors les murs : la plèbe parie ses deniers, à part
+    return `<div class="avis" data-bet="${+b.id}">${gzRow(open ? 'Avis de pari' : 'Les jeux sont faits', mine ? `ta mise : ${+mine.s} deniers` : '')}<p class="big">${nb(esc(b.t))}</p>
+      ${can ? `<div class="chips">${[2, 3, 5].map(n => `<button class="chip pick ${VG.stake === n ? 'on' : ''}" data-act="vstake" data-n="${n}">${n} deniers</button>`).join('')}</div>` : ''}
+      <div class="bopts">${o.map((x, i) => can ? `<button class="bopt" data-act="vbet" data-b="${+b.id}" data-o="${i}">${esc(x)}</button>` : `<div class="bopt ro ${mine && mine.o === i ? 'on' : ''}">${esc(x)}</div>`).join('')}</div></div>`; }
   return `<div class="avis" data-bet="${+b.id}">${gzRow(open ? 'Avis de pari' : 'Les jeux sont faits', open ? `mise de ${pts(b.s)}` : mises)}<p class="big">${nb(esc(b.t))}</p>
     <div class="bopts">${o.map((x, i) => open ? `<button class="bopt ${b.mine === i ? 'on' : ''}" data-act="betpick" data-b="${+b.id}" data-o="${i}" aria-pressed="${b.mine === i}">${esc(x)}</button>` : `<div class="bopt ro ${b.mine === i ? 'on' : ''}">${esc(x)}${b.by ? `<small>${+b.by[i]}</small>` : ''}</div>`).join('')}</div></div>`;
 }
@@ -927,10 +932,24 @@ function gzAfter() {
   GZ.io.observe(g.querySelector('.gzroll'));
 }
 // La page de la cour tient en trois parties : la scène, les quatre corporations, la gazette.
+// Le village : ce que voit un compte hors les murs au-dessus de la gazette. La plèbe y choisit son champion.
+const VG = { pick: false, stake: 2 };
+function villagePanel(st) {
+  if (inWalls()) return '';
+  const me = st.me, ch = me.champion ? P(me.champion) : null, pleb = isPlebe(), J = st.players;
+  const pick = `<div class="faces">${J.filter(p => p.id !== me.champion).map(p => face(p.id, '', 'champ')).join('')}</div>`;
+  return `<div class="card vg">${pleb ? `<h3>Ton champion</h3>${ch ? `<div class="row vgch">${face(ch.id, 'on', 'card')}<div><b>${pts(ch.s)}</b>${me.champ_left && !VG.pick ? '<br><button class="btn sm sec" data-act="champmore">Changer</button>' : ''}</div></div>${VG.pick ? pick : ''}` : pick}` : ''}
+    <button class="btn sm sec" data-act="vgsheet">Le village (${(st.village || []).length})</button></div>`;
+}
+function villageSheet() {
+  const V = (S.st.village || []).slice(), pl = V.filter(v => v.r === 'plebe').sort((a, b) => (b.d || 0) - (a.d || 0)), jo = V.filter(v => v.r !== 'plebe');
+  sheet(`<h2>Le village</h2><div class="ranks">${pl.map((v, i) => `<div class="rank" style="--hc:${VILLAGE.c}"><i>${i + 1}</i>${img(v.id)}<span>${esc(v.p)}${v.ch ? ` · pour ${esc(P(v.ch).p)}` : ''}</span><b>${+v.d || 0}</b></div>`).join('')}
+    ${jo.map(v => `<div class="rank" style="--hc:${(HOUSES[v.h] || VILLAGE).c}"><i></i>${img(v.id)}<span>${esc(v.p)} ${HOUSES[v.h] ? HOUSES[v.h].e : ''}</span></div>`).join('')}</div>`, 'tall');
+}
 function paintCourList() {
   const el = $('#courList'); if (!el) return; const st = S.st;
   const hs = houseTotals(st), best = Math.max(-1e9, ...hs.filter(h => h.cnt).map(h => h.tot));
-  el.innerHTML = `<div class="houses">${hs.map((h, i) => `<button class="house ${h.cnt && h.tot === best ? 'lead' : ''}" style="--hc:${h.c}" data-act="house" data-h="${i}" aria-label="${esc(h.n)}, ${pts(h.tot)}">${h.e}<b>${h.tot}</b><span>${esc(h.n)}</span></button>`).join('')}</div>${gazette(st)}`;
+  el.innerHTML = `<div class="houses">${hs.map((h, i) => `<button class="house ${h.cnt && h.tot === best ? 'lead' : ''}" style="--hc:${h.c}" data-act="house" data-h="${i}" aria-label="${esc(h.n)}, ${pts(h.tot)}">${h.e}<b>${h.tot}</b><span>${esc(h.n)}</span></button>`).join('')}</div>${villagePanel(st)}${gazette(st)}`;
   const gi = $('#gfreason'); if (gi) gi.addEventListener('input', e => { GF.reason = e.target.value; });
   gzAfter();
 }
@@ -939,6 +958,8 @@ function playerCard(id) {
   const p = P(id), h = HOUSES[p.h] || VILLAGE, rank = S.st.players.findIndex(x => x.id === id) + 1, jail = pilOf(p), me = id === S.st.me.id, q = S.st.me.qr;
   sheet(`<div class="face big" style="--hc:${h.c}">${img(id)}</div><h2>${esc(p.p)}</h2><span class="chip" style="--hc:${h.c}">${esc(h.n)}</span><p>${rank <= 4 && p.s > 0 ? COUR[rank - 1].replace(/^\S+\s/, '') + ' · ' : ''}${pts(p.s)} · ${rank}ᵉ sur ${S.st.players.length}</p>
     ${jail ? `<p style="color:var(--ko);max-width:420px;text-align:center">Au pilori jusqu'à ${h2m(jail.u)} : « ${esc(jail.r)} »${jail.f ? ` · amende de ${pts(jail.f)}` : ''}</p>${me ? '' : `<button class="btn" style="max-width:300px;flex:0 0 auto" data-act="tomato" data-id="${esc(id)}">Lancer une tomate</button><p class="mut" id="tomn">${jail.tom ? `${+jail.tom} tomate${jail.tom > 1 ? 's' : ''} reçue${jail.tom > 1 ? 's' : ''}` : ''}</p>`}${S.st.me.admin ? `<button class="btn sm" style="width:auto;flex:0 0 auto" data-act="pilfree" data-id="${esc(id)}">Libérer</button>` : ''}` : ''}
+    ${me && (S.st.me.fans || []).length ? `<p class="mut">${S.st.me.fans.length} soutien${S.st.me.fans.length > 1 ? 's' : ''} au village</p><div class="faces">${S.st.me.fans.map(f => face(f)).join('')}</div>` : ''}
+    ${jail && jail.tomv ? `<p class="mut">${+jail.tomv} tomate${jail.tomv > 1 ? 's' : ''} venue${jail.tomv > 1 ? 's' : ''} du village</p>` : ''}
     ${(p.it || []).length ? `<p style="max-width:420px;text-align:center">Porte ${p.it.map(lootName).join(', ')}.</p>` : ''}
     ${me ? `<p class="mut">Secrets : ${myEggs(S.st).length} sur 6${q ? ` · Parchemins : ${+q.n} sur ${+q.tot}` : ''}</p><button class="btn sm" data-act="ranks">Le classement</button> <button class="btn sm sec" data-act="rules">Les règles</button>
       <div class="row" id="account"><button class="btn sec sm" data-act="chgselfie">Refaire mon selfie</button><button class="btn sec sm" data-act="answers">Mes réponses</button><button class="btn sec sm" data-act="cfopen">Confessionnal</button><button class="btn sec sm" data-act="contract">Mon contrat</button><button class="btn sec sm" data-act="logout">Me déconnecter</button></div>${S.st.me.role === 'joueur' && S.st.me.in === true ? '<button class="btn sec sm hold" data-hold="leave"><i></i>Quitter le château</button>' : ''}` : ''}`);
@@ -1055,10 +1076,10 @@ async function viewGalerie(append) {
     catch (e) { toast(e.message); }
     if (S.tab !== 'galerie' || !$('#view')) return;
   }
-  const st = S.st, me = st.me.id, pv = new Set(st.me.pv || []), open = !st.frozen;
-  $('#view').innerHTML = `<div class="pad"><h2>Galerie</h2>${GA.items.length ? `<div class="card"><b>⭐ Photo du week-end</b><p class="mut" style="margin:4px 0 0">${open ? `Donne jusqu'à 3 voix à tes photos préférées (pas celles où tu apparais). Il t'en reste ${Math.max(0, 3 - pv.size)}. Résultat à la cérémonie.` : 'Les votes sont clos. Résultat à la cérémonie.'}</p></div>` : '<p class="mut">Aucune photo validée pour l\'instant. À vous de jouer.</p>'}
+  const st = S.st, me = st.me.id, pv = new Set(st.me.pv || []), out = !inWalls(), open = !st.frozen && !out;
+  $('#view').innerHTML = `<div class="pad"><h2>Galerie</h2>${GA.items.length ? out ? '' : `<div class="card"><b>⭐ Photo du week-end</b><p class="mut" style="margin:4px 0 0">${open ? `Donne jusqu'à 3 voix à tes photos préférées (pas celles où tu apparais). Il t'en reste ${Math.max(0, 3 - pv.size)}. Résultat à la cérémonie.` : 'Les votes sont clos. Résultat à la cérémonie.'}</p></div>` : '<p class="mut">Aucune photo validée pour l\'instant. À vous de jouer.</p>'}
     <div class="grid">${GA.items.filter(p => okImg(p.thumb)).map(p => { const mine = p.members.some(m => m.id === me), on = pv.has(p.id);
-      return `<figure><img data-act="full" data-id="${esc(p.id)}" src="${p.thumb}" alt="" loading="lazy"><figcaption>${p.orion ? '✨ ' : ''}${names(p.members.map(m => m.id))}</figcaption>${open && !mine ? `<button class="vote ${on ? 'on' : ''}" data-act="vph" data-id="${esc(p.id)}">${on ? '★ Ma voix' : '☆ Voter'}</button>` : ''}</figure>`; }).join('')}</div>
+      return `<figure><img data-act="full" data-id="${esc(p.id)}" src="${p.thumb}" alt="" loading="lazy"><figcaption>${p.orion ? '✨ ' : ''}${names(p.members.map(m => m.id))}</figcaption>${open && !mine ? `<button class="vote ${on ? 'on' : ''}" data-act="vph" data-id="${esc(p.id)}">${on ? '★ Ma voix' : '☆ Voter'}</button>` : ''}${out ? `<button class="vote ${p.sealed ? 'on' : ''}" data-act="vseal" data-id="${esc(p.id)}">${p.sealed ? '● ' : '○ '}${+p.seals || 0}</button>` : (+p.seals ? `<small class="seals">● ${+p.seals}</small>` : '')}</figure>`; }).join('')}</div>
     <p></p>${GA.more ? '<button class="btn sec" data-act="gamore">Plus de photos</button>' : ''}<p></p><button class="btn sec sm" data-act="garefresh">Actualiser</button></div>`;
 }
 
@@ -1079,7 +1100,7 @@ const askLink = inf => { const tel = waNum((askGroup(inf)[0] || {}).tel); return
 // La récolte : à qui je demande un secret sur qui, où en est chaque demande, et la réponse gardée.
 // Une réponse gardée devient une indiscrétion ; si elle vient d'un invité, il ne recevra jamais la question correspondante au quiz.
 function gossipTab(a) {
-  const asks = a.asks || [], G = (a.gossip || []).filter(g => !g.st || g.st === 'ok'), guests = (a.invites || []).map(v => v.p), arg = o => esc(JSON.stringify(o));
+  const asks = a.asks || [], G = (a.gossip || []).filter(g => !g.st || g.st === 'ok'), guests = (a.invites || []).filter(v => v.role !== 'plebe').map(v => v.p), everyone = (a.invites || []).map(v => v.p), arg = o => esc(JSON.stringify(o));
   const name = id => { const p = a.players.find(x => x.id === id); return p ? p.p : '?'; };
   const by = new Map(); asks.forEach(x => { if (!by.has(x.inf)) by.set(x.inf, []); by.get(x.inf).push(x); });
   const cnt = k => asks.filter(x => x.st === k).length, ST = { todo: 'À envoyer', sent: 'En attente', done: 'Reçue', none: 'Rien' };
@@ -1099,14 +1120,14 @@ function gossipTab(a) {
   const rumCard = ru ? `<div class="card alert"><h3>Rumeur en cours</h3><p>« ${esc(ru.t)} » · ${+ru.n} votes · fin à ${esc(h2m(ru.ends))}</p><button class="btn sm" data-act="rumadm" data-a="stop">Clore maintenant</button> <button class="btn sm sec" data-act="rumadm" data-a="void">Annuler sans résultat</button></div>` : '';
   return `${rumCard}${queue}<div class="card" id="asks"><h3>Récolte (${asks.length})</h3><p class="mut">À envoyer ${cnt('todo')} · En attente ${cnt('sent')} · Reçues ${cnt('done')} · Sans réponse ${cnt('none')}</p>${groups || '<p class="mut">Personne à interroger pour l\'instant.</p>'}</div>
     <div class="card"><h3>Demander à quelqu'un</h3>
-      <select id="askwho"><option value="">Quelqu'un qui ne vient pas</option>${guests.map(n => `<option value="${esc(n)}">${esc(n)} (invité)</option>`).join('')}</select>
+      <select id="askwho"><option value="">Quelqu'un hors de la liste</option>${everyone.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select>
       <input type="text" id="askname" maxlength="40" placeholder="Son prénom, si elle ne vient pas" style="margin:8px 0"><input type="tel" id="asktel" maxlength="20" placeholder="Téléphone (facultatif)">
       <p class="mut" style="margin:10px 0 6px">Sur qui ?</p><div class="chips">${guests.map(n => `<button class="chip pick" data-act="askpick" data-p="${esc(n)}">${esc(n)}</button>`).join('')}</div>
       <button class="btn sm" data-act="askadd">Ajouter</button></div>
     <div class="card" id="gossip"><h3>Indiscrétions gardées (${G.length})</h3>${bare.length ? `<p class="mut">Rien encore sur ${bare.length} invités : ${bare.map(esc).join(', ')}.</p>` : ''}
       <select id="goswho"><option value="">Qui est concerné ?</option>${guests.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select>
       <input type="text" id="gostxt" maxlength="200" placeholder="a déjà…" style="margin:8px 0"><input type="text" id="gossrc" maxlength="60" placeholder="Source (pour toi seul)">
-      <select id="gosguest" style="margin:8px 0"><option value="">La source ne joue pas</option>${guests.map(n => `<option value="${esc(n)}">Source : ${esc(n)} (écarté de la question)</option>`).join('')}</select>
+      <select id="gosguest" style="margin:8px 0"><option value="">La source ne joue pas</option>${everyone.map(n => `<option value="${esc(n)}">Source : ${esc(n)} (écarté de la question)</option>`).join('')}</select>
       <button class="btn sm" data-act="gosadd">Garder</button>
       ${G.map(g => `<div class="log"><b>${esc(g.p || name(g.who))}</b> ${esc(g.t)}${g.src ? ` <span class="mut">· ${esc(g.src)}${g.sp ? ', écarté du quiz' : ''}</span>` : ''}<p></p>
       <button class="btn sm ${g.quiz === false ? 'sec' : ''}" data-act="adm" data-a="gossip_quiz" data-arg="${arg({ id: g.id, on: g.quiz === false })}">${g.quiz === false ? 'Hors quiz' : 'Au quiz ✓'}</button>
@@ -1720,6 +1741,12 @@ const ACT = {
   hiresign: () => { const el = document.querySelector('.reveal.hire'); if (!el || !el.classList.contains('landed')) return; el.classList.add('signed'); if (navigator.vibrate) navigator.vibrate(40);
   setTimeout(() => { el.remove(); if (inWalls()) setTimeout(() => rulesShow(false), 400); }, 900); },
   contract: () => { const m = document.querySelector('.modal'); if (m) m.remove(); reveal(isPlebe() ? null : S.st.me.h, 30, true); },
+  champ: d => act('village', { p_action: 'champion', p_arg: { player: d.id } }, () => { VG.pick = false; return 'Ton champion est choisi'; }),
+  champmore: () => { VG.pick = true; paintCourList(); },
+  vgsheet: () => villageSheet(),
+  vstake: d => { VG.stake = +d.n; paintCourList(); },
+  vbet: d => act('village', { p_action: 'bet', p_arg: { bet: +d.b, opt: +d.o, stake: VG.stake } }, () => 'Ta mise est posée'),
+  vseal: async d => { try { await call('village', { p_action: 'seal', p_arg: { photo: d.id } }); const it = GA.items.find(x => x.id === d.id); if (it) { it.sealed = !it.sealed; it.seals = (+it.seals || 0) + (it.sealed ? 1 : -1); } viewGalerie(); } catch (e) { toast(e.message); } },
   cfopen: () => { const m = document.querySelector('.modal'); if (m) m.remove(); confessOpen(false); },
   cfmore: () => { CF.pick = true; confessPaint(); },
   cfchoose: d => { CF.pick = false; if (!CF.extra.includes(d.p)) CF.extra.push(d.p); confessPaint(); const c = document.querySelector(`#confess .cfcard[data-p="${CSS.escape(d.p)}"] textarea`); if (c) c.focus(); },
@@ -1800,7 +1827,7 @@ Object.assign(ACT, BTACT);
 // Verrou anti double clic : tant qu'une action est en route vers le château, et un court instant après le réaffichage,
 // les autres actions qui changent quelque chose sont ignorées (un second toucher ne tombe plus sur le bouton apparu sous le doigt). La navigation reste libre.
 const LOCKED = new Set(['betpick', 'betnew', 'betclose', 'betwin', 'betvoid', 'login', 'register', 'selfok', 'resume', 'anssave', 'msguess', 'gfsend', 'photoyes', 'photono', 'phsend', 'qzans', 'dfsend', 'duelyes', 'duelno', 'votego', 'vph',
-  'adm', 'admhp', 'hpgive', 'gosadd', 'rumvote', 'rumadm', 'askadd', 'askwa', 'asktel', 'askkeep', 'gmsgsave', 'admrdel', 'admpts', 'admnot', 'admin2', 'leave', 'gosok', 'cfmotus', 'admadd', 'admreset', 'admpin', 'admdel', 'cri', 'criwa', 'anngo', 'pilgo', 'pilfree', 'qron', 'cerset', 'cerstart']);
+  'adm', 'admhp', 'hpgive', 'gosadd', 'rumvote', 'rumadm', 'askadd', 'askwa', 'asktel', 'askkeep', 'gmsgsave', 'admrdel', 'admpts', 'admnot', 'admin2', 'leave', 'gosok', 'cfmotus', 'champ', 'vbet', 'admadd', 'admreset', 'admpin', 'admdel', 'cri', 'criwa', 'anngo', 'pilgo', 'pilfree', 'qron', 'cerset', 'cerstart']);
 const LK = { n: 0, until: 0, timer: 0 };
 function unlock(quick) { LK.n = 0; LK.until = quick ? 0 : performance.now() + 450; clearTimeout(LK.timer); document.body.classList.remove('busy'); document.querySelectorAll('.wait').forEach(x => x.classList.remove('wait')); }
 document.addEventListener('click', e => {
