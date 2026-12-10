@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '40';
+const V = '41';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -407,7 +407,7 @@ async function welcome() {
   const scratch = !!intro && (!store.get('evp_intro') || /[?&]gratter\b/.test(location.search));   // toute première visite : la page à gratter, le film attend derrière
   app.innerHTML = `<div class="hero stage ${intro ? 'full ' + intro : ''}" id="hero"><canvas id="hall"></canvas><div class="herotitle"><h1>EVP</h1><p>${esc(HOOK)}</p></div>${scratch ? scratchHtml() : intro ? `<div class="introtitle"><h1>EVP</h1><p>Le château ouvre ses portes…</p></div>${introBtn(false)}` : ''}</div>
     <div class="sheet ${intro ? 'down' : ''}" id="wsheet">
-      <div id="invite"></div><h3 class="whoq">Qui es-tu ?</h3><p class="mut" id="whohint"></p>
+      <div id="invite"></div>${INV.code ? '<h3 class="whoq">Qui es-tu ?</h3><p class="mut" id="whohint"></p>' : `<div class="butler">${BUTLER}<p id="bub">Quelle joie de vous revoir ! Qui dois-je annoncer ?</p></div>`}
       <div class="cards" id="cards"><p class="mut">Chargement de la liste…</p></div></div>`;
   window.scrollTo(0, 0); window.addEventListener('scroll', hallScroll, { passive: true }); window.addEventListener('resize', aimHall);
   const cards0 = $('#cards');   // survol ou clavier : le portrait visé prend place dans le grand cadre
@@ -423,6 +423,7 @@ async function welcome() {
   catch (e) { if (my === wSeq && $('#cards')) { scratchKill(); endIntro(); $('#cards').innerHTML = `<div class="card" style="grid-column:1/-1">Impossible de joindre le château : ${esc(e.message)}<br><br><button class="btn" data-act="home">Réessayer</button></div>`; } return; }
   if (my !== wSeq || !$('#cards')) return;
   PT.clear();
+  if (!INV.code) list = list.filter(x => x.pris);   // sans lien personnel, on ne peut que se reconnecter : seuls les inscrits ont leur portrait
   const box = $('#cards'); box.textContent = '';   // (replaceChildren manque aux navigateurs d'avant fin 2020 : l'accueil y restait bloqué)
   box.append(...list.map((x, i) => {
     const cv = document.createElement('canvas'); cv.width = 256; cv.height = 340; drawPortrait(cv, x.p, null);
@@ -432,8 +433,9 @@ async function welcome() {
     if (x.pris) { const s = document.createElement('small'); s.textContent = '✓ inscrit'; b.append(s); }
     return b;
   }));
+  if (!INV.code && !$('#noinv')) { const b = document.createElement('button'); b.id = 'noinv'; b.className = 'btn sec sm'; b.dataset.act = 'noinvite'; b.textContent = 'Pas encore inscrit ?'; box.after(b); }
   const nIn = list.filter(x => x.pris).length, wh = $('#whohint');
-  if (wh && nIn) wh.innerHTML = `<b style="color:var(--gold)">${nIn} sur ${list.length}</b> ${nIn > 1 ? 'sont déjà entrés' : 'est déjà entré'} au château.`;
+  if (wh && nIn && INV.code) wh.innerHTML = `<b style="color:var(--gold)">${nIn} sur ${list.length}</b> ${nIn > 1 ? 'sont déjà entrés' : 'est déjà entré'} au château.`;
   inviteBanner(my);
   // les vraies têtes des inscrits
   rpc('portraits', {}, 30000).then(l => {
@@ -555,10 +557,14 @@ function reveal(house, depart, again) {
     let i = 0, delay = 80; const tick = () => { const x = HOUSES[i % 4]; em.innerHTML = x.e; el.style.setProperty('--hc', x.c); i++; delay *= 1.12; if (delay < 430 || (i - 1) % 4 !== house) T.push(setTimeout(tick, Math.min(delay, 430))); else land(); }; tick();
   }, 1300 + L.length * 1050 + 500));
 }
+// Le majordome : il accueille ceux qui arrivent sans lien personnel. On ne s'inscrit pas par lui, on se fait seulement annoncer.
+const BUTLER = '<svg class="butl" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="24" r="14" fill="#e9c9a8"/><path d="M18 21c1-10 8-14 14-14s13 4 14 14c-4-5-9-7-14-7s-10 2-14 7z" fill="#2a2320"/><circle cx="27" cy="25" r="1.6" fill="#2a2320"/><circle cx="37" cy="25" r="1.6" fill="#2a2320"/><path d="M25 31c2 1.6 4 2.2 7 2.2s5-.6 7-2.2c-1 3-4 4.4-7 4.400s-6-1.400-7-4.400z" fill="#2a2320"/><path d="M8 64c0-14 10-22 24-22s24 8 24 22z" fill="#1d1a22"/><path d="M26 42l6 9 6-9z" fill="#f3ecdc"/><path d="M24 44l8 4-8 4zM40 44l-8 4 8 4z" fill="#8f2331"/></svg>';
+
 // ----------------------------------------------------------------- le confessionnal
 // Chacun glisse des billets sur les joueurs : les commandes du château d'abord, puis qui il veut (trois au plus).
 // Un billet commence par un verbe, parce qu'il servira tel quel : « Quelqu'un, ici, a déjà… ». Rien ne sort sans l'accord d'un admin.
 const CF = { d: null, extra: [], pick: false, first: false, after: null, busy: false };
+const CF_EX = ['a déjà dormi dans une baignoire d\'hôtel…', 'a raté trois fois son permis…', 'collectionne en secret les sachets de sucre…', 'a déjà été figurant dans un clip…', 'connaît par cœur une chorégraphie des 2Be3…'];
 const cfFace = n => { const p = S.st && (S.st.players.find(x => x.p === n) || (S.st.village || []).find(x => x.p === n)); return p && pic(p.id) ? `<img src="${pic(p.id)}" alt="">` : `<span class="cfini">${esc(n.slice(0, 1))}</span>`; };
 async function confessOpen(first) {
   CF.first = !!first; CF.extra = []; CF.pick = false;
@@ -570,10 +576,11 @@ function confessPaint() {
   const el = $('#confess'), d = CF.d; if (!el || !d) return;
   const done = new Set(d.done || []), open = (d.orders || []).filter(o => o.st !== 'done' && o.st !== 'none' && !done.has(o.p));
   const todo = open.map(o => ({ p: o.p, id: o.id })).concat(CF.extra.filter(n => !done.has(n) && !open.some(o => o.p === n)).map(n => ({ p: n })));
-  const card = t => `<div class="cfcard" data-p="${esc(t.p)}"><div class="cfwho">${cfFace(t.p)}<b>${esc(t.p)}</b></div><label><span>Quelqu'un, ici,</span><textarea maxlength="140" rows="2" placeholder="a déjà…"></textarea></label>
+  const card = t => `<div class="cfcard" data-p="${esc(t.p)}"><div class="cfwho">${cfFace(t.p)}<b>${esc(t.p)}</b></div><label><span>Quelqu'un, ici,</span><textarea maxlength="140" rows="2" placeholder="${CF_EX[(t.p.length + (t.p.charCodeAt(0) || 0)) % CF_EX.length]}"></textarea></label>
     <div class="row"><button class="btn sm" data-act="cfsend" data-p="${esc(t.p)}">Glisser le billet</button>${t.id ? `<button class="btn sm sec" style="flex:0 0 auto" data-act="cfmotus" data-id="${+t.id}">Motus</button>` : ''}</div></div>`;
   const left = (d.subjects || []).filter(n => !todo.some(t => t.p === n));
   el.innerHTML = `<div class="cfgrille"></div><div class="cfin"><h2>Le confessionnal</h2>
+    <p class="cfwhy">Ce que tu glisses ici deviendra une rumeur : tout le château votera pour deviner de qui il s'agit. Une anecdote drôle, une habitude inavouable, un exploit oublié… Plus c'est insolite, plus ce sera dur à trouver. Ton nom ne sortira jamais.</p>
     ${[...done].map(n => `<div class="cfcard done"><div class="cfwho">${cfFace(n)}<b>${esc(n)}</b><i>✓</i></div></div>`).join('')}${todo.map(card).join('')}
     ${CF.pick ? `<div class="cfpick">${left.map(n => `<button class="cfp" data-act="cfchoose" data-p="${esc(n)}">${cfFace(n)}<span>${esc(n)}</span></button>`).join('')}</div>` : (+d.free > CF.extra.filter(n => !done.has(n)).length && left.length ? '<button class="btn sec" data-act="cfmore">Un autre ?</button>' : '')}
     <button class="btn" data-act="cfdone" ${CF.first && !done.size ? 'disabled' : ''}>${CF.first ? 'Continuer' : 'Fermer'}</button></div>`;
@@ -1762,6 +1769,7 @@ const ACT = {
   vstake: d => { VG.stake = +d.n; paintCourList(); },
   vbet: d => act('village', { p_action: 'bet', p_arg: { bet: +d.b, opt: +d.o, stake: VG.stake } }, () => 'Ta mise est posée'),
   vseal: async d => { try { await call('village', { p_action: 'seal', p_arg: { photo: d.id } }); const it = GA.items.find(x => x.id === d.id); if (it) { it.sealed = !it.sealed; it.seals = (+it.seals || 0) + (it.sealed ? 1 : -1); } viewGalerie(); } catch (e) { toast(e.message); } },
+  noinvite: () => { const b = $('#bub'); if (b) { b.textContent = 'Désolé, on n\'entre pas au château sans invitation. Veuillez contacter votre hôte.'; b.classList.add('no'); b.scrollIntoView({ block: 'center', behavior: 'smooth' }); } },
   cfopen: () => { const m = document.querySelector('.modal'); if (m) m.remove(); confessOpen(false); },
   cfmore: () => { CF.pick = true; confessPaint(); },
   cfchoose: d => { CF.pick = false; if (!CF.extra.includes(d.p)) CF.extra.push(d.p); confessPaint(); const c = document.querySelector(`#confess .cfcard[data-p="${CSS.escape(d.p)}"] textarea`); if (c) c.focus(); },

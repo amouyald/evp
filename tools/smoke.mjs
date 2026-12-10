@@ -11,6 +11,11 @@ const site = await serve(ROOT), URL0 = site.url;
 
 // ----------------------------------------------------------------- les vérifications
 const out = []; let fails = 0;
+// Aucun bouton, lien ou champ visible ne doit dépasser de l'écran (sauf dans une bande qui défile exprès).
+const spill = pg => pg.evaluate(() => { const W = innerWidth, bad = [];
+  for (const el of document.querySelectorAll('button, a.btn, input, select, textarea, .btn')) { const r = el.getBoundingClientRect(); if (!r.width || !r.height || el.closest('.admnav, [hidden]')) continue; const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.display === 'none') continue;
+    if (r.left < -1 || r.right > W + 1) bad.push((el.dataset.act || el.id || el.className || el.tagName) + ' ' + Math.round(r.left) + '→' + Math.round(r.right)); }
+  return bad.slice(0, 5); });
 const ok = (name, cond, extra = '') => { if (!cond) fails++; out.push((cond ? 'OK   ' : 'ÉCHEC ') + name + (extra ? ' : ' + extra : '')); };
 const browser = await launch();
 const t0 = Date.now();
@@ -35,7 +40,7 @@ try {
     await p.click('#enter'); await p.waitForSelector('.introskip', { timeout: 8000 }).catch(() => {});
     ok('première visite : « Entrer dans le château » lance le film de l\'entrée', await p.locator('.introskip').count() === 1 && await p.evaluate(() => !!window.__evp && document.documentElement.classList.contains('intro')));
     await p.click('.introskip'); await p.waitForFunction(() => !document.documentElement.classList.contains('intro'), null, { timeout: 8000 }).catch(() => {});
-    ok('première visite : après le film, un portrait par invité', await p.locator('.pcard').count() === N && await p.locator('#scratch').count() === 0 && await p.evaluate(() => localStorage.getItem('evp_intro') === '1'));
+    ok('première visite : après le film, les portraits des inscrits', await p.locator('.pcard').count() === 5 && await p.locator('#scratch').count() === 0 && await p.evaluate(() => localStorage.getItem('evp_intro') === '1'));
     ok('première visite : aucune erreur, aucun appel inconnu', !errs.length && !db.unknown.length, errs.concat(db.unknown).join(' | '));
     await ctx.close();
   }
@@ -58,7 +63,7 @@ try {
     const ctx3 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), r = await ctx3.newPage(); await attach(r, db, { admin: false }, []); await r.route('**/scenes.js*', x => x.abort());
     await r.goto(URL0); await r.waitForSelector('#scratch', { timeout: 20000 }); await r.waitForSelector('.pcard', { state: 'attached', timeout: 20000 }).catch(() => {});
     await r.evaluate(() => document.querySelector('#enter').click()); await r.waitForFunction(() => !document.documentElement.classList.contains('intro'), null, { timeout: 8000 }).catch(() => {}); await r.waitForTimeout(1000);
-    ok('page à gratter : sans 3D, « Entrer dans le château » mène à la liste des portraits', await r.locator('.pcard').count() === 8 && await r.locator('#scratch').count() === 0 && !(await r.evaluate(() => document.documentElement.classList.contains('intro'))));
+    ok('page à gratter : sans 3D, « Entrer dans le château » mène à la liste des portraits', await r.locator('.pcard').count() === 5 && await r.locator('#scratch').count() === 0 && !(await r.evaluate(() => document.documentElement.classList.contains('intro'))));
     await ctx3.close();
     // déjà inscrit : ?gratter permet de revoir la page d'arrivée
     const ctx4 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), u = await ctx4.newPage(); await ctx4.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111111'); localStorage.setItem('evp_rules', '1'); localStorage.setItem('evp_intro', '1'); });
@@ -71,15 +76,15 @@ try {
   {
     const errs = [], db = makeDb(N), ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' }), p = await ctx.newPage();
     await attach(p, db, { admin: false }, errs); await p.goto(URL0); await p.waitForSelector('.pcard', { timeout: 20000 });
-    ok('accueil : un portrait par invité', await p.locator('.pcard').count() === N, (await p.locator('.pcard').count()) + ' sur ' + N);
-    ok('accueil : les inscrits sont marqués', await p.locator('.pcard small').count() === 5);
-    await p.locator('.pcard:not(:has(small))').first().click(); await p.waitForTimeout(600);
-    ok('accueil : sans lien personnel, un portrait libre ne permet pas de s\'inscrire', await p.locator('#pin').count() === 0 && /lien personnel/.test(await p.locator('#toast').innerText().catch(() => '')));
+    ok('accueil sans lien : le majordome, et seulement les portraits des inscrits', await p.locator('.pcard').count() === 5 && await p.locator('.pcard small').count() === 5 && /Qui dois-je annoncer/.test(await p.locator('#bub').innerText()), (await p.locator('.pcard').count()) + ' portraits');
+    await p.evaluate(() => document.querySelector('#noinv').click()); await p.waitForTimeout(300);
+    ok('accueil sans lien : « Pas encore inscrit ? », le majordome renvoie vers l\'hôte', /sans invitation/.test(await p.locator('#bub').innerText()) && await p.locator('#pin').count() === 0);
     await p.locator('.pcard:has(small)').first().click(); await p.waitForSelector('#pin', { timeout: 5000 }).catch(() => {});
     ok('accueil : le portrait d\'un inscrit demande son code', await p.locator('#pin').count() === 1 && /Re-bonjour/.test(await p.locator('#app').innerText()));
     { const dbk = makeDb(N); dbk.inv = dbk.players[6]; const ck = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' }), k = await ck.newPage(), ek = [];
       await ck.addInitScript(() => { localStorage.setItem('evp_intro', '1'); });
       await attach(k, dbk, { admin: false }, ek); await k.goto(URL0 + '#k=abcdef0123'); await k.waitForSelector('#invite .btn', { timeout: 20000 }).catch(() => {});
+      ok('lien personnel : tous les portraits sont là', await k.locator('.pcard').count() === N);
       ok('lien personnel : l\'invité est salué par son prénom', new RegExp('Bonjour ' + dbk.players[6].p).test(await k.locator('#invite').innerText().catch(() => '')));
       await k.evaluate(() => [...document.querySelectorAll('.pcard')].filter(b => !b.querySelector('small'))[3].click()); await k.waitForTimeout(500); const other = await k.locator('#pin').count();
       await k.evaluate(() => document.querySelector('#invite .btn').click()); await k.waitForSelector('#pin', { timeout: 5000 }).catch(() => {});
@@ -129,7 +134,8 @@ try {
     ok('galerie : les photos validées', await p.locator('#view figure').count() === 3);
     await tab('admin'); await p.waitForSelector('#admroot', { timeout: 8000 }).catch(() => {});
     ok('admin : cinq sous-onglets, « En direct » ouvert d\'abord', await p.locator('.admnav button').count() === 5 && await p.locator('.admnav button.on').innerText().then(t => /En direct/.test(t)) && await p.locator('#hpreason').count() === 1 && await p.locator('#asks').count() === 0);
-    const seen = []; for (const k of ['gossip', 'setup', 'players', 'final']) { await p.click(`.admnav [data-s="${k}"]`); seen.push((await p.locator('#admroot h3').allInnerTexts()).join(' | ')); }
+    const seen = [], spa = await spill(p); for (const k of ['gossip', 'setup', 'players', 'final']) { await p.click(`.admnav [data-s="${k}"]`); seen.push((await p.locator('#admroot h3').allInnerTexts()).join(' | ')); spa.push(...(await spill(p)).map(x => k + ' : ' + x)); }
+    ok('admin, écran étroit : aucun bouton ne dépasse dans les cinq sous-onglets', !spa.length, spa.join(' | '));
     ok('admin : chaque sous-onglet a ses cartes (récolte, liens, joueurs, cérémonie)', /Récolte/.test(seen[0]) && /Liens personnels/.test(seen[1]) && /Parchemins/.test(seen[1]) && seen[2].includes(`Joueurs (${N})`) && /Santé/.test(seen[2]) && /Cérémonie/.test(seen[3]), seen.map(x => x.split(' | ').length).join(' + ') + ' cartes');
     await p.click('.admnav [data-s="players"]'); await p.locator('details.pl summary').first().click(); await p.locator('details.pl [data-act="admin2"]').first().click(); await p.waitForTimeout(500);
     ok('admin : sortir un joueur des murs', (db.pres || []).some(a => a.p_action === 'set' && a.p_arg.in === false));
@@ -242,6 +248,7 @@ try {
       const dp = makeDb(8), cp = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), pp = await cp.newPage(), ep = []; dp.out = true; dp.role = 'plebe';
       await cp.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111118'); });
       await attach(pp, dp, { admin: false }, ep); await pp.goto(URL0 + '#pont=abcdef0123'); await pp.waitForSelector('#tabs button', { timeout: 20000 }); await pp.waitForTimeout(1500);
+      ok('village, écran étroit : aucun bouton ne dépasse', !(await spill(pp)).length, (await spill(pp)).join(' | '));
       ok('plèbe : ses deniers en tête, le choix du champion', /12\s*deniers/.test(await pp.locator('#top').innerText()) && await pp.locator('.vg [data-act="champ"]').count() >= 5);
       await pp.locator('.vg [data-act="champ"]').nth(2).click(); await pp.waitForTimeout(700);
       ok('plèbe : le champion est choisi, un seul changement reste proposé', (dp.vil || []).some(a => a.p_action === 'champion' && !!a.p_arg.player) && await pp.locator('.vg [data-act="champmore"]').count() === 1 && await pp.locator('.vg [data-act="champ"]').count() === 0);
@@ -254,6 +261,7 @@ try {
       const dc = makeDb(8), cc = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), c = await cc.newPage(), ec = []; dc.billets = 0;
       await cc.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111119'); localStorage.setItem('evp_rules', '1'); });
       await attach(c, dc, { admin: false }, ec); await c.goto(URL0); await c.waitForSelector('#confess .cfcard', { timeout: 20000 }).catch(() => {});
+      ok('confessionnal : l\'enjeu est expliqué, rien ne dépasse', /deviendra une rumeur/.test(await c.locator('.cfwhy').innerText().catch(() => '')) && !(await spill(c)).length, (await spill(c)).join(' | '));
       ok('confessionnal : il s\'ouvre tout seul, avec la commande du château, et « Continuer » attend un billet', await c.locator('#confess .cfcard').count() === 1 && await c.locator('[data-act="cfdone"]').isDisabled() && await c.locator('[data-act="cfmotus"]').count() === 1 && /Quelqu.un, ici,/.test(await c.locator('#confess .cfcard').innerText()));
       await c.fill('#confess textarea', 'a déjà dormi dans une baignoire.'); await c.click('[data-act="cfsend"]'); await c.waitForSelector('#confess .cfcard.done', { timeout: 5000 }).catch(() => {});
       ok('confessionnal : le billet part, la commande est cochée', (dc.cf || []).some(a => a.p_action === 'send' && a.p_arg.subject === dc.players[3].p && /baignoire/.test(a.p_arg.txt)) && await c.locator('#confess .cfcard.done').count() === 1 && !(await c.locator('[data-act="cfdone"]').isDisabled()));
@@ -263,7 +271,10 @@ try {
     { // l'embauche : le contrat, le sceau, la signature
       const dh = makeDb(8), ch = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), hp = await ch.newPage(), eh = [];
       await ch.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111120'); localStorage.setItem('evp_rules', '1'); });
-      await attach(hp, dh, { admin: false }, eh); await hp.goto(URL0); await hp.waitForSelector('#tabs button', { timeout: 20000 }); await hp.click('#top'); await hp.click('[data-act="contract"]'); await hp.waitForSelector('.reveal.hire.landed', { timeout: 5000 }).catch(() => {});
+      await attach(hp, dh, { admin: false }, eh); await hp.goto(URL0); await hp.waitForSelector('#tabs button', { timeout: 20000 });
+      const sp = []; for (const t of ['cour', 'photo', 'quiz', 'defi', 'galerie']) { await hp.click(`#tabs button[data-t="${t}"]`); await hp.waitForTimeout(500); sp.push(...(await spill(hp)).map(x => t + ' : ' + x)); }
+      await hp.click('#tabs button[data-t="cour"]'); await hp.click('#top'); await hp.waitForSelector('#account'); sp.push(...(await spill(hp)).map(x => 'fiche : ' + x));
+      ok('écran étroit (390 px) : aucun bouton ne dépasse, dans les cinq onglets et dans sa fiche', !sp.length, sp.join(' | ')); await hp.locator('.modal > button.btn.sec').last().click().catch(() => {}); await hp.click('#top'); await hp.click('[data-act="contract"]'); await hp.waitForSelector('.reveal.hire.landed', { timeout: 5000 }).catch(() => {});
       const txt = (await hp.locator('.contrat').innerText().catch(() => '')).replace(/\u00a0/g, ' ');
       ok('embauche : contrat à son nom, poste tiré de ses réponses, corporation scellée', /Contrat à durée indéterminée/.test(txt) && txt.includes(dh.players[0].p) && /Poste : /.test(txt) && /Corp\./.test(txt) && await hp.locator('.hseal').count() === 1, JSON.stringify([/Contrat à durée indéterminée/.test(txt), txt.includes(dh.players[0].p), /Poste : /.test(txt), /Corp\\./.test(txt), txt.slice(0, 40)]));
       await hp.locator('.hseal').dispatchEvent('pointerdown'); await hp.waitForTimeout(500); const still = await hp.locator('.reveal.hire').count(); await hp.waitForTimeout(1900);
