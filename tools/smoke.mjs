@@ -37,10 +37,9 @@ try {
     await p.waitForSelector('#enter.ready', { timeout: 4000 }).catch(() => {});
     ok('première visite : le bouton dégagé, le reste de la page s\'efface', await p.locator('#enter.ready').count() === 1);
     await p.waitForFunction(() => document.querySelector('#hero.on'), null, { timeout: 45000 }).catch(() => {});
-    await p.click('#enter'); await p.waitForSelector('.introskip', { timeout: 8000 }).catch(() => {});
-    ok('première visite : « Entrer dans le château » lance le film de l\'entrée', await p.locator('.introskip').count() === 1 && await p.evaluate(() => !!window.__evp && document.documentElement.classList.contains('intro')));
-    await p.click('.introskip'); await p.waitForFunction(() => !document.documentElement.classList.contains('intro'), null, { timeout: 8000 }).catch(() => {});
-    ok('première visite : après le film, les portraits des inscrits', await p.locator('.pcard').count() === 5 && await p.locator('#scratch').count() === 0 && await p.evaluate(() => localStorage.getItem('evp_intro') === '1'));
+    await p.click('#enter'); await p.waitForSelector('#gate.on', { timeout: 15000 }).catch(() => {});
+    const gs = await p.evaluate(() => { const h = window.__evp && window.__evp.hall; return h && h.state ? h.state() : null; }).catch(() => null);
+    ok('première visite : « Entrer dans le château » remonte l\'allée et s\'arrête devant la porte fermée', await p.locator('#gate.on [data-act="gatein"]').count() === 1 && /Qui dois-je annoncer/.test(await p.locator('#bub').innerText()) && await p.locator('#scratch').count() === 0 && (!gs || gs.gate === true), JSON.stringify(gs && { gate: gs.gate, t: gs.t }));
     ok('première visite : aucune erreur, aucun appel inconnu', !errs.length && !db.unknown.length, errs.concat(db.unknown).join(' | '));
     await ctx.close();
   }
@@ -61,9 +60,9 @@ try {
     await ctx2.close();
     // sans 3D (module introuvable) : le bouton mène quand même à la liste des portraits
     const ctx3 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), r = await ctx3.newPage(); await attach(r, db, { admin: false }, []); await r.route('**/scenes.js*', x => x.abort());
-    await r.goto(URL0); await r.waitForSelector('#scratch', { timeout: 20000 }); await r.waitForSelector('.pcard', { state: 'attached', timeout: 20000 }).catch(() => {});
-    await r.evaluate(() => document.querySelector('#enter').click()); await r.waitForFunction(() => !document.documentElement.classList.contains('intro'), null, { timeout: 8000 }).catch(() => {}); await r.waitForTimeout(1000);
-    ok('page à gratter : sans 3D, « Entrer dans le château » mène à la liste des portraits', await r.locator('.pcard').count() === 5 && await r.locator('#scratch').count() === 0 && !(await r.evaluate(() => document.documentElement.classList.contains('intro'))));
+    await r.goto(URL0); await r.waitForSelector('#scratch', { timeout: 20000 }); await r.waitForTimeout(1500);
+    await r.evaluate(() => document.querySelector('#enter').click()); await r.waitForSelector('#gate.on', { timeout: 12000 }).catch(() => {}); await r.waitForTimeout(1500);
+    ok('page à gratter : sans 3D, « Entrer dans le château » mène quand même au majordome', await r.locator('#gate.on [data-act="gatein"]').count() === 1 && await r.locator('#scratch').count() === 0, (await r.locator('#gate.on').count()) + ' porte, ' + (await r.locator('#scratch').count()) + ' page à gratter');
     await ctx3.close();
     // déjà inscrit : ?gratter permet de revoir la page d'arrivée
     const ctx4 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), u = await ctx4.newPage(); await ctx4.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111111'); localStorage.setItem('evp_rules', '1'); localStorage.setItem('evp_intro', '1'); });
@@ -75,20 +74,22 @@ try {
   // 1. L'accueil, sans être connecté
   {
     const errs = [], db = makeDb(N), ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' }), p = await ctx.newPage();
-    await attach(p, db, { admin: false }, errs); await p.goto(URL0); await p.waitForSelector('.pcard', { timeout: 20000 });
-    ok('accueil sans lien : le majordome, et seulement les portraits des inscrits', await p.locator('.pcard').count() === 5 && await p.locator('.pcard small').count() === 5 && /Qui dois-je annoncer/.test(await p.locator('#bub').innerText()), (await p.locator('.pcard').count()) + ' portraits');
-    await p.evaluate(() => document.querySelector('#noinv').click()); await p.waitForTimeout(300);
-    ok('accueil sans lien : « Pas encore inscrit ? », le majordome renvoie vers l\'hôte', /sans invitation/.test(await p.locator('#bub').innerText()) && await p.locator('#pin').count() === 0);
-    await p.locator('.pcard:has(small)').first().click(); await p.waitForSelector('#pin', { timeout: 5000 }).catch(() => {});
-    ok('accueil : le portrait d\'un inscrit demande son code', await p.locator('#pin').count() === 1 && /Re-bonjour/.test(await p.locator('#app').innerText()));
+    await attach(p, db, { admin: false }, errs); await p.goto(URL0); await p.waitForSelector('#gate.on', { timeout: 20000 });
+    ok('porte, sans lien : le majordome demande qui annoncer, aucun portrait, aucune liste d\'invités', await p.locator('[data-act="gatein"]').count() === 1 && await p.locator('.pcard').count() === 0 && await p.locator('#tabs').count() === 0);
+    await p.click('[data-act="gateno"]'); await p.waitForTimeout(200);
+    ok('porte, sans lien : « Pas encore » : on n\'entre pas sans invitation, rien d\'autre à faire que revenir', /sans invitation/.test(await p.locator('#bub').innerText()) && await p.locator('#gate .gbody button').count() === 1 && await p.locator('#gpin').count() === 0);
+    await p.click('[data-act="gateback"]'); await p.click('[data-act="gatein"]'); await p.waitForTimeout(200); const nNames = await p.locator('[data-act="gatewho"]').count();
+    await p.locator('[data-act="gatewho"]').first().click(); await p.fill('#gpin', '0000'); await p.waitForTimeout(500);
+    ok('porte, déjà inscrit : seuls les inscrits sont proposés, un mauvais badge laisse la porte fermée', nNames === 5 && /pas le bon badge/.test(await p.locator('#bub').innerText()) && await p.locator('#tabs').count() === 0 && (db.log || []).length === 1);
+    await p.fill('#gpin', '1234'); await p.waitForSelector('#tabs button', { timeout: 20000 }).catch(() => {});
+    ok('porte, déjà inscrit : le bon badge ouvre, on arrive dans le jeu', await p.locator('#tabs button').count() >= 2);
     { const dbk = makeDb(N); dbk.inv = dbk.players[6]; const ck = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' }), k = await ck.newPage(), ek = [];
       await ck.addInitScript(() => { localStorage.setItem('evp_intro', '1'); });
-      await attach(k, dbk, { admin: false }, ek); await k.goto(URL0 + '#k=abcdef0123'); await k.waitForSelector('#invite .btn', { timeout: 20000 }).catch(() => {});
-      ok('lien personnel : tous les portraits sont là', await k.locator('.pcard').count() === N);
-      ok('lien personnel : l\'invité est salué par son prénom', new RegExp('Bonjour ' + dbk.players[6].p).test(await k.locator('#invite').innerText().catch(() => '')));
-      await k.evaluate(() => [...document.querySelectorAll('.pcard')].filter(b => !b.querySelector('small'))[3].click()); await k.waitForTimeout(500); const other = await k.locator('#pin').count();
-      await k.evaluate(() => document.querySelector('#invite .btn').click()); await k.waitForSelector('#pin', { timeout: 5000 }).catch(() => {});
-      ok('lien personnel : il n\'ouvre que son propre portrait', other === 0 && /Bienvenue/.test(await k.locator('#app').innerText()) && !ek.length, ek.join(' | ')); await ck.close(); }
+      await attach(k, dbk, { admin: false }, ek); await k.goto(URL0 + '#k=abcdef0123'); await k.waitForSelector('#gate.on [data-act="gateyes"]', { timeout: 20000 }).catch(() => {});
+      ok('lien personnel : le majordome l\'attendait et demande confirmation', new RegExp('Vous devez être ' + dbk.players[6].p).test(await k.locator('#bub').innerText().catch(() => '')) && await k.locator('[data-act="gatein"]').count() === 0);
+      await k.click('[data-act="gatenotme"]'); await k.waitForTimeout(200); const notme = /pas pour vous/.test(await k.locator('#bub').innerText()) && await k.locator('#gate .gbody button').count() === 0;
+      await k.reload(); await k.waitForSelector('[data-act="gateyes"]', { timeout: 20000 }).catch(() => {}); await k.click('[data-act="gateyes"]'); await k.waitForSelector('#pin', { timeout: 20000 }).catch(() => {});
+      ok('lien personnel : « Non » ferme la porte, « Oui » mène au choix du code', notme && /Bienvenue/.test(await k.locator('#app').innerText()) && !ek.length, ek.join(' | ')); await ck.close(); }
     ok('accueil : aucune erreur, aucun appel inconnu', !errs.length && !db.unknown.length, errs.concat(db.unknown).join(' | '));
     await ctx.close();
   }

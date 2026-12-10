@@ -48,6 +48,7 @@ function rpcFor(db, { admin }) {
     roster_list: () => P.map((x, i) => ({ p: x.p, pris: i < 5 })),
     portraits: () => P.slice(0, 5).map(x => ({ p: x.p, h: x.h, img: JPEG })),
     selfies: () => P.map(x => ({ id: x.id, v: 1, img: JPEG })),
+    login: a => { (db.log = db.log || []).push(a); return a.p_pin === '1234' ? { token: '11111111-1111-4111-8111-111111111198' } : { err: 'Code faux' }; },
     invite: () => ({ p: (db.inv || me).p, pris: false }), register2: a => { (db.reg = db.reg || []).push(a); return { token: '11111111-1111-4111-8111-111111111199', house: 1, depart: 30 }; },
     photo_thumb: () => { db.photoThumbCalls++; return { thumb: JPEG }; },
     gallery: a => (a.p_offset ? [] : [0, 1, 2].map(k => ({ id: uid(700 + k), thumb: JPEG, at: iso(-k * 60000), orion: k === 0, members: [{ id: P[k + 1].id, g: 10 }, { id: P[k + 2].id, g: 10 }, { id: P[k + 3].id, g: 10 }] }))),

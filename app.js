@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '41';
+const V = '42';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -250,27 +250,14 @@ function bigShow(name) {
   hall.big();
 }
 // Toucher le grand cadre : la feuille monte et les portraits se signalent.
-function bigTap() {
-  const sh = $('#wsheet'), c = $('#cards'); if (!sh || !c || IN.on) return;
-  window.scrollTo({ top: Math.max(0, sh.offsetTop - innerHeight * 0.22), behavior: 'smooth' }); c.classList.remove('nudge'); void c.offsetWidth; c.classList.add('nudge');
-}
 function introOff() { IN.on = false; clearTimeout(IN.timer); clearTimeout(IN.t); document.documentElement.classList.remove('intro'); }
 function hallScroll() { if (hall && hall.pause) hall.pause(window.scrollY > innerHeight * 0.62); }   // scène cachée par la feuille : on ne la dessine plus
-function endIntro() {
-  if (!IN.on) return; introOff(); store.set('evp_intro', '1');
-  const h = $('#hero'), sh = $('#wsheet'); if (!h || !sh) return;
-  h.querySelectorAll('.introtitle').forEach(x => x.remove()); setIntroBtn(true);   // « Passer » devient « revoir »
-  h.classList.remove('full'); sh.classList.remove('down'); if (hall && hall.skip) hall.skip(); aimHall();
-}
+function endIntro() { introOff(); store.set('evp_intro', '1'); gateShow(wSeq); }
 // Revoir l'entrée : la feuille redescend, le film complet repasse, puis elle remonte.
 function replayIntro() {
   const h = $('#hero'), sh = $('#wsheet'); if (!hall || !hall.replay || IN.on || !h || !sh) return;
   window.scrollTo(0, 0); IN.on = true; IN.mode = 'intro'; document.documentElement.classList.add('intro');
   h.classList.add('full'); sh.classList.add('down'); setIntroBtn(false); bigShow(null); hall.shift(0); hall.replay();
-}
-function introArrive(my) {
-  if (my !== wSeq || !IN.on) return;
-  IN.timer = setTimeout(endIntro, 700);   // un temps d'arrêt devant le grand cadre, puis la feuille monte
 }
 // ----------------------------------------------------------------- la page à gratter
 // Première visite : une page d'allure toute simple, qui a l'air de défiler. Dès qu'on essaie, elle se gratte comme un ticket et laisse voir le château,
@@ -400,77 +387,68 @@ function scratchMount() {
   document.addEventListener('keydown', SC.key);
   clearInterval(SC.idle); SC.idle = setInterval(() => { if (!SC.on || SC.done) return clearInterval(SC.idle); if (!document.hidden && performance.now() - SC.at > 15000) { SC.at = performance.now() - 11000; scratchSelf(); } }, 500);
 }
+// L'arrivée au château, pour tout le monde : on remonte l'allée et on s'arrête devant la grande porte, fermée. Le majordome demande qui il doit annoncer.
+// Avec un lien personnel, il vous attendait : une confirmation (ou votre badge si vous êtes déjà inscrit) et la porte s'ouvre.
+// Sans lien, on ne peut que se faire reconnaître (prénom d'un inscrit et badge) ; sinon on reste dehors.
+// La porte ouverte, on monte l'escalier des portraits ; en haut, fondu vers la suite : la cour pour un inscrit, l'accueil pour un nouveau.
+const GT = { step: '', name: '', list: [], say: '', token: null, busy: false, next: null };
+function gatePaint() {
+  const el = $('#gate'); if (!el) return;
+  const b = (act, label, sec, extra = '') => `<button class="btn ${sec ? 'sec' : ''}" data-act="${act}" ${extra}>${label}</button>`;
+  let body = '';
+  if (GT.step === 'ask') body = b('gatein', 'Je suis déjà inscrit') + b('gateno', 'Pas encore', true);
+  else if (GT.step === 'pick') body = `<div class="gnames">${GT.list.map(n => `<button class="chip pick" data-act="gatewho" data-p="${esc(n)}">${esc(n)}</button>`).join('')}</div>` + b('gateback', 'Retour', true);
+  else if (GT.step === 'pin') body = `<input class="pin" id="gpin" type="tel" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="Code à 4 chiffres">` + b('gateback', 'Ce n\'est pas moi', true);
+  else if (GT.step === 'confirm') body = b('gateyes', 'Oui, c\'est moi') + b('gatenotme', 'Non', true);
+  else if (GT.step === 'no') body = INV.code ? '' : b('gateback', 'Retour', true);
+  el.innerHTML = GT.step ? `<div class="butler">${BUTLER}<p id="bub">${esc(GT.say)}</p></div><div class="gbody">${body}</div>` : '';
+  el.classList.toggle('on', !!GT.step && GT.step !== 'go');
+  const i = $('#gpin'); if (i) { i.addEventListener('input', () => { if (/^\d{4}$/.test(i.value)) ACT.gatepin(); }); setTimeout(() => i.focus(), 60); }
+}
+function gateShow(my) {   // la caméra est devant la porte (ou il n'y a pas de 3D) : le majordome prend la parole
+  if (my !== wSeq || !$('#gate') || GT.step) return;
+  const t = $('.introtitle'); if (t) t.classList.add('out');
+  if (INV.code && INV.p) { GT.name = INV.p; if (INV.pris) { GT.step = 'pin'; GT.say = `Bon retour, ${INV.p}. Votre badge, je vous prie ?`; } else { GT.step = 'confirm'; GT.say = `Bonsoir. Vous devez être ${INV.p} : la direction vous attendait. C'est bien vous ?`; } }
+  else { GT.step = 'ask'; GT.say = 'Bonsoir. Le château ne reçoit que sur invitation. Qui dois-je annoncer ?'; }
+  gatePaint();
+}
+function gateOpen(next) {   // « Si vous voulez bien me suivre » : la porte s'ouvre, on entre ; en haut de l'escalier, next()
+  GT.next = next; GT.step = 'go'; GT.say = 'Parfait. Si vous voulez bien me suivre.'; gatePaint(); const el = $('#gate'); if (el) { el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 1500); }
+  store.set('evp_intro', '1');
+  if (hall && hall.open && IN.ready) { hall.open(); const h = $('#hero'); if (h && !$('.introskip')) h.insertAdjacentHTML('beforeend', '<button class="introskip" data-act="gateskip">Passer ›</button>'); setTimeout(() => { if (GT.next) gateArrive(wSeq); }, 12000); }
+  else gateArrive(wSeq);
+}
+function gateArrive(my) {   // en haut de l'escalier : un temps devant le grand cadre, fondu, et la suite
+  if (my !== wSeq || !GT.next) return; const f = GT.next; GT.next = null; const h = $('#hero');
+  if (h && hall) { h.classList.add('fadeout'); setTimeout(f, 750); } else f();
+}
 async function welcome() {
   stopHall(); const my = ++wSeq;
-  const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const intro = !IN.seen && !calm && !lowData() ? 'intro' : null; IN.seen = true; IN.ready = false;   // l'entrée complète, 10 secondes, à chaque ouverture de la page
-  const scratch = !!intro && (!store.get('evp_intro') || /[?&]gratter\b/.test(location.search));   // toute première visite : la page à gratter, le film attend derrière
-  app.innerHTML = `<div class="hero stage ${intro ? 'full ' + intro : ''}" id="hero"><canvas id="hall"></canvas><div class="herotitle"><h1>EVP</h1><p>${esc(HOOK)}</p></div>${scratch ? scratchHtml() : intro ? `<div class="introtitle"><h1>EVP</h1><p>Le château ouvre ses portes…</p></div>${introBtn(false)}` : ''}</div>
-    <div class="sheet ${intro ? 'down' : ''}" id="wsheet">
-      <div id="invite"></div>${INV.code ? '<h3 class="whoq">Qui es-tu ?</h3><p class="mut" id="whohint"></p>' : `<div class="butler">${BUTLER}<p id="bub">Quelle joie de vous revoir ! Qui dois-je annoncer ?</p></div>`}
-      <div class="cards" id="cards"><p class="mut">Chargement de la liste…</p></div></div>`;
-  window.scrollTo(0, 0); window.addEventListener('scroll', hallScroll, { passive: true }); window.addEventListener('resize', aimHall);
-  const cards0 = $('#cards');   // survol ou clavier : le portrait visé prend place dans le grand cadre
-  cards0.addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const b = e.target.closest && e.target.closest('.pcard'); if (b) bigShow(b.dataset.p); });
-  cards0.addEventListener('pointerleave', () => bigShow(null)); cards0.addEventListener('focusin', e => { const b = e.target.closest && e.target.closest('.pcard'); let kb = true; try { kb = !b || b.matches(':focus-visible'); } catch (er) {} if (b && kb) bigShow(b.dataset.p); }); cards0.addEventListener('focusout', () => bigShow(null));
-  if (intro) {
-    IN.on = true; IN.mode = intro; document.documentElement.classList.add('intro');
-    if (scratch) scratchMount();   // la page se gratte pendant que la 3D se charge derrière
-    else IN.timer = setTimeout(() => { if (my === wSeq && IN.on && !IN.ready) endIntro(); }, 4500);   // la 3D tarde : on n'attend pas, la liste arrive
-  }
-  let list;
-  try { list = await rpc('roster_list'); }
-  catch (e) { if (my === wSeq && $('#cards')) { scratchKill(); endIntro(); $('#cards').innerHTML = `<div class="card" style="grid-column:1/-1">Impossible de joindre le château : ${esc(e.message)}<br><br><button class="btn" data-act="home">Réessayer</button></div>`; } return; }
-  if (my !== wSeq || !$('#cards')) return;
-  PT.clear();
-  if (!INV.code) list = list.filter(x => x.pris);   // sans lien personnel, on ne peut que se reconnecter : seuls les inscrits ont leur portrait
-  const box = $('#cards'); box.textContent = '';   // (replaceChildren manque aux navigateurs d'avant fin 2020 : l'accueil y restait bloqué)
-  box.append(...list.map((x, i) => {
-    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 340; drawPortrait(cv, x.p, null);
-    PT.set(x.p, { cv, pris: !!x.pris, i });
-    const b = document.createElement('button'); b.className = 'pcard'; b.dataset.act = 'who'; b.dataset.p = x.p; b.setAttribute('aria-label', x.p);
-    b.append(cv);   // le prénom est déjà sur la plaque du portrait
-    if (x.pris) { const s = document.createElement('small'); s.textContent = '✓ inscrit'; b.append(s); }
-    return b;
-  }));
-  if (!INV.code && !$('#noinv')) { const b = document.createElement('button'); b.id = 'noinv'; b.className = 'btn sec sm'; b.dataset.act = 'noinvite'; b.textContent = 'Pas encore inscrit ?'; box.after(b); }
-  const nIn = list.filter(x => x.pris).length, wh = $('#whohint');
-  if (wh && nIn && INV.code) wh.innerHTML = `<b style="color:var(--gold)">${nIn} sur ${list.length}</b> ${nIn > 1 ? 'sont déjà entrés' : 'est déjà entré'} au château.`;
-  inviteBanner(my);
-  // les vraies têtes des inscrits
-  rpc('portraits', {}, 30000).then(l => {
-    if (my !== wSeq) return;
-    for (const x of l) { const t = PT.get(x.p); if (t && okImg(x.img)) loadImg(x.img).then(im => { drawPortrait(t.cv, x.p, im); if (hall) hall.touch(x.p); }).catch(() => {}); }
-  }).catch(() => {});
-  // la scène 3D : tout de suite pendant l'entrée, sinon une fois la liste affichée (et pas du tout si le réseau est très lent)
-  if (!lowData()) (IN.on ? Promise.resolve() : idle(1200)).then(load3d).then(m => {
+  const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches), first = !store.get('evp_intro') || /[?&]gratter\b/.test(location.search);
+  const film = !calm && !lowData(), scratch = film && first; IN.seen = true; IN.ready = false; IN.on = true; IN.mode = first ? 'intro' : 'rest';
+  Object.assign(GT, { step: '', name: '', list: [], say: '', token: null, busy: false, next: null });
+  app.innerHTML = `<div class="hero stage full" id="hero"><canvas id="hall"></canvas>${scratch ? scratchHtml() : film && first ? '<div class="introtitle"><h1>EVP</h1><p>Le château ne reçoit que sur invitation…</p></div>' : ''}<div id="gate"></div></div>`;
+  window.scrollTo(0, 0);
+  if (scratch) scratchMount();   // la page se gratte pendant que la 3D se charge derrière
+  if (INV.code && !INV.p) { try { const r = await rpc('invite', { p_code: INV.code }); INV.p = r.p; INV.pris = !!r.pris; INV.role = r.role || 'joueur'; } catch (e) { if (/Lien inconnu/.test(e.message)) { INV.code = null; store.set('evp_code', null); } } if (my !== wSeq) return; }
+  let list = [];
+  try { list = await rpc('roster_list'); } catch (e) { if (my === wSeq && $('#gate')) { scratchKill(); GT.step = 'no'; GT.say = 'Impossible de joindre le château : ' + e.message; gatePaint(); } return; }
+  if (my !== wSeq || !$('#gate')) return;
+  list = list.filter(x => x.pris); GT.list = list.map(x => x.p);   // l'escalier montre ceux qui sont déjà entrés
+  PT.clear(); list.forEach((x, i) => { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 340; drawPortrait(cv, x.p, null); PT.set(x.p, { cv, pris: true, i }); });
+  rpc('portraits', {}, 30000).then(l => { if (my !== wSeq) return; for (const x of l) { const t = PT.get(x.p); if (t && okImg(x.img)) loadImg(x.img).then(im => { drawPortrait(t.cv, x.p, im); if (hall) hall.touch(x.p); }).catch(() => {}); } }).catch(() => {});
+  const noFilm = () => { if (my !== wSeq) return; if (SC.on) SC.nohall = true; else gateShow(my); };
+  if (!film) { IN.on = false; return gateShow(my); }
+  IN.timer = setTimeout(() => { if (my === wSeq && !IN.ready && !SC.on) gateShow(my); }, 6000);   // la 3D tarde : le majordome n'attend pas
+  load3d().then(m => {
     if (my !== wSeq || !$('#hall') || hall) return;
-    if (!m) { if (SC.on) SC.nohall = true; else endIntro(); return; }
-    const big = document.createElement('canvas'); big.width = 512; big.height = 680; drawPortrait(big, 'Et toi ?', null); BIG.cv = big; BIG.p = null;
-    const film = IN.on ? IN.mode : 'rest';   // sans entrée à jouer, la scène attend sur le palier
-    hall = m.createHall($('#hall'), [...PT].map(([name, t]) => ({ name, cv: t.cv })), big, name => ACT.who({ p: name }), {
-      mode: film, hold: SC.on, onArrive: () => introArrive(my), onBig: bigTap,
-      onReady: () => {   // la scène est chaude : on la montre, le film démarre, le titre s'efface
-        if (my !== wSeq || !$('#hero')) return; IN.ready = true; $('#hero').classList.add('on');
-        const ti = $('.introtitle'); if (ti) setTimeout(() => ti.classList.add('out'), 1500);
-        if (!IN.on && !calm && !$('.introskip')) setIntroBtn(true);   // pas d'entrée jouée cette fois : on peut la voir avec le bouton
-      } });
-    if (!hall) { if (SC.on) SC.nohall = true; else endIntro(); return; }
-    aimHall();
+    if (!m) return noFilm();
+    const big = document.createElement('canvas'); big.width = 512; big.height = 680; drawPortrait(big, INV.p && !INV.pris ? INV.p : 'Et toi ?', null); BIG.cv = big; BIG.p = null;   // en haut de l'escalier, le cadre qui attend le nouveau venu porte déjà son nom
+    hall = m.createHall($('#hall'), [...PT].map(([name, t]) => ({ name, cv: t.cv })), big, () => {}, {
+      mode: first ? 'intro' : 'rest', hold: SC.on, gate: true, onGate: () => gateShow(my), onArrive: () => setTimeout(() => gateArrive(my), 900), onBig: () => {},
+      onReady: () => { if (my !== wSeq || !$('#hero')) return; IN.ready = true; $('#hero').classList.add('on'); const ti = $('.introtitle'); if (ti) setTimeout(() => ti.classList.add('out'), 1500); } });
+    if (!hall) noFilm();
   });
-}
-// Avec un lien personnel : on salue l'invité par son prénom, il n'a pas à se chercher dans la liste.
-async function inviteBanner(my) {
-  if (!INV.code) return;
-  if (!INV.p) {
-    try { const r = await rpc('invite', { p_code: INV.code }); INV.p = r.p; INV.pris = !!r.pris; INV.role = r.role || 'joueur'; }
-    catch (e) { if (/Lien inconnu/.test(e.message)) { INV.code = null; store.set('evp_code', null); toast('Ce lien n\'est plus valable : choisis ton portrait'); } return; }
-  }
-  const t = PT.get(INV.p); if (my !== wSeq || !$('#invite') || (!t && INV.role !== 'plebe')) return;   // la plèbe n'a pas de portrait dans l'escalier
-  if (SC.on && !SC.done && !SC.n && SC.name !== INV.p) { SC.name = INV.p; scratchDraw(); }   // la page à gratter salue l'invité par son prénom, tant qu'elle est intacte
-  if (t) INV.pris = t.pris;
-  $('#invite').innerHTML = `<div class="card alert"><h3>${INV.pris ? 'Bon retour' : 'Bonjour'} ${esc(INV.p)} !</h3>
-    <button class="btn" data-act="who" data-p="${esc(INV.p)}">${INV.pris ? 'Entrer avec mon code' : 'C\'est parti'}</button></div>`;
 }
 const R = { prenom: '', pin: '', selfie: '', selfieS: '', answers: {}, change: false };
 function loginView(p) {
@@ -572,12 +550,14 @@ async function confessOpen(first) {
   let el = $('#confess'); if (!el) { el = document.createElement('div'); el.id = 'confess'; document.body.appendChild(el); }
   confessPaint();
 }
+document.addEventListener('input', e => { const t = e.target; if (!t || !t.dataset || !t.dataset.cf) return; const c = t.closest('.cfcard'), n = t.value.trim().length, b = c && c.querySelector('[data-act="cfsend"]'), s = c && c.querySelector('.cfn');
+  if (b) b.disabled = n < 15; if (s) s.textContent = n < 15 ? `encore ${15 - n} caractère${15 - n > 1 ? 's' : ''}` : `${n} sur 140`; });
 function confessPaint() {
   const el = $('#confess'), d = CF.d; if (!el || !d) return;
   const done = new Set(d.done || []), open = (d.orders || []).filter(o => o.st !== 'done' && o.st !== 'none' && !done.has(o.p));
   const todo = open.map(o => ({ p: o.p, id: o.id })).concat(CF.extra.filter(n => !done.has(n) && !open.some(o => o.p === n)).map(n => ({ p: n })));
-  const card = t => `<div class="cfcard" data-p="${esc(t.p)}"><div class="cfwho">${cfFace(t.p)}<b>${esc(t.p)}</b></div><label><span>Quelqu'un, ici,</span><textarea maxlength="140" rows="2" placeholder="${CF_EX[(t.p.length + (t.p.charCodeAt(0) || 0)) % CF_EX.length]}"></textarea></label>
-    <div class="row"><button class="btn sm" data-act="cfsend" data-p="${esc(t.p)}">Glisser le billet</button>${t.id ? `<button class="btn sm sec" style="flex:0 0 auto" data-act="cfmotus" data-id="${+t.id}">Motus</button>` : ''}</div></div>`;
+  const card = t => `<div class="cfcard" data-p="${esc(t.p)}"><div class="cfwho">${cfFace(t.p)}<b>${esc(t.p)}</b></div><label><span>Quelqu'un, ici,</span><textarea maxlength="140" rows="2" data-cf="1" placeholder="${CF_EX[(t.p.length + (t.p.charCodeAt(0) || 0)) % CF_EX.length]}"></textarea></label>
+    <small class="cfn">15 caractères au moins</small><div class="row"><button class="btn sm" data-act="cfsend" data-p="${esc(t.p)}" disabled>Glisser le billet</button>${t.id ? `<button class="btn sm sec" style="flex:0 0 auto" data-act="cfmotus" data-id="${+t.id}">Motus</button>` : ''}</div></div>`;
   const left = (d.subjects || []).filter(n => !todo.some(t => t.p === n));
   el.innerHTML = `<div class="cfgrille"></div><div class="cfin"><h2>Le confessionnal</h2>
     <p class="cfwhy">Ce que tu glisses ici deviendra une rumeur : tout le château votera pour deviner de qui il s'agit. Une anecdote drôle, une habitude inavouable, un exploit oublié… Plus c'est insolite, plus ce sera dur à trouver. Ton nom ne sortira jamais.</p>
@@ -1537,7 +1517,7 @@ const ACT = {
   back: () => { R.change = false; backToGame(); },
   logout: () => { if (confirm('Te déconnecter ? Il te faudra ton code pour revenir.')) logout(); },
   who: d => {
-    const t = PT.get(d.p) || (INV.p === d.p ? { pris: INV.pris, i: 0 } : null); if (!t) return;
+    const t = (INV.p === d.p ? { pris: INV.pris, i: 0 } : null) || PT.get(d.p); if (!t) return;
     if (t.pris) { stopHall(); return loginView(d.p); }
     if (!INV.code || INV.p !== d.p) { return toast('Ce portrait attend son invité, et son lien personnel'); }   // on ne s'inscrit qu'avec son propre lien
     stopHall();
@@ -1603,7 +1583,7 @@ const ACT = {
     if (b) { b.disabled = true; b.classList.add('go'); setTimeout(() => b.remove(), 650); }
     const start = n => {
       if (my !== wSeq || !$('#hero') || !IN.on) return;
-      if (hall && IN.ready && hall.go) { hall.go(); setIntroBtn(false); return; }
+      if (hall && IN.ready && hall.go) { hall.go(); return; }
       if (SC.nohall || n >= 30) return endIntro();   // pas de 3D sur cet appareil, ou elle tarde : la liste des portraits arrive
       setTimeout(() => start(n + 1), 100);
     };
@@ -1769,6 +1749,16 @@ const ACT = {
   vstake: d => { VG.stake = +d.n; paintCourList(); },
   vbet: d => act('village', { p_action: 'bet', p_arg: { bet: +d.b, opt: +d.o, stake: VG.stake } }, () => 'Ta mise est posée'),
   vseal: async d => { try { await call('village', { p_action: 'seal', p_arg: { photo: d.id } }); const it = GA.items.find(x => x.id === d.id); if (it) { it.sealed = !it.sealed; it.seals = (+it.seals || 0) + (it.sealed ? 1 : -1); } viewGalerie(); } catch (e) { toast(e.message); } },
+  gatein: () => { if (!GT.list.length) { GT.step = 'no'; GT.say = 'Personne n\'est encore entré, et vous n\'êtes pas sur ma liste. Veuillez contacter votre hôte.'; } else { GT.step = 'pick'; GT.say = 'Votre nom, je vous prie ?'; } gatePaint(); },
+  gateno: () => { GT.step = 'no'; GT.say = 'Désolé, on n\'entre pas au château sans invitation. Veuillez contacter votre hôte.'; gatePaint(); },
+  gateback: () => { GT.step = ''; GT.name = ''; gateShow(wSeq); },
+  gatewho: d => { GT.name = d.p; GT.step = 'pin'; GT.say = `${d.p}, bien sûr. Votre badge, je vous prie ?`; gatePaint(); },
+  gatepin: async () => { const i = $('#gpin'); if (!i || GT.busy) return; GT.busy = true;
+    try { const r = await rpc('login', { p_prenom: GT.name, p_pin: i.value }); GT.busy = false; gateOpen(() => enter(r.token).catch(e => { toast(e.message); welcome(); })); }
+    catch (e) { GT.busy = false; GT.say = /Code faux/.test(e.message) ? 'Ce n\'est pas le bon badge.' : e.message; gatePaint(); } },
+  gateyes: () => gateOpen(() => ACT.who({ p: INV.p })),
+  gatenotme: () => { GT.step = 'no'; GT.say = 'Alors ce pli n\'est pas pour vous. Veuillez contacter votre hôte.'; gatePaint(); },
+  gateskip: () => { if (hall && hall.skip) hall.skip(); const b = $('.introskip'); if (b) b.remove(); },
   noinvite: () => { const b = $('#bub'); if (b) { b.textContent = 'Désolé, on n\'entre pas au château sans invitation. Veuillez contacter votre hôte.'; b.classList.add('no'); b.scrollIntoView({ block: 'center', behavior: 'smooth' }); } },
   cfopen: () => { const m = document.querySelector('.modal'); if (m) m.remove(); confessOpen(false); },
   cfmore: () => { CF.pick = true; confessPaint(); },

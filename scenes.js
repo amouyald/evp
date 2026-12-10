@@ -66,14 +66,33 @@ function buildChateau(open = false) {
   // porte d'entrée à deux battants (elle s'ouvre sur la page d'accueil)
   if (!open) { box(2.5, 3.5, 0.3, band, 0, 2.15, D / 2 + 0.02); box(2.0, 3.0, 0.34, new THREE.MeshBasicMaterial({ color: 0xffd98a }), 0, 1.9, D / 2 + 0.01); }
   else { for (const s of [-1, 1]) box(0.28, 3.3, 0.62, band, s * 1.14, 2.05, D / 2 - 0.2); box(2.56, 0.3, 0.62, band, 0, 3.55, D / 2 - 0.2); box(1.1, 0.5, 0.2, band, 0, 3.95, D / 2 + 0.06); }
+  let oakMat = null, ironMat = null;
+  const ironM = () => ironMat || (ironMat = new THREE.MeshStandardMaterial({ color: 0x23211f, metalness: 0.75, roughness: 0.55 }));
+  const oakM = () => { if (oakMat) return oakMat;   // des planches de chêne : veines, nœuds, joints sombres
+    const c = document.createElement('canvas'); c.width = 256; c.height = 512; const g = c.getContext('2d'); g.fillStyle = '#5b3c22'; g.fillRect(0, 0, 256, 512);
+    for (let i = 0; i < 5; i++) { const x = i * 51.2; g.fillStyle = ['#63432a', '#573920', '#6a4a2e', '#51351d', '#5f4027'][i]; g.fillRect(x, 0, 51.2, 512);
+      for (let k = 0; k < 46; k++) { g.strokeStyle = `rgba(${k % 3 ? '30,18,8' : '120,86,52'},${0.1 + (k * 37 % 10) / 40})`; g.lineWidth = 0.6 + (k * 13 % 7) / 5; const xx = x + 2 + (k * 53 % 47); g.beginPath(); g.moveTo(xx, 0); g.bezierCurveTo(xx + (k % 5) - 2, 170, xx - (k % 4) + 1, 340, xx + (k % 3) - 1, 512); g.stroke(); }
+      g.fillStyle = 'rgba(20,10,4,.55)'; g.fillRect(x - 1, 0, 2.4, 512);
+      const ky = 60 + (i * 197 % 380), kx = x + 14 + (i * 23 % 22); const rg = g.createRadialGradient(kx, ky, 1, kx, ky, 11); rg.addColorStop(0, 'rgba(25,13,5,.8)'); rg.addColorStop(1, 'rgba(25,13,5,0)'); g.fillStyle = rg; g.beginPath(); g.ellipse(kx, ky, 8, 13, 0, 0, 7); g.fill(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return (oakMat = new THREE.MeshLambertMaterial({ map: t })); };
   const woodD = L(0x5a3d28), woodP = L(0x402c1c), knob = new THREE.MeshStandardMaterial({ color: 0xe7c36a, metalness: 0.8, roughness: 0.3 });
   chateau.userData.lit = lit;
   chateau.userData.doors = [-1, 1].map(s => {
     const piv = new THREE.Group(); piv.position.set(s * 1.0, 0.4, open ? D / 2 - 0.1 : D / 2 + 0.22); chateau.add(piv);
-    const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.0, 3.0, 0.09), woodD); leaf.position.set(-s * 0.5, 1.5, 0); piv.add(leaf);
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.0, 3.0, 0.09), open ? oakM() : woodD); leaf.position.set(-s * 0.5, 1.5, 0); piv.add(leaf);
+    if (open) {   // la grande porte du hall : pentures de fer forgé, clous, heurtoir en anneau
+      for (const f of [1, -1]) { for (const y of [0.42, 1.5, 2.58]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.085, 0.022), ironM()); st.position.set(-s * 0.46, y, f * 0.052); piv.add(st);
+          const tip = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.16, 4), ironM()); tip.position.set(-s * 0.93, y, f * 0.052); tip.rotation.z = s * Math.PI / 2; tip.scale.z = 0.25; piv.add(tip); }
+        const studs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.024, 6, 5), ironM(), 60), m4 = new THREE.Matrix4(); let n = 0;
+        for (const y of [0.42, 1.5, 2.58]) for (let k = 0; k < 6; k++) studs.setMatrixAt(n++, m4.makeTranslation(-s * (0.1 + k * 0.15), y, f * 0.066));
+        for (const x of [0.06, 0.94]) for (let k = 0; k < 14; k++) studs.setMatrixAt(n++, m4.makeTranslation(-s * x, 0.12 + k * 0.212, f * 0.05));
+        studs.count = n; piv.add(studs); }
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.02, 8, 20), knob); ring.position.set(-s * 0.84, 1.42, 0.085); piv.add(ring);
+      const boss = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), knob); boss.position.set(-s * 0.84, 1.53, 0.075); piv.add(boss);
+    }
     for (const f of open ? [1, -1] : [1]) {
       for (const [y, h] of [[0.72, 1.0], [2.15, 1.3]]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.66, h, 0.03), woodP); p.position.set(-s * 0.5, y, f * 0.05); piv.add(p); }
-      const k = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), knob); k.position.set(-s * 0.9, 1.4, f * 0.09); piv.add(k);
+      if (!open) { const k = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), knob); k.position.set(-s * 0.9, 1.4, f * 0.09); piv.add(k); }
     }
     return piv;
   }); box(2.6, 0.2, 1.2, band, 0, 0.1, D / 2 + 0.6); box(2, 0.2, 0.7, band, 0, 0.3, D / 2 + 0.4);
@@ -1376,9 +1395,11 @@ export function createHall(canvas, portraits, big, onPick, opt = {}) {
   const setTimes = (ap, wait, wk, hold) => { T_AP = ap; T_WALK = wk; T0 = ap + wait; TOTAL = T0 + wk + hold; };
   // 'rest' : pas de film, on est déjà sur le palier (le film se revoit avec replay())
   if (opt.mode === 'intro' || opt.mode === 'rest') { setTimes(3.0, 0.3, 6.7, 0); once = true; } else if (opt.mode === 'short') { setTimes(1.3, 0.2, 3.1, 0); once = true; } else setTimes(3.8, 0.7, 16.5, 2.8);
-  let clk = opt.mode === 'rest' ? T0 + T_WALK : 0, started = !!opt.raw, warm = 0, paused = false, shiftTo = 0, shiftNow = 0, aimPx = null;
+  let clk = opt.mode === 'rest' ? (opt.gate ? 3.0 * 0.78 : T0 + T_WALK) : 0, started = !!opt.raw, warm = 0, paused = false, shiftTo = 0, shiftNow = 0, aimPx = null;
   // 'hold' : la scène est prête et dessinée sur la première image du film (le château vu de l'allée), mais le film attend go() : c'est ce qu'on découvre en grattant la page d'arrivée
   let held = !!opt.hold, noIn = false, heldN = 0;
+  // 'gate' : le film s'arrête devant la porte fermée. Elle ne s'ouvre (le valet s'incline, on entre) qu'à l'appel de open().
+  const gate = !!opt.gate; let og = -1, gPass = false, gTold = false;
   const still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const ease = x => x * x * (3 - 2 * x), lerp = (a, b, t) => a + (b - a) * t, cl = x => Math.min(1, Math.max(0, x)), sm = (a, b, t) => ease(cl((t - a) / (b - a)));
   const A = new THREE.Vector3(2.4, 2.6, 26), D0 = -4.6, EYE = 1.62;   // D : distance le long de l'axe, 0 au seuil intérieur
@@ -1395,6 +1416,11 @@ export function createHall(canvas, portraits, big, onPick, opt = {}) {
     const rawDt = lastTs ? Math.max(0, (ts - lastTs) / 1000) : 0, dts = opt.raw ? rawDt : Math.min(0.12, rawDt);
     if (!started) { warm++; if ((warm >= 3 && rawDt < 0.25) || warm >= 7) { started = true; if (opt.onReady) setTimeout(opt.onReady, 0); } }   // les premières images compilent tout : le film attend
     else if (!held) clk += dts;
+    if (gate && once && !gPass) {
+      if (og >= 0) og += dts;
+      if (og >= 1.3) { gPass = true; }                                        // le valet s'est incliné, les battants s'écartent : on avance
+      else if (clk + tOff >= T_AP * 0.78) { clk = T_AP * 0.78 - tOff; if (!gTold && started) { gTold = true; if (opt.onGate) setTimeout(opt.onGate, 0); } }
+    } else if (gate && og >= 0) og += dts;
     // en attente : quelques images pour tout compiler, puis on ne redessine que si quelque chose change (le téléphone garde sa puissance pour le grattage)
     if (held && started) { const lm = Math.abs(look.tx - look.x) + Math.abs(look.ty - look.y) > 0.002; if (heldN > 8 && dirty <= 0 && !lm) { lastTs = ts; return; } heldN++; if (dirty > 0) dirty--; }
     // fluidité : si le téléphone peine, on baisse la finesse, puis on éteint les lumières d'appoint
@@ -1408,12 +1434,12 @@ export function createHall(canvas, portraits, big, onPick, opt = {}) {
     }
     let t;
     if (once) {   // l'entrée : une seule fois, puis on reste sur le palier jusqu'à ce que la boucle soit relancée
-      t = still ? T0 + T_WALK : Math.min(clk + tOff, T0 + T_WALK);
+      t = still ? (gate && !gPass ? T_AP * 0.78 : T0 + T_WALK) : Math.min(clk + tOff, T0 + T_WALK);
       if (!arrived && t >= T0 + T_WALK) { arrived = true; if (opt.onArrive) setTimeout(opt.onArrive, 0); }
       if (fadeOutAt && ts - fadeOutAt > 700) { once = false; fadeOutAt = 0; tOff = 0; setTimes(3.8, 0.7, 16.5, 2.8); clk = 0; t = 0; }
     } else t = still ? T0 + T_WALK * 0.55 : clk % TOTAL;
     tNow = t;
-    const f = T_AP / 3.8, bow = sm(1.5 * f, 2.9 * f, t) * (1 - sm(T0 + 1.2 * f, T0 + 2.4 * f, t)), open = sm(2.3 * f, 4.4 * f, t);
+    const f = T_AP / 3.8, gOn = gate && once, bow = gOn ? (og < 0 ? 0 : sm(0, 0.8, og) * (1 - sm(2.4, 3.6, og))) : sm(1.5 * f, 2.9 * f, t) * (1 - sm(T0 + 1.2 * f, T0 + 2.4 * f, t)), open = gOn ? (og < 0 ? 0 : sm(0.4, 2.6, og)) : sm(2.3 * f, 4.4 * f, t);
     doors[0].rotation.y = open * 1.62; doors[1].rotation.y = -open * 1.62;
     const V = valet.userData; V.waist.rotation.x = bow * 1.1; V.head.rotation.x = bow * 0.25; V.ra.rotation.z = -bow * 1.25; V.la.rotation.x = -bow * 0.7;
     let d;
@@ -1458,15 +1484,16 @@ export function createHall(canvas, portraits, big, onPick, opt = {}) {
   return {
     touch(name) { const t = byName.get(name); if (t) t.needsUpdate = true; dirty = 3; },
     loop() { if (once && !fadeOutAt) fadeOutAt = lastTs || 1; },
-    skip() { if (once && !arrived) { held = false; noIn = false; tOff = T0 + T_WALK - 0.7; clk = 0; dirty = 8; } },
+    skip() { if (gate && og < 0) return; if (once && !arrived) { held = false; noIn = false; gPass = true; if (og >= 0) og = 9; tOff = T0 + T_WALK - 0.7; clk = 0; dirty = 8; } },
+    open() { if (gate && og < 0) { og = still ? 9 : 0; if (still) gPass = true; dirty = 8; } },                        // le badge est bon : le valet s'incline, les battants s'ouvrent, on entre
     go() { if (!held) return; held = false; noIn = true; tOff = 0; clk = 0; dirty = 8; },   // le film démarre depuis l'image déjà à l'écran, sans fondu au noir
-    replay() { setTimes(3.0, 0.3, 6.7, 0); once = true; arrived = false; held = false; noIn = false; fadeOutAt = 0; tOff = 0; clk = 0; paused = false; dirty = 8; },   // revoir l'entrée complète
+    replay() { setTimes(3.0, 0.3, 6.7, 0); once = true; arrived = false; held = false; noIn = false; fadeOutAt = 0; tOff = 0; clk = 0; og = -1; gPass = false; gTold = false; paused = false; dirty = 8; },   // revoir l'entrée complète
     shift(k) { aimPx = null; shiftTo = Math.max(0, Math.min(0.4, +k || 0)); dirty = 8; },
     aim(px) { aimPx = px == null ? null : +px; dirty = 8; },                    // bas du grand cadre à px du haut de l'image
     big() { bigT.needsUpdate = true; dirty = 3; },                               // le dessin du grand cadre a changé
     frame() { cam.updateMatrixWorld(); const y = v => (1 - pv.copy(v).project(cam).y) / 2 * vh; return { top: y(bigTop), bottom: y(bigLow) }; },   // où se trouve le grand cadre à l'écran
     pause(b) { paused = !!b; },
-    state() { return { once, arrived, started, held, t: tNow, level, look: [look.x, look.y], shift: shiftNow }; },
+    state() { return { once, arrived, started, held, gate: gate && og < 0, t: tNow, level, look: [look.x, look.y], shift: shiftNow }; },
     stats() { return { n: pfN, ms: pfN ? Math.round(pfSum / pfN) : 0, slow: pfN ? Math.round(100 * pfSlow / pfN) : 0, ratio, level, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },
     dispose() { alive = false; cancelAnimationFrame(raf); window.removeEventListener('pointermove', onMouse); ro.disconnect(); veil.remove(); if (envT) envT.dispose(); renderer.dispose(); if (renderer.forceContextLoss) renderer.forceContextLoss(); },
   };
