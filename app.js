@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '48';
+const V = '49';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -1804,7 +1804,7 @@ const ACT = {
   gateback: () => { GT.step = ''; GT.name = ''; gateShow(wSeq); },
   gatewho: d => { GT.name = d.p; GT.step = 'pin'; GT.say = `${d.p}, bien sûr. Votre badge, je vous prie ?`; gatePaint(); },
   gatepin: async () => { const i = $('#gpin'); if (!i || GT.busy) return; GT.busy = true;
-    try { const r = await rpc('login', { p_prenom: GT.name, p_pin: i.value }); GT.busy = false; GT.banq = true; gateOpen(() => enter(r.token).catch(e => { toast(e.message); welcome(); })); }
+    try { const r = await rpc('login', { p_prenom: GT.name, p_pin: i.value }); GT.busy = false; GT.banq = true; bigShow(GT.name); gateOpen(() => enter(r.token).catch(e => { toast(e.message); welcome(); })); }
     catch (e) { GT.busy = false; GT.say = /Code faux/.test(e.message) ? 'Ce n\'est pas le bon badge.' : e.message; gatePaint(); } },
   gateyes: () => gateOpen(() => ACT.who({ p: INV.p })),
   gatenotme: () => { GT.step = 'no'; GT.say = 'Alors ce pli n\'est pas pour vous. Veuillez contacter votre hôte.'; gatePaint(); },
