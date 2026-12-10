@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '74';
+const V = '75';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -570,7 +570,7 @@ function reveal(house, depart, again) {
   el.innerHTML = `<div class="contrat"><h1><span class="hw" style="animation-delay:.3s">${pleb ? 'Convention de stage' : 'Contrat à durée indéterminée'}</span></h1>
     ${L.map((t, i) => `<p><span class="hw" style="animation-delay:${1.3 + i * 1.05}s">${t}</span></p>`).join('')}
     <p class="hj">${pleb ? 'Vous restez' : 'Vous rejoignez'}</p><div class="hem"></div><h2 class="hname"></h2>
-    <button class="hseal" data-act="hiresign" aria-label="Signer"><span class="hwax">${pleb ? '' : h.e}</span><span class="hstamp"><b></b></span></button><p class="hsig">Appuie sur la cire pour signer</p></div><button class="hskip">Passer</button>`;
+    <button class="hseal" data-act="hiresign" aria-label="Signer"><span class="hwax">${pleb ? '' : h.e}</span><span class="hstamp"><b></b></span></button><p class="hsig">${again ? 'Touche la cire pour refermer' : 'Appuie sur la cire pour signer'}</p></div><button class="hskip">Passer</button>`;
   const em = el.querySelector('.hem'), nm = el.querySelector('.hname'), T = [];
   const land = () => { T.forEach(clearTimeout); el.classList.add('landed'); em.innerHTML = pleb ? '' : h.e; nm.textContent = pleb ? 'au village' : h.n + ' Corp.'; el.style.setProperty('--hc', h.c); if (navigator.vibrate && !calm) navigator.vibrate([30, 40, 60]); };
   el.querySelector('.hskip').addEventListener('click', () => { el.classList.add('calm'); land(); });
@@ -878,7 +878,7 @@ function feedLine(f) {
   if (f.k === 'in') return `<b>${A}</b>${f.a && HOUSES[P(f.a).h] ? `, des ${esc(HOUSES[P(f.a).h].n)},` : ''} franchit le pont-levis`;
   if (f.k === 'out') return `<b>${A}</b> quitte le château`;
   if (f.k === 'rum0') return `Une rumeur court : quelqu'un, ici, ${esc(f.t)} Qui ?`;
-  if (f.k === 'rum') return f.a ? `Rumeur percée. C'était <b>${A}</b> : ${esc(f.t)}` : `La rumeur reste un mystère : ${+f.d || 0} l'avaient percée, pas assez pour démasquer qui que ce soit`;
+  if (f.k === 'rum') return f.a ? `Rumeur percée. C'était <b>${A}</b> : ${esc(f.t)}` : `La rumeur reste un mystère : ${(+f.d || 0) > 1 ? (+f.d) + ' l\'avaient percée' : (+f.d || 0) === 1 ? 'un seul l\'avait percée' : 'personne ne l\'avait percée'}, pas assez pour démasquer qui que ce soit`;
   if (f.k === 'pil') return `<b>${A}</b> est mis au pilori : « ${esc(f.t)} »${f.d < 0 ? `, amende de ${pts(Math.abs(f.d))}` : ''}`;
   if (f.k === 'bet') return `Les paris sont ouverts : « ${esc(f.t)} »`;
   if (f.k === 'betwin') return `Pari réglé. ${esc(f.t)}${f.d > 0 ? ` : ${pts(f.d)} pour chacun de ceux qui avaient vu juste` : ' : personne n\'avait vu juste, les mises sont rendues'}`;
@@ -1144,7 +1144,7 @@ function viewPhoto() {
   else if (!PH.full) h += `<label class="btn">Prendre la photo<input class="phin" type="file" accept="image/*" capture="environment" hidden></label><p></p>
       <label class="btn sec">Choisir dans mes photos<input class="phin" type="file" accept="image/*" hidden></label>`;
   else h += `<div class="card"><img src="${PH.thumb}" alt="" style="width:100%;border-radius:10px"><h3 style="margin-top:10px">Qui est sur la photo avec toi ?</h3>
-      ${HOUSES.map((H, k) => { const L = st.players.filter(p => p.id !== me && p.h === k); return L.length ? `<div class="phh" style="--hc:${H.c}"><button class="chip" data-act="phall" data-h="${k}">${H.e} ${esc(H.n)} : tous</button><div class="faces">${L.map(p => face(p.id, PH.sel.has(p.id) ? 'on' : '', 'phsel')).join('')}</div></div>` : ''; }).join('')}
+      ${HOUSES.map((H, k) => { const L = st.players.filter(p => p.id !== me && p.h === k); return L.length ? `<div class="phh" style="--hc:${H.c}"><button class="chip" data-act="phall" data-h="${k}">${H.e} ${esc(H.n)} : tous</button><div class="faces">${L.map(p => face(p.id, (PH.sel.has(p.id) ? 'on' : '') + (p.in === false ? ' away' : ''), 'phsel')).join('')}</div></div>` : ''; }).join('')}
       ${st.me.orion ? `<button class="opt ${PH.orion ? 'on' : ''}" data-act="phorion">${PH.orion ? '✅' : '⬜'} Photo prise dehors, sous Orion</button>` : ''}
       <button class="btn" data-act="phsend" ${!PH.busy ? '' : 'disabled'}>${PH.busy ? 'Envoi…' : PH.sel.size ? `Envoyer (${PH.sel.size + 1} sur la photo) : ils devront confirmer` : 'Envoyer mon selfie'}</button><p></p><button class="btn sec" data-act="phcancel">Annuler</button></div>`;
   if (mine.length) h += `<h3 style="margin-top:18px">En attente de confirmation</h3>` + mine.map(p => `<div class="card">En attente de : <b>${names(p.members.filter(m => m.c !== true).map(m => m.id))}</b>. Dis-leur d'ouvrir l'app.<p></p><button class="btn sm sec" data-act="photono" data-id="${esc(p.id)}">Annuler cette photo</button></div>`).join('');
@@ -1230,7 +1230,7 @@ function viewDefi() {
     return `<div class="card mut">Défi ${d.status === 'refused' ? 'refusé' : 'annulé'} (${names(ids)}).</div>`;
   }).join('');
   if (st.frozen) h += FROZEN('Plus de nouveau défi.') + `</div>`;
-  else h += `<h3 style="margin-top:14px">Lancer un défi</h3><p class="mut">1. Touche 1 à 7 adversaires. Ils devront accepter.</p><div class="faces">${st.players.filter(p => p.id !== me).map(p => face(p.id, DF.sel.has(p.id) ? 'on' : '', 'dfsel')).join('')}</div>
+  else h += `<h3 style="margin-top:14px">Lancer un défi</h3><p class="mut">1. Touche 1 à 7 adversaires. Ils devront accepter.</p><div class="faces">${st.players.filter(p => p.id !== me).map(p => face(p.id, (DF.sel.has(p.id) ? 'on' : '') + (p.in === false ? ' away' : ''), 'dfsel')).join('')}</div>
     <p class="mut" style="margin-top:14px">2. Quel défi ? Que chacun sache à quoi il s'engage.</p><div class="chips">${DTYPES.map((t, i) => `<button class="${DF.type === t ? 'on' : ''}" data-act="dftype" data-i="${i}">${esc(t)}</button>`).join('')}</div>
     ${perkN(5) ? `<div class="chips" style="margin-top:8px"><button class="${lance ? 'on' : ''}" data-act="dflance">Lance : mise ×3</button></div>` : ''}<input type="text" id="dfdetail" maxlength="40" placeholder="Précision, si tu veux (ex. : en 301, en 3 manches)" value="${esc(DF.detail)}"><p></p>
     <button class="btn" data-act="dfsend" ${off(!dfOk(), dfWhy())}>⚔️ Lancer le défi (mise ${stake} points)</button></div>`;
@@ -1406,7 +1406,7 @@ function paintAdmin() {
     <div class="card"><h3>🎵 Blind test</h3><p class="mut">Préparer une playlist, lancer une partie, passer les morceaux : tout se fait dans la régie.</p><button class="btn sm" data-act="tab" data-t="bt">Ouvrir la régie du blind test</button></div>
     <div class="card"><h3>Gazette (${(a.feed || []).length})</h3><p class="mut">Retirer une ligne l'efface de la gazette, sans changer les points.</p>${(a.feed || []).map(f => `<div class="log"><span class="mut">${NEWS[f.k] || 'Brève'} ·</span> ${feedLine(f)} <button class="btn sm sec" data-act="adm" data-a="feed_hide" data-arg="${arg({ id: f.id })}">Retirer</button></div>`).join('') || '<p class="mut">Rien pour l\'instant.</p>'}</div>`,
     gossip: () => gossipTab(a),
-    setup: () => `<div class="card"><h3>Liens personnels</h3><p class="mut">Un lien par invité, à envoyer en message privé : il le reconnaît sans prénom à choisir et le reconnecte tout seul. Pour les autres, <a href="affiche.html" target="_blank" rel="noopener" style="color:var(--gold)">l'affiche QR à imprimer</a> mène à l'accueil commun.</p>
+    setup: () => `<div class="card"><h3>Liens personnels</h3><p class="mut">Un lien par joueur, à envoyer en message privé, avant le lien du village : il le reconnaît et le reconnecte tout seul. La plèbe, en bas de liste, passe par le lien du village envoyé au groupe.</p>
       <button class="btn sm" data-act="admlinks">Copier tous les messages (non inscrits)</button>
       ${(a.invites || []).slice().sort((x, y) => (x.role === 'plebe') - (y.role === 'plebe')).map(v => `<div class="log"><b>${esc(v.p)}</b>${v.role === 'plebe' ? ' · plèbe' : ''}${v.pris ? ' · ✓ inscrit' : ''}<br><button class="btn sm sec" data-act="admcopy" data-p="${esc(v.p)}" data-c="${esc(v.code)}">Copier le message</button> <a class="btn sm sec" href="https://wa.me/?text=${encodeURIComponent(INVITE_MSG(v.p, inviteLink(v.code)))}" target="_blank" rel="noopener">WhatsApp</a></div>`).join('')}</div>
     <div class="card"><h3>Pas encore inscrits (${a.missing.length})</h3><p>${a.missing.map(n => `<span class="tagx">${esc(n)}<button data-act="admrdel" data-p="${esc(n)}" aria-label="Retirer">×</button></span>`).join(' ') || 'Tout le monde est là.'}</p>
@@ -1845,8 +1845,8 @@ const ACT = {
   },
   photoyes: d => act('respond_photo', { p_photo: d.id, p_ok: true }, r => r.status === 'valid' ? `Photo validée ! +${+r.gained} points${r.orion ? ' (dont 5 sous Orion ✨)' : ''}` : 'Confirmé, on attend les autres'),
   photono: d => act('respond_photo', { p_photo: d.id, p_ok: false }, 'Photo annulée'),
-  phsel: d => { PH.sel.has(d.id) ? PH.sel.delete(d.id) : PH.sel.add(d.id); viewPhoto(); },
-  phall: d => { const L = S.st.players.filter(p => p.id !== S.st.me.id && p.h === +d.h), all = L.every(p => PH.sel.has(p.id)); L.forEach(p => { all ? PH.sel.delete(p.id) : PH.sel.add(p.id); }); viewPhoto(); },   // toute une corporation d'un coup
+  phsel: d => { if (P(d.id).in === false) return toast(`${P(d.id).p} n'a pas encore franchi le pont-levis`); PH.sel.has(d.id) ? PH.sel.delete(d.id) : PH.sel.add(d.id); viewPhoto(); },
+  phall: d => { const L = S.st.players.filter(p => p.id !== S.st.me.id && p.h === +d.h && p.in !== false), all = L.every(p => PH.sel.has(p.id)); L.forEach(p => { all ? PH.sel.delete(p.id) : PH.sel.add(p.id); }); viewPhoto(); },   // toute une corporation d'un coup
   phcancel: () => { PH.full = PH.thumb = null; PH.sel.clear(); PH.orion = false; viewPhoto(); },
   phorion: () => { PH.orion = !PH.orion; viewPhoto(); },
   phsend: async () => {
@@ -1862,7 +1862,7 @@ const ACT = {
     await (b ? Promise.race([r && !r.done ? b.reveal(quizSlip(r)) : b.stop(), new Promise(ok => setTimeout(ok, 12000))]) : turn);
     QZ.spin = false; QZ.q = r; QZ.res = null; if (b && r && !r.done) { QZ.fresh = true; if (b.phase === 'done') QZ.shown = r.qid; }
     await refresh(true).catch(() => {}); if (S.tab === 'quiz') viewQuiz(); },
-  dfsel: d => { if (DF.sel.has(d.id)) DF.sel.delete(d.id); else if (DF.sel.size >= 7) return toast('7 adversaires au plus'); else DF.sel.add(d.id); viewDefi(); },
+  dfsel: d => { if (P(d.id).in === false) return toast(`${P(d.id).p} n'a pas encore franchi le pont-levis`); if (DF.sel.has(d.id)) DF.sel.delete(d.id); else if (DF.sel.size >= 7) return toast('7 adversaires au plus'); else DF.sel.add(d.id); viewDefi(); },
   tribask: d => { sheet(`<h2>Dénoncer ${esc(P(d.id).p)}</h2><input type="text" id="trr" maxlength="80" placeholder="Le motif"><p></p><button class="btn" data-act="tribgo" data-id="${esc(d.id)}">Dénoncer</button>`); },
   tribgo: async d => { const r = await act('tribunal', { p_action: 'accuse', p_arg: { player: d.id, reason: ($('#trr') || {}).value || '' } }, 'Accusation portée. Cinq signatures et c\'est le pilori.'); if (r) closeModal(); },
   tribsign: d => act('tribunal', { p_action: 'sign', p_arg: { id: +d.id } }, 'Signé.'),
