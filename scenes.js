@@ -447,14 +447,34 @@ export function createCour(canvas, houses, onPick, onEgg) {
     const flag = new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ color: 0xffffff, map: flagTex(h), side: THREE.DoubleSide })); flag.position.set(1.5, 7.95, 0); g.add(flag);
     const neon = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 8.6, 8), new THREE.MeshBasicMaterial({ color: h.c })); neon.position.y = 4.5; neon.visible = false; g.add(neon);
     const label = makeLabel('', 512, 128); label.scale.set(5, 1.25, 1); label.position.set(0, 10.3, 0); g.add(label);
-    return { flag, fg, base: Float32Array.from(fg.attributes.position.array), neon, label, text: '' };
+    return { flag, fg, base: Float32Array.from(fg.attributes.position.array), neon, label, pole, top, text: '' };
   });
+  // Les bannières montent d'elles-mêmes au-dessus des joueurs les plus hauts (socle, pantin, prénom, monture), pour rester lisibles derrière eux. BL : la hauteur gagnée.
+  let BL = 0;
 
   // Le Graal : il flotte au-dessus de la bannière de la corporation seule en tête, et change de mât quand la tête change. Son nom passe à l'or.
   const grail = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.34, 0], [0.36, 0.06], [0.1, 0.13], [0.07, 0.5], [0.13, 0.6], [0.42, 0.86], [0.5, 1.25], [0.46, 1.28], [0.36, 0.95], [0, 0.72]].map(p => new THREE.Vector2(p[0], p[1])), 14),
     new THREE.MeshLambertMaterial({ color: 0xf6cf5a, emissive: 0x8a5f10, side: THREE.DoubleSide })); grail.visible = false; scene.add(grail);
   const gr = { h: -1, x: 0, k: 0 };
 
+  // Les prénoms des joueurs : dès qu'ils sont nombreux ils se recouvrent, et plus aucun ne se lit. Toutes les 4 images on les pose dans l'ordre (le mien, les piloris, puis le classement) :
+  // celui qui en recouvrirait un déjà posé s'efface, et revient dès que la place se libère (cour qui tourne, vue rapprochée). Un prénom affiché tient un peu mieux sa place, pour ne pas clignoter.
+  const DC = { tick: 0, v: new THREE.Vector3(), r: new THREE.Vector3(), list: [], placed: [] };
+  function declutter() {
+    if (DC.tick++ % 4) return;
+    const W = canvas.clientWidth || 1, H = canvas.clientHeight || 1, L = DC.list, PL = DC.placed; L.length = 0; PL.length = 0;
+    for (const u of puppets.values()) L.push(u);
+    L.sort((a, b) => (b.mine ? 1 : 0) - (a.mine ? 1 : 0) || (b.pil >= 0 ? 1 : 0) - (a.pil >= 0 ? 1 : 0) || a.rank - b.rank);
+    DC.r.setFromMatrixColumn(cam.matrixWorld, 0);
+    for (const u of L) {
+      const s = u.label; s.getWorldPosition(DC.v); const wx = DC.v.x, wy = DC.v.y, wz = DC.v.z; DC.v.project(cam);
+      if (DC.v.z > 1) continue;
+      const cx = (DC.v.x + 1) / 2 * W, cy = (1 - DC.v.y) / 2 * H; DC.v.set(wx, wy, wz).add(DC.r).project(cam);
+      const px = Math.abs((DC.v.x + 1) / 2 * W - cx), k = s.visible ? 0.82 : 1, hw = px * s.scale.x / 2 * (s.userData.tw || 1) * k, hh = px * s.scale.y / 2 * 0.84 * k;
+      let hit = false; if (!u.mine) for (const q of PL) if (Math.abs(q[0] - cx) < q[2] + hw && Math.abs(q[1] - cy) < q[3] + hh) { hit = true; break; }
+      s.visible = !hit; if (!hit) PL.push([cx, cy, hw, hh]);
+    }
+  }
   function makeLabel(text, w = 256, h = 96) {
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
@@ -465,17 +485,20 @@ export function createCour(canvas, houses, onPick, onEgg) {
     const { cv, tex } = s.userData, c = cv.getContext('2d');
     c.clearRect(0, 0, cv.width, cv.height);
     c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.font = `700 ${cv.height * 0.42}px Inter, sans-serif`; c.lineWidth = 8; c.strokeStyle = 'rgba(0,0,0,.75)';
-    const y = sub ? cv.height * 0.3 : cv.height * 0.5;
+    const soft = !!s.userData.soft && !me;   // prénom d'un joueur de la cour : discret (plus petit, plus fin, contour léger) ; le mien et les bannières gardent leur poids
+    c.font = `${soft ? 600 : 700} ${cv.height * (soft ? 0.37 : 0.42)}px Inter, sans-serif`; c.lineWidth = soft ? 5 : 8; c.strokeStyle = soft ? 'rgba(8,10,20,.62)' : 'rgba(0,0,0,.75)';
+    const y = sub ? cv.height * (soft ? 0.36 : 0.3) : cv.height * 0.5; let tw = c.measureText(text).width + (me ? 34 : 0);
     if (me) {   // moi : mon prénom sur un cartouche doré, pour me retrouver d'un coup d'œil
       const w = Math.min(cv.width - 8, c.measureText(text).width + 34), hh = cv.height * 0.5, x0 = (cv.width - w) / 2, y0 = y - hh / 2;
       c.fillStyle = '#e7c36a'; c.beginPath(); if (c.roundRect) c.roundRect(x0, y0, w, hh, hh / 2); else c.rect(x0, y0, w, hh); c.fill(); c.lineWidth = 4; c.strokeStyle = '#2b1a0b'; c.stroke(); c.lineWidth = 8; c.strokeStyle = 'rgba(0,0,0,.75)';
       c.fillStyle = '#1a1206'; c.fillText(text, cv.width / 2, y + 2);
-    } else { c.strokeText(text, cv.width / 2, y); c.fillStyle = '#fff'; c.fillText(text, cv.width / 2, y); }
+    } else { c.strokeText(text, cv.width / 2, y); c.fillStyle = soft ? 'rgba(255,255,255,.94)' : '#fff'; c.fillText(text, cv.width / 2, y); }
     if (sub) {
-      c.font = `800 ${cv.height * 0.4}px Fraunces, Georgia, serif`;
-      c.strokeText(sub, cv.width / 2, cv.height * 0.74); c.fillStyle = color || '#e7c36a'; c.fillText(sub, cv.width / 2, cv.height * 0.74);
+      c.font = `${soft ? 700 : 800} ${cv.height * (soft ? 0.29 : 0.4)}px Fraunces, Georgia, serif`; if (soft) c.lineWidth = 4;
+      tw = Math.max(tw, c.measureText(sub).width);
+      const ys = cv.height * (soft ? 0.71 : 0.74); c.strokeText(sub, cv.width / 2, ys); c.fillStyle = color || (soft ? 'rgba(231,195,106,.9)' : '#e7c36a'); c.fillText(sub, cv.width / 2, ys);
     }
+    s.userData.tw = Math.min(1, (tw + 16) / cv.width);   // la part de l'étiquette réellement occupée par le texte (voir declutter)
     tex.needsUpdate = true;
   }
 
@@ -793,7 +816,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
     // celui qui en recouvrirait un autre devient « … »
     const TP = VG.tags.geometry.attributes.position.array, TU = VG.tags.geometry.attributes.uv.array, right = VG.a.setFromMatrixColumn(cam.matrixWorld, 0), upv = VG.b.setFromMatrixColumn(cam.matrixWorld, 1), again = VG.tick++ % 4 === 0;
     const W = canvas.clientWidth || 1, H = canvas.clientHeight || 1, placed = [];
-    if (again) for (const pu of puppets.values()) { pu.label.getWorldPosition(VG.v); const wx = VG.v.x, wy = VG.v.y, wz = VG.v.z; VG.v.project(cam); if (VG.v.z > 1) continue; const cx = (VG.v.x + 1) / 2 * W, cyy = (1 - VG.v.y) / 2 * H; VG.v.set(wx, wy, wz).add(right).project(cam); const px = Math.abs((VG.v.x + 1) / 2 * W - cx); placed.push([cx, cyy, px * 1.3, px * 0.62]); }
+    if (again) for (const pu of puppets.values()) { if (!pu.label.visible) continue; pu.label.getWorldPosition(VG.v); const wx = VG.v.x, wy = VG.v.y, wz = VG.v.z; VG.v.project(cam); if (VG.v.z > 1) continue; const cx = (VG.v.x + 1) / 2 * W, cyy = (1 - VG.v.y) / 2 * H; VG.v.set(wx, wy, wz).add(right).project(cam); const px = Math.abs((VG.v.x + 1) / 2 * W - cx); placed.push([cx, cyy, px * 1.3, px * 0.62]); }
     for (let i = 0; i < VG.n; i++) {
       const u = VG.men[i], cx0 = u.root.position.x, cy0 = 3.9, cz0 = u.root.position.z;
       if (again) {
@@ -829,7 +852,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
     const faceMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     const face = new THREE.Mesh(G.face, faceMat); face.position.z = 0.386; head.add(face);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.06, 8, 32), gold); ring.rotation.x = Math.PI / 2; ring.visible = false; root.add(ring);
-    const label = makeLabel(p.p); label.scale.set(2.4, 0.9, 1); label.position.y = 3.05; fig.add(label);
+    const label = makeLabel(p.p); label.userData.soft = true; label.scale.set(2.2, 0.825, 1); label.position.y = 2.86; fig.add(label);
     const hit = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.6, 1.3), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 1.3; hit.userData.id = p.id; fig.add(hit);
     scene.add(root);
     const u = { root, ped, fig, la, ra, ll, rl, head, hc, hcol: new THREE.Color(houses[p.h].c), faceMat, roles: [null, null, null, null], ring, label, hit, h: p.h, hNow: 0.4, hTo: 0.4, x: 0, z: 0, pil: -1, phase: Math.random() * 6, style: puppets.size % 4, img: null, txt: '', rank: 99 };
@@ -968,10 +991,10 @@ export function createCour(canvas, houses, onPick, onEgg) {
         const role = p.s > 0 ? p._rank - 1 : 9;
         for (let r = 0; r < 4; r++) { if (r === role && !u.roles[r]) u.roles[r] = dress(u, r); if (u.roles[r]) for (const o of u.roles[r]) o.visible = r === role; }
         u.ring.visible = p.id === meId;
-        const mine = p.id === meId, txt = p.p + '|' + p.s + '|' + (j >= 0 ? 1 : 0) + (mine ? '|moi' : '');
+        const mine = p.id === meId, txt = p.p + '|' + p.s + '|' + (j >= 0 ? 1 : 0) + (mine ? '|moi' : ''); u.mine = mine;
         u.h = p.h;
         if (!!p.bdg !== !!u.bdg) { u.bdg = !!p.bdg; u.txt = ''; }   // l'insigne de sa corporation : une étoile devant le prénom
-        if (txt !== u.txt) { u.txt = txt; if (j >= 0) drawLabel(u.label, p.p, 'AU PILORI', '#ef6b6b', mine); else drawLabel(u.label, (p.bdg ? '✦ ' : '') + p.p, String(p.s), null, mine); u.label.scale.set(mine ? 3.3 : 2.4, mine ? 1.24 : 0.9, 1); u.label.position.y = (mine ? 3.25 : 3.05) + (HEADK - 1) * 0.8; u.label.renderOrder = mine ? 5 : 0; }
+        if (txt !== u.txt) { u.txt = txt; if (j >= 0) drawLabel(u.label, p.p, 'AU PILORI', '#ef6b6b', mine); else drawLabel(u.label, (p.bdg ? '✦ ' : '') + p.p, String(p.s), null, mine); u.label.scale.set(mine ? 3 : 2.2, mine ? 1.125 : 0.825, 1); u.label.position.y = (mine ? 3.15 : 2.86) + (HEADK - 1) * 0.8; u.label.renderOrder = mine ? 5 : 0; }
         const img = selfies[p.id];
         if (img && img !== u.img) {
           u.img = img;
@@ -1172,6 +1195,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
     }
     lootFrame(t, dt);
     capeFrame();
+    declutter();
     villageFrame(t);
     // carcans : ils suivent leur condamné ; une tomate part de la foule, s'écrase, la tête part en arrière
     for (const sk of stocks) {
@@ -1185,7 +1209,10 @@ export function createCour(canvas, houses, onPick, onEgg) {
     }
     syncLots();
     gr.k += ((gr.h >= 0 ? 1 : 0) - gr.k) * Math.min(1, dt * 2.5); if (gr.h >= 0) gr.x += (HX[gr.h] - gr.x) * Math.min(1, dt * 2.2);
-    grail.visible = gr.k > 0.02; if (grail.visible) { grail.scale.setScalar(1.5 * gr.k); grail.position.set(gr.x, 11.7 + Math.sin(t * 1.4) * 0.18, -2.8); grail.rotation.y = t * 0.9; grail.rotation.z = Math.sin(t * 0.7) * 0.08; }
+    grail.visible = gr.k > 0.02; if (grail.visible) { grail.scale.setScalar(1.5 * gr.k); grail.position.set(gr.x, 11.7 + BL + Math.sin(t * 1.4) * 0.18, -2.8); grail.rotation.y = t * 0.9; grail.rotation.z = Math.sin(t * 0.7) * 0.08; }
+    { let hi = 0; for (const u of puppets.values()) if (u.pil < 0) hi = Math.max(hi, u.hTo + (u.mount ? RIDE : 0));
+      const to = Math.max(0, Math.min(4.5, hi + 4.4 - 7.05)); if (Math.abs(to - BL) > 0.002) { BL += (to - BL) * Math.min(1, dt * 2);
+        banners.forEach(bn => { bn.pole.scale.y = (9 + BL) / 9; bn.pole.position.y = (9 + BL) / 2; bn.top.position.y = 9.1 + BL; bn.flag.position.y = 7.95 + BL; bn.neon.scale.y = (8.6 + BL) / 8.6; bn.neon.position.y = 4.5 + BL / 2; bn.label.position.y = 10.3 + BL; }); } }
     // les drapeaux ondulent au vent (plus fort quand ça danse)
     banners.forEach((bn, i) => {
       const pos = bn.fg.attributes.position, base = bn.base, sp2 = 3.2 + 5 * K;

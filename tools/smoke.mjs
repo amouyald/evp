@@ -161,9 +161,10 @@ try {
     // les tenues des quatre premiers et le décor. La version 19 demandait 1 100 passes pour 29 joueurs.
     const budget = 150 + 2 * N;
     if (st) ok(`cour 3D : passes de dessin sous le budget (${budget} pour ${N} joueurs)`, st.calls <= budget, `${st.calls} passes, ${st.tris} triangles`);
-    if (st) { const v0 = await p.evaluate(() => { const c = window.__evp.cour; c.village(Array.from({ length: 60 }, (x, i) => ({ id: 'v' + i, p: 'Villageois ' + i, r: 'plebe' }))); return 1; }); await p.waitForTimeout(900);
-      const s2 = await p.evaluate(() => window.__evp.cour.stats());
-      ok('foule du village : 60 inscrits (28 dessinés, membres, torches, prénoms) ne coûtent que 4 passes de dessin', v0 === 1 && s2.calls - st.calls <= 4 && s2.calls - st.calls >= 1 && s2.calls <= budget && s2.tris > st.tris, `${st.calls} puis ${s2.calls} passes, ${s2.tris} triangles`);
+    if (st) {   // la foule est posée et mesurée dans le même geste : le rafraîchissement du jeu la vide (le faux château n'a pas de village), et la mesure prise 900 ms plus tard tombait parfois après
+      const [s1, s2] = await p.evaluate(async () => { const c = window.__evp.cour, L = Array.from({ length: 60 }, (x, i) => ({ id: 'v' + i, p: 'Villageois ' + i, r: 'plebe' })), a = c.stats(); let b = a;
+        for (let k = 0; k < 15; k++) { c.village(L); await new Promise(r => setTimeout(r, 200)); b = c.stats(); if (b.tris > a.tris) break; } return [a, b]; });
+      ok('foule du village : 60 inscrits (28 dessinés, membres, torches, prénoms) ne coûtent que 4 passes de dessin', s2.calls - s1.calls <= 4 && s2.calls - s1.calls >= 1 && s2.calls <= budget && s2.tris > s1.tris, `${s1.calls} puis ${s2.calls} passes, ${s2.tris} triangles`);
       ok('foule du village : elle acclame à la demande, et plus fort si on insiste', await p.evaluate(() => { const c = window.__evp.cour; c.village(Array.from({ length: 9 }, (x, i) => ({ id: 'w' + i, p: 'Villageois ' + i, r: 'plebe' }))); return c.cheer() > 0 && c.cheer() > 0.6; })); }
     // Toucher un pantin ouvre sa carte : on balaie le bas de l'image jusqu'à en trouver un.
     const box = await p.locator('#cour').boundingBox(); let hit = false;

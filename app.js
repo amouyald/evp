@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '61';
+const V = '62';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -46,6 +46,10 @@ const Q = {
 const TXT = ['q5', 'q6', 'q7', 'q8'];
 const INVITE_MSG = (p, url) => `Salut ${p} ! Voici ton lien personnel pour le jeu du week-end EVP. Ouvre-le sur ton téléphone et garde-le : il te reconnecte tout seul.\n${url}`;
 const COUR = ['👑 Sa Majesté', '⚔️ Chevalier', '🃏 Bouffon', '🛎️ Valet'];
+// Rang affiché : les ex æquo partagent le même rang (1, 1, 3). L'ordre de la liste, lui, ne change pas (à points égaux : ordre alphabétique).
+const rankOf = (l, i) => { let k = i; while (k > 0 && +l[k - 1].s === +l[i].s) k--; return k + 1; };
+const tiedAt = (l, i) => (i > 0 && +l[i - 1].s === +l[i].s) || (i < l.length - 1 && +l[i + 1].s === +l[i].s);
+const rankTxt = (l, i) => { if (i < 0 || !l[i]) return '–'; const r = rankOf(l, i); return (r === 1 ? '1ᵉʳ' : r + 'ᵉ') + (tiedAt(l, i) ? ' ex æquo' : ''); };
 const HOOK = 'La vie pro de David est enterrée. Reste à savoir qui hérite du château.';
 const TITRES = ['Altesse de la Raclette', 'Majesté du Dancefloor', 'Éminence du Bourguignon', 'Excellence du Ping-Pong', 'Légende du Billard', 'Gloire de la Pétanque',
   'Terreur du Mario Kart', 'Mystère du Grenier', 'Mémoire de la Cave', 'Âme de la Flambée', 'Sentinelle de la Pizza de 3h', 'Sommité de l\'Apéro', 'Autorité du Champagne',
@@ -73,7 +77,7 @@ const INV = { code: store.get('evp_code'), p: null, pris: false, role: 'joueur' 
 (() => {
   const m = /[#&]k=([a-f0-9]{10})\b/i.exec(location.hash || ''); if (!m) return;
   const code = m[1].toLowerCase();
-  if (code !== INV.code) { INV.code = code; store.set('evp_code', code); S.token = null; store.set('evp_token', null); }
+  if (code !== INV.code) { if (S.token) INV.alt = code; else { INV.code = code; store.set('evp_code', code); } }   // ce téléphone a déjà une session : on demande avant d'en changer (linkSwitch)
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
 })();
 // Pont-levis (…/#pont=code), l'affiche collée à l'entrée du château : la scanner depuis son compte fait entrer dans les murs.
@@ -502,7 +506,7 @@ function loginView(p) {
 }
 function pinView() {
   const t = PT.get(R.prenom), titre = t ? TITRES[(t.i * 7 + 3) % TITRES.length] : '';
-  app.innerHTML = `<div class="pad"><h2>Bienvenue ${esc(R.prenom)}${titre ? ',<br>' + esc(titre) : ''} !</h2><p>Choisis un code à 4 chiffres. Il te servira à te reconnecter si tu changes de téléphone.</p>
+  app.innerHTML = `<div class="pad"><div class="crest" aria-hidden="true">🏰</div><h2>Bienvenue ${esc(R.prenom)}${titre ? ',<br>' + esc(titre) : ''} !</h2><p>Choisis un code à 4 chiffres. Il te servira à te reconnecter si tu changes de téléphone.</p>
     <input class="pin" id="pin" type="tel" inputmode="numeric" maxlength="4" autocomplete="off"><p></p><button class="btn" data-act="pinok">Continuer</button><p></p><button class="btn sec" data-act="home">Ce n'est pas moi</button></div>`;
   $('#pin').focus();
 }
@@ -657,7 +661,7 @@ function paintChrome() {
   const st = S.st, me = P(st.me.id), rank = st.players.findIndex(p => p.id === me.id) + 1, h = HOUSES[me.h] || VILLAGE, n = todo(st), out = !inWalls(), pleb = isPlebe();
   $('#top').style.setProperty('--hc', h.c); document.body.classList.toggle('village', out);
   $('#top').innerHTML = `${img(me.id)}<div><b>${esc(me.p)}</b><br>${pleb ? '' : `<span class="chip" style="--hc:${h.c}">${esc(h.n)}</span>`}${out ? ' <span class="chip" style="--hc:#6f6250">Au village</span>' : ''}</div>
-    ${pleb ? `<div class="sc">${+st.me.den || 0}<small>deniers</small></div>` : `<div class="sc">${+me.s}<small>${rank}ᵉ sur ${st.players.length}${st.frozen ? ' · figé' : ''}${S.offline ? ' · hors ligne' : ''}</small></div>`}`;
+    ${pleb ? `<div class="sc">${+st.me.den || 0}<small>deniers</small></div>` : `<div class="sc">${+me.s}<small>${rankTxt(st.players, rank - 1)} sur ${st.players.length}${st.frozen ? ' · figé' : ''}${S.offline ? ' · hors ligne' : ''}</small></div>`}`;
   const tabs = out ? [['cour', '🏰', 'Cour', 0], ['galerie', '🖼️', 'Galerie', 0]] : [['cour', '🏰', 'Cour', 0], ['photo', '📸', 'Photo', n.ph], ['quiz', '❓', 'Quiz', 0], ['defi', '⚔️', 'Défi', n.du], ['galerie', '🖼️', 'Galerie', 0]];
   if (!out && (st.bt || S.tab === 'bt')) tabs.push(['bt', '🎵', 'Blind', 0]);
   if (st.me.admin) tabs.push(['admin', '🛠️', 'Admin', +st.me.crier || 0]);
@@ -695,7 +699,6 @@ function paintAlerts() {
   if (st.ann && !bt && String(store.get('evp_ann')) !== String(st.ann.id)) h += `<div class="card alert">📣 <b>${esc(st.ann.t)}</b> <span class="mut">· ${ago(st.ann.at)}</span><p></p><button class="btn sm sec" data-act="annok" data-id="${esc(st.ann.id)}">Vu</button></div>`;
   const jail = pilOf(P(me));
   if (jail && !bt) h += `<div class="card" style="border-color:var(--ko)">⛓️ <b>Tu es au pilori</b> jusqu'à ${hm(jail.u)} : « ${esc(jail.r)} »${jail.f ? `. Amende : ${+jail.f} points` : ''}. Tout le château te voit dans la cour.</div>`;
-  if (st.me.admin && st.me.crier && S.tab !== 'admin' && !bt) h += wide('data-act="tab" data-t="admin"', `📣 ${+st.me.crier} message${st.me.crier > 1 ? 's' : ''} à crier dans WhatsApp`);
   const miss = TXT.filter(k => !((st.me.answers || {})[k] || '').trim()).length;
   if (miss && !st.frozen && !bt) h += wide('data-act="answers"', `🆕 ${miss} nouvelle${miss > 1 ? 's' : ''} question${miss > 1 ? 's' : ''} pour toi`);
   if (st.bt && !bt) h += wide('data-act="tab" data-t="bt"', `🎵 Blind test en cours (${esc(st.bt.name)}) : viens jouer`);
@@ -743,7 +746,7 @@ function paintTv() {
   if (!st.frozen && st.freeze_at) { const d = ts(st.freeze_at); if (!isNaN(d)) fz = `Scores figés ${d.toLocaleDateString('fr-FR', { weekday: 'long' })} à ${hm(d)}.`; }
   L.innerHTML = `<h1>EVP</h1><p class="hook">${esc(HOOK)}</p>${hs.map((h, k) => `<div class="tvh" style="--hc:${h.c}"><i>${k + 1}</i><span>${h.e} ${esc(h.n)}</span><b>${h.tot}</b></div>`).join('')}
     <p class="mut">${esc(fz)}</p><div class="tvqr"><img src="qr-accueil.svg" alt=""><span class="tvs">${esc(gameLink().replace(/^https?:\/\//, '').replace(/\/$/, ''))}</span></div>`;
-  R2.innerHTML = `<h3>👑 La cour</h3>${st.players.slice(0, 8).map((p, i) => `<div class="rank" style="--hc:${HOUSES[p.h].c}"><i>${i + 1}</i>${img(p.id)}<span>${esc(p.p)} ${HOUSES[p.h].e}${pilOf(p) ? ' ⛓️' : ''}</span><b>${+p.s}</b></div>`).join('')}
+  R2.innerHTML = `<h3>👑 La cour</h3>${st.players.slice(0, 8).map((p, i) => `<div class="rank" style="--hc:${HOUSES[p.h].c}"><i>${rankOf(st.players, i)}</i>${img(p.id)}<span>${esc(p.p)} ${HOUSES[p.h].e}${pilOf(p) ? ' ⛓️' : ''}</span><b>${+p.s}</b></div>`).join('')}
     ${gazette(st, { tv: true })}`;
 }
 let tvWake = null;
@@ -892,6 +895,10 @@ function feedLine(f) {
 }
 const gzRow = (rub, meta) => `<div class="gzr"><span class="rub">${rub}</span>${meta ? `<i>${meta}</i>` : ''}</div>`;
 const gzBtn = (attrs, label) => `<button class="gzb" ${attrs}>${label}</button>`;
+const FROZEN = what => `<div class="card"><b>Les scores sont figés.</b> ${what}</div>`;
+// Le dénouement d'une photo, pendant 20 minutes : validée (avec ses points) ou annulée (et par qui). Sans cela le créateur ne voyait rien.
+const phresTxt = (r, me) => { const o = (r.ids || []).filter(i => i !== me), who = o.length ? ` avec ${names(o)}` : '';
+  return r.st === 'valid' ? `Photo${who} validée : ${+r.g > 0 ? `${pts(r.g)} pour toi` : 'pas de point cette fois, vous aviez déjà posé ensemble'}.` : `Photo${who} annulée : ${r.no ? esc(P(r.no).p) : 'quelqu\'un'} a dit ne pas y être.`; };
 const gzPli = (txt, btn = '') => `<div class="pli"><p>${nb(txt)}</p>${btn}</div>`;
 // Un pari ouvert (ou fermé, en attente du résultat) : un avis encadré. Une fois réglé, il devient une brève parmi les nouvelles.
 function betBox(b) {
@@ -926,7 +933,7 @@ function gzMine(st) {
   const m = me.mission;
   if (m && m.id && !st.frozen) {
     if (store.get('evp_ms') !== String(m.id)) L.push(`<div class="pli seal"><p><em>Une mission secrète t'attend.</em></p><button class="wax" data-act="msseal" aria-label="Rompre le sceau">EVP</button></div>`);
-    else L.push(`<div class="pli" id="mission">${gzRow('Mission', m.left >= 2 ? '10 points, 5 au second essai' : 'dernier essai, 5 points')}<p>${nb(`Trouve qui a répondu « ${esc(m.a)} » à la question « ${esc((Q[m.q] || {}).t || '')} »`)}</p>
+    else L.push(`<div class="pli" id="mission">${gzRow('Mission', (gk => (m.left >= 2 ? `${10 * gk} points, ${5 * gk} au second essai` : `dernier essai, ${5 * gk} points`) + (gk > 1 ? ' · heure dorée' : ''))(st.golden && ts(st.golden) > Date.now() ? 2 : 1))}<p>${nb(`Trouve qui a répondu « ${esc(m.a)} » à la question « ${esc((Q[m.q] || {}).t || '')} »`)}</p>
       ${MS.open ? `<div class="faces">${st.players.filter(p => p.id !== me.id).map(p => face(p.id, '', 'msguess')).join('')}</div>${gzBtn('data-act="msclose"', 'Pas encore trouvé')}` : gzBtn('data-act="msopen"', 'J\'ai trouvé')}</div>`);
   }
   const g = me.gift;
@@ -938,6 +945,7 @@ function gzMine(st) {
         <input type="text" id="gfreason" maxlength="80" placeholder="Pourquoi ? Tout le monde le lira" value="${esc(GF.reason)}"><div class="gzbs">${gzBtn(`data-act="gfsend" ${GF.busy ? 'disabled' : off(!GF.sel, 'Choisis d\'abord quelqu\'un')}`, 'Offrir')}${gzBtn('data-act="gfclose"', 'Plus tard')}</div></div>`);
     }
   }
+  for (const r of (st.phres || [])) if (r.no !== me.id) L.push(gzPli(phresTxt(r, me.id)));
   for (const b of (st.bets || [])) if (b.mine != null && (b.st === 'done' || b.st === 'void'))
     L.push(gzPli(b.st === 'void' ? `Pari « ${esc(b.t)} » annulé : ta mise est rendue.` : !b.share ? `Pari « ${esc(b.t)} » : personne n'avait vu juste, ta mise est rendue.` : b.mine === b.w ? `Pari « ${esc(b.t)} » : bien vu, ${pts(b.share)} pour toi.` : `Pari « ${esc(b.t)} » : raté, ta mise de ${pts(b.s)} part dans la cagnotte.`));
   return L;
@@ -1071,10 +1079,10 @@ function paintCourList() {
   const gi = $('#gfreason'); if (gi) gi.addEventListener('input', e => { GF.reason = e.target.value; });
   gzAfter();
 }
-const rankRow = (p, i, me) => `<div class="rank ${p.id === me ? 'me' : ''}" style="--hc:${HOUSES[p.h].c}" data-act="card" data-id="${esc(p.id)}"><i>${i + 1}</i>${img(p.id)}<span>${spellOf(p)}${esc(p.p)}${p.bdg ? ' ' + HOUSES[p.h].e : ''}${p.in === false ? ' · hors les murs' : ''}${pilOf(p) ? ' · au pilori' : ''}${i < 4 && p.s > 0 ? `<small>${COUR[i].replace(/^\S+\s/, '')}</small>` : ''}</span><b>${+p.s}</b></div>`;
+const rankRow = (p, i, me) => `<div class="rank ${p.id === me ? 'me' : ''}" style="--hc:${HOUSES[p.h].c}" data-act="card" data-id="${esc(p.id)}"><i>${S.st.players[i] === p ? rankOf(S.st.players, i) : i + 1}</i>${img(p.id)}<span>${spellOf(p)}${esc(p.p)}${p.bdg ? ' ' + HOUSES[p.h].e : ''}${p.in === false ? ' · hors les murs' : ''}${pilOf(p) ? ' · au pilori' : ''}${i < 4 && p.s > 0 ? `<small>${COUR[i].replace(/^\S+\s/, '')}</small>` : ''}</span><b>${+p.s}</b></div>`;
 function playerCard(id) {
   const p = P(id), h = HOUSES[p.h] || VILLAGE, rank = S.st.players.findIndex(x => x.id === id) + 1, jail = pilOf(p), me = id === S.st.me.id, q = S.st.me.qr;
-  sheet(`<div class="face big" style="--hc:${h.c}">${img(id)}</div><h2>${esc(p.p)}</h2><span class="chip" style="--hc:${h.c}">${esc(h.n)}</span><p>${rank <= 4 && p.s > 0 ? COUR[rank - 1].replace(/^\S+\s/, '') + ' · ' : ''}${pts(p.s)} · ${rank}ᵉ sur ${S.st.players.length}</p>${HOUSES[p.h] && rank > 0 ? quote(playerQuote(p, rank, S.st.players.length)) : ''}
+  sheet(`<div class="face big" style="--hc:${h.c}">${img(id)}</div><h2>${esc(p.p)}</h2><span class="chip" style="--hc:${h.c}">${esc(h.n)}</span><p>${rank <= 4 && p.s > 0 ? COUR[rank - 1].replace(/^\S+\s/, '') + ' · ' : ''}${pts(p.s)} · ${rankTxt(S.st.players, rank - 1)} sur ${S.st.players.length}</p>${HOUSES[p.h] && rank > 0 ? quote(playerQuote(p, rank, S.st.players.length)) : ''}
     ${jail ? `<p style="color:var(--ko);max-width:420px;text-align:center">Au pilori jusqu'à ${h2m(jail.u)} : « ${esc(jail.r)} »${jail.f ? ` · amende de ${pts(jail.f)}` : ''}</p>${me ? '' : `<button class="btn" style="max-width:300px;flex:0 0 auto" data-act="tomato" data-id="${esc(id)}">Lancer une tomate</button><p class="mut" id="tomn">${jail.tom ? `${+jail.tom} tomate${jail.tom > 1 ? 's' : ''} reçue${jail.tom > 1 ? 's' : ''}` : ''}</p>`}${perkN(3) ? `<button class="btn sm" style="width:auto;flex:0 0 auto" data-act="pkcrown" data-id="${esc(id)}">Gracier</button>` : ''}${S.st.me.admin ? `<button class="btn sm" style="width:auto;flex:0 0 auto" data-act="pilfree" data-id="${esc(id)}">Libérer</button>` : ''}` : ''}
     ${!me && !jail && p.in !== false && HOUSES[p.h] && inWalls() && Array.isArray(S.st.trib) && !S.st.trib.some(t => t.t === id) ? `<button class="btn sm" style="width:auto;flex:0 0 auto" data-act="tribask" data-id="${esc(id)}">Dénoncer</button>` : ''}
     ${me && (S.st.me.fans || []).length ? `<p class="mut">${S.st.me.fans.length} soutien${S.st.me.fans.length > 1 ? 's' : ''} au village</p><div class="faces">${S.st.me.fans.map(f => face(f)).join('')}</div>` : ''}
@@ -1119,7 +1127,9 @@ const PH = { thumb: null, full: null, sel: new Set(), busy: false, orion: false 
 function viewPhoto() {
   const st = S.st, me = st.me.id, mine = st.photos.filter(p => p.creator === me);
   let h = `<div class="pad"><h2>Photo</h2>`;
-  if (!PH.full) h += `<label class="btn">Prendre la photo<input class="phin" type="file" accept="image/*" capture="environment" hidden></label><p></p>
+  h += (st.phres || []).filter(r => r.no !== me).map(r => `<div class="card" style="border-color:${r.st === 'valid' ? 'var(--ok)' : 'var(--ko)'}">${phresTxt(r, me)}</div>`).join('');
+  if (st.frozen) h += FROZEN('Plus de nouvelle photo : la galerie reste ouverte.');
+  else if (!PH.full) h += `<label class="btn">Prendre la photo<input class="phin" type="file" accept="image/*" capture="environment" hidden></label><p></p>
       <label class="btn sec">Choisir dans mes photos<input class="phin" type="file" accept="image/*" hidden></label>`;
   else h += `<div class="card"><img src="${PH.thumb}" alt="" style="width:100%;border-radius:10px"><h3 style="margin-top:10px">Qui est sur la photo avec toi ?</h3>
       ${HOUSES.map((H, k) => { const L = st.players.filter(p => p.id !== me && p.h === k); return L.length ? `<div class="phh" style="--hc:${H.c}"><button class="chip" data-act="phall" data-h="${k}">${H.e} ${esc(H.n)} : tous</button><div class="faces">${L.map(p => face(p.id, PH.sel.has(p.id) ? 'on' : '', 'phsel')).join('')}</div></div>` : ''; }).join('')}
@@ -1140,7 +1150,7 @@ const QZ = { q: null, res: null, loading: false, spin: false, why: '' };
 const quizIdle = () => { const me = S.st.me, n = Math.max(0, +me.quiz_left || 0);
   return `<div class="pad qzidle"><h2>Quiz</h2><p class="mut" style="align-self:flex-start;margin:-10px 0 0">Devine qui a répondu quoi. Une question par écu, un écu revient chaque heure.</p><div class="ecus">${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div>
     <div class="wheelbox"><b></b><div class="wheel ${QZ.spin ? 'spin' : ''}"></div></div>
-    ${n > 0 ? `<button class="btn" data-act="qzdraw" ${QZ.spin ? 'disabled' : ''}>Tourner la roue</button>` : `<p class="mut">${me.quiz_at ? `Prochain écu à ${esc(h2m(me.quiz_at))}` : (QZ.why ? esc(QZ.why) : '')}</p>${perkN(1) ? `<button class="btn sec" data-act="pkhorse">Enfourcher le destrier · ${perkN(1)}</button>` : ''}`}
+    ${S.st.frozen ? FROZEN('Le quiz est fermé.') : n > 0 ? `<button class="btn" data-act="qzdraw" ${QZ.spin ? 'disabled' : ''}>Tourner la roue</button>` : `<p class="mut">${me.quiz_at ? `Prochain écu à ${esc(h2m(me.quiz_at))}` : (QZ.why ? esc(QZ.why) : '')}</p>${perkN(1) ? `<button class="btn sec" data-act="pkhorse">Enfourcher le destrier · ${perkN(1)}</button>` : ''}`}
     ${S.st.rumor && S.st.rumor.st === 'open' ? `<div class="gz open qzrum"><div class="gzin">${rumorBox(S.st.rumor)}</div></div>` : ''}</div>`; };
 async function viewQuiz() {
   const v = $('#view');
@@ -1157,7 +1167,7 @@ async function viewQuiz() {
     const def = Q[q.qkey];
     const text = q.text ? esc(q.text) : def ? `${esc(def.t)}<br><br><b style="font-size:1.25rem;color:var(--gold)">« ${esc(def.o ? def.o[q.answer] : q.answer)} »</b>` : '';
     h += `<div class="card"><p>${text}</p><div class="faces" style="grid-template-columns:repeat(2,1fr)">${q.options.map(id => face(id, 'big ' + (QZ.res ? (id === QZ.res.subject ? 'good' : (id === QZ.res.choice ? 'bad' : '')) : ''), QZ.res ? '' : 'qzans')).join('')}</div></div>`;
-    if (QZ.res) h += `<div class="card" style="border-color:${QZ.res.correct ? 'var(--ok)' : 'var(--ko)'}">${QZ.res.correct ? `Bien vu ! +${+QZ.res.pts} points` : `Raté, c'était ${esc(P(QZ.res.subject).p)}. ${+QZ.res.pts} point${QZ.res.pts < -1 ? 's' : ''}`}</div><button class="btn" data-act="qznext">Continuer</button>`;
+    if (QZ.res) h += `<div class="card" style="border-color:${QZ.res.correct ? 'var(--ok)' : 'var(--ko)'}">${QZ.res.correct ? `Bien vu ! +${+QZ.res.pts} points` : `Raté, c'était ${esc(P(QZ.res.subject).p)}. ${+QZ.res.pts} point${QZ.res.pts < -1 ? 's' : ''}`}</div><button class="btn" data-act="qznext">${(+S.st.me.quiz_left || 0) > 0 && !S.st.frozen ? 'Question suivante' : 'Continuer'}</button>`;
   }
   $('#view').innerHTML = h + `</div>`;
 }
@@ -1185,11 +1195,12 @@ function viewDefi() {
         ${DV.duel === d.id ? voteBox(d) : `<p></p><button class="btn sm sec" data-act="votechg" data-id="${esc(d.id)}">Changer mon vote</button>`}</div>`;
     }
     if (d.status === 'dispute') return `<div class="card" style="border-color:var(--ko)">${tp}Désaccord sur le gagnant : ${d.members.map(m => `${esc(P(m.id).p)} désigne <b>${m.v ? esc(P(m.v).p) : 'personne'}</b>`).join(' ; ')}.
-      <p class="mut">Mettez-vous d'accord : dès que tout le monde désigne le même gagnant, le défi se règle tout seul. Sinon David arbitre.</p>${my ? voteBox(d) : ''}</div>`;
+      <p class="mut">Mettez-vous d'accord : dès que tout le monde désigne le même gagnant, le défi se règle tout seul. Sinon un admin tranche.</p>${my ? voteBox(d) : ''}</div>`;
     if (d.status === 'done') return `<div class="card" style="border-color:var(--ok)">🏆 ${tp}<b>${esc(P(d.winner).p)}</b> a gagné le défi (${names(ids)}) et rafle ${+d.pot} points.${d.winner !== me && perkN(4) ? `<p></p><button class="btn sm" data-act="pksword" data-id="${esc(d.id)}">Dégainer l'épée</button>` : ''}</div>`;
     return `<div class="card mut">Défi ${d.status === 'refused' ? 'refusé' : 'annulé'} (${names(ids)}).</div>`;
   }).join('');
-  h += `<h3 style="margin-top:14px">Lancer un défi</h3><p class="mut">1. Touche 1 à 7 adversaires. Ils devront accepter.</p><div class="faces">${st.players.filter(p => p.id !== me).map(p => face(p.id, DF.sel.has(p.id) ? 'on' : '', 'dfsel')).join('')}</div>
+  if (st.frozen) h += FROZEN('Plus de nouveau défi.') + `</div>`;
+  else h += `<h3 style="margin-top:14px">Lancer un défi</h3><p class="mut">1. Touche 1 à 7 adversaires. Ils devront accepter.</p><div class="faces">${st.players.filter(p => p.id !== me).map(p => face(p.id, DF.sel.has(p.id) ? 'on' : '', 'dfsel')).join('')}</div>
     <p class="mut" style="margin-top:14px">2. Quel défi ? Que chacun sache à quoi il s'engage.</p><div class="chips">${DTYPES.map((t, i) => `<button class="${DF.type === t ? 'on' : ''}" data-act="dftype" data-i="${i}">${esc(t)}</button>`).join('')}</div>
     ${perkN(5) ? `<div class="chips" style="margin-top:8px"><button class="${lance ? 'on' : ''}" data-act="dflance">Lance : mise ×3</button></div>` : ''}<input type="text" id="dfdetail" maxlength="40" placeholder="Précision, si tu veux (ex. : en 301, en 3 manches)" value="${esc(DF.detail)}"><p></p>
     <button class="btn" data-act="dfsend" ${off(!dfOk(), dfWhy())}>⚔️ Lancer le défi (mise ${stake} points)</button></div>`;
@@ -1268,7 +1279,7 @@ function gossipTab(a) {
 }
 function crierCard(C) {
   if (!C) return '';
-  return `<div class="card ${C.todo.length ? 'alert' : ''}"><h3>${CRIER} Gontran, le Crieur (${C.todo.length})</h3><p class="mut">Ses messages pour le groupe WhatsApp, déjà dans sa voix. Corrige si tu veux, puis « WhatsApp ».</p>
+  return `<div class="card ${C.todo.length ? 'alert' : ''}"><h3>${CRIER} Gontran, le Crieur (${C.todo.length})</h3><p class="mut">Ses messages pour le groupe WhatsApp, déjà dans sa voix. Corrige si tu veux, puis « WhatsApp ».</p>${C.todo.length > 1 ? `<button class="btn sm sec" data-act="cri" data-a="skip_all" data-id="0" data-confirm="Ignorer les ${C.todo.length} messages en attente ?">Tout ignorer (${C.todo.length})</button>` : ''}
     ${C.todo.map(m => `<div class="log"><textarea rows="4" id="cri${+m.id}">${esc(crierVoice(m.t, m.id))}</textarea><div class="row" style="margin-top:6px"><button class="btn sm" data-act="criwa" data-id="${+m.id}">WhatsApp</button><button class="btn sm sec" data-act="cricopy" data-id="${+m.id}">Copier</button><button class="btn sm sec" data-act="cri" data-a="skip" data-id="${+m.id}">Ignorer</button></div><span class="mut">${ago(m.at)}</span></div>`).join('') || '<p class="mut">Rien à crier pour l\'instant.</p>'}
     <h3 style="margin-top:12px">Faire une annonce</h3><p class="mut">Elle s'affiche en bandeau dans le jeu de chacun et dans la gazette, puis arrive ici, prête pour WhatsApp.</p>
     <div class="chips">${ANN.map((t, i) => `<button data-act="annpre" data-i="${i}">${esc(t)}</button>`).join('')}</div>
@@ -1300,7 +1311,7 @@ function cerAdminCard(C) {
     else if (c.t === 'podium') t = `${c.rank === 1 ? '👑 Héritier du château' : ord(c.rank) + ' joueur'} : <b>${esc(P(c.id).p)}</b> (${+c.s})`;
     return `<div class="log" ${C.step === i + 1 ? 'style="background:rgba(231,195,106,.14)"' : ''}>${i + 1}. ${t} <button class="btn sm sec" data-act="cerset" data-s="${i + 1}">Montrer</button></div>`;
   };
-  return `<div class="card"><h3>🏆 Cérémonie${C.step ? ' · en cours' : ''}</h3><p class="mut">Une carte à la fois, sur tous les téléphones et sur le grand écran : les trophées, la photo du week-end, les corporations de la dernière à la première, puis le podium. Tu avances avec « Suivant », ici ou sur l'écran de la cérémonie. ${C.frozen ? 'Les scores sont figés : ce palmarès est définitif.' : 'Les scores ne sont pas figés : ce palmarès peut encore bouger.'} Toi seul vois cette liste.</p>
+  return `<div class="card"><h3>🏆 Cérémonie${C.step ? ' · en cours' : ''}</h3><p class="mut">Une carte à la fois, sur tous les téléphones et sur le grand écran : les trophées, la photo du week-end, les corporations de la dernière à la première, puis le podium. Tu avances avec « Suivant », ici ou sur l'écran de la cérémonie. ${C.frozen ? 'Les scores sont figés : ce palmarès est définitif.' : 'Les scores ne sont pas figés : c\'est une répétition, ce palmarès peut encore bouger et les prix ne sont pas versés.'} Toi seul vois cette liste.</p>
     ${C.step ? `<button class="btn sm" data-act="cerset" data-s="${Math.min(C.n, C.step + 1)}">Suivant ▶</button> <button class="btn sm sec" data-act="cerset" data-s="0">Arrêter la cérémonie</button>` : `<button class="btn sm" data-act="cerstart">Lancer la cérémonie</button>`}
     ${C.steps.map(line).join('')}</div>`;
 }
@@ -1360,8 +1371,8 @@ function paintAdmin() {
       <input type="text" id="hpreason" maxlength="80" placeholder="Motif (ex. : a fait la vaisselle de tout le monde)">
       ${ht.map((h, i) => `<div class="log"><b>${h.e} ${esc(h.n)}</b> · ${h.tot} (moyenne ${h.avg}${h.b ? `, corporation ${h.b > 0 ? '+' : ''}${h.b}` : ''})<br>${[-3, -2, -1, 1, 2, 3].map(d => `<button class="btn sm ${d < 0 ? 'sec' : ''}" data-act="admhp" data-h="${i}" data-d="${d}">${d > 0 ? '+' : '−'}${Math.abs(d)}</button>`).join(' ')}</div>`).join('')}</div>
     ${betAdminCard(S.st)}
-    <div class="card"><h3>Défis à arbitrer (${a.disputes.length})</h3>${a.disputes.map(d => `<div class="log">${d.status === 'dispute' ? 'Désaccord' : 'Sans résultat depuis 3h'} : ${d.members.map(m => `${nm(m.id)} vote ${m.v ? nm(m.v) : 'rien'}`).join(' ; ')}<br>
-      ${d.members.map(m => `<button class="btn sm" data-act="adm" data-a="resolve" data-arg="${arg({ duel: d.id, winner: m.id })}">${nm(m.id)} gagne</button>`).join(' ')} <button class="btn sm sec" data-act="adm" data-a="resolve" data-arg="${arg({ duel: d.id, winner: '' })}">Rembourser</button></div>`).join('') || '<p class="mut">Rien.</p>'}</div>
+    <div class="card"><h3>Défis à arbitrer (${a.disputes.length})</h3>${a.disputes.map(d => `<div class="log">${d.status === 'dispute' ? 'Désaccord' : 'Sans résultat depuis 3h'} : ${d.members.map(m => `${nm(m.id)} vote ${m.v ? nm(m.v) : 'rien'}`).join(' ; ')}<br>${d.members.some(m => m.id === S.st.me.id) ? '<span class="mut">Tu es l\'un des joueurs de ce défi : laisse plutôt un autre admin trancher.</span><br>' : ''}
+      ${d.members.map(m => `<button class="btn sm" data-act="adm" data-a="resolve" data-confirm="${esc(P(m.id).p + ' gagne ce défi ? Les points sont versés tout de suite.')}" data-arg="${arg({ duel: d.id, winner: m.id })}">${nm(m.id)} gagne</button>`).join(' ')} <button class="btn sm sec" data-act="adm" data-a="resolve" data-confirm="Rembourser ce défi ? Chacun reprend sa mise." data-arg="${arg({ duel: d.id, winner: '' })}">Rembourser</button></div>`).join('') || '<p class="mut">Rien.</p>'}</div>
     <div class="card"><h3>🎵 Blind test</h3><p class="mut">Préparer une playlist, lancer une partie, passer les morceaux : tout se fait dans la régie.</p><button class="btn sm" data-act="tab" data-t="bt">Ouvrir la régie du blind test</button></div>
     <div class="card"><h3>Gazette (${(a.feed || []).length})</h3><p class="mut">Retirer une ligne l'efface de la gazette, sans changer les points.</p>${(a.feed || []).map(f => `<div class="log"><span class="mut">${NEWS[f.k] || 'Brève'} ·</span> ${feedLine(f)} <button class="btn sm sec" data-act="adm" data-a="feed_hide" data-arg="${arg({ id: f.id })}">Retirer</button></div>`).join('') || '<p class="mut">Rien pour l\'instant.</p>'}</div>`,
     gossip: () => gossipTab(a),
@@ -1384,7 +1395,7 @@ function paintAdmin() {
     <div class="card"><h3>Paires qui se défient souvent</h3>${a.pairs.map(x => `<div class="log">${nm(x.a)} et ${nm(x.b)} : ${+x.n} défis</div>`).join('') || '<p class="mut">Rien de suspect.</p>'}</div>`,
     final: () => `${S.st.me.super ? `<div class="card"><h3>Régie</h3>${(a.admins || []).map(x => `<div class="log"><b>${esc(x.p)}</b>${x.super ? ' · super admin' : ` <button class="btn sm sec" data-act="adm" data-a="unmake_admin" data-arg="${arg({ player: x.id })}">Retirer</button>`}</div>`).join('')}
       <select id="admnew">${a.players.filter(p => p.role !== 'plebe' && !(a.admins || []).some(x => x.id === p.id)).map(p => `<option value="${esc(p.id)}">${esc(p.p)}</option>`).join('')}</select> <button class="btn sm" data-act="admmake">Nommer admin</button></div>` : ''}<div class="card"><b>Scores ${a.frozen ? 'figés' : 'ouverts'}</b> · figeage automatique : ${esc(auto)}<p></p>
-      ${S.st.me.super ? `<button class="btn sm" data-act="adm" data-a="freeze" data-arg="${arg({ on: !a.frozen })}">${a.frozen ? 'Rouvrir le jeu' : 'Figer les scores maintenant'}</button>` : ''}
+      ${S.st.me.super ? `<button class="btn sm" data-act="adm" data-a="freeze" data-confirm="${a.frozen ? 'Rouvrir le jeu ? Les points bougeront de nouveau, et les prix d\'une cérémonie déjà jouée seront repris.' : 'Figer les scores maintenant ? Plus personne ne pourra marquer de points.'}" data-arg="${arg({ on: !a.frozen })}">${a.frozen ? 'Rouvrir le jeu' : 'Figer les scores maintenant'}</button>` : ''}
       <button class="btn sm sec" data-act="admphotos">Télécharger toutes les photos (un fichier zip)</button><p></p>
       <span class="mut">Base : ${+a.db_mb} Mo utilisés sur 500.</span> ${S.st.me.super ? '<button class="btn sm ko" data-act="admreset">Remise à zéro</button>' : ''}</div>
     ${cerAdminCard(CE)}`,
@@ -1735,10 +1746,14 @@ const ACT = {
     el.disabled = true;
     try { await call('set_answers', { p_answers: o }); toast('Réponses enregistrées'); await backToGame(); } catch (e) { toast(e.message); el.disabled = false; }
   },
+  linkstay: () => closeModal(),
+  linkgo: d => { if (!/^[a-f0-9]{10}$/.test(d.code || '')) return; store.set('evp_code', d.code); store.set('evp_token', null); location.reload(); },
   msopen: () => { MS.open = true; paintCourList(); },
   msclose: () => { MS.open = false; paintCourList(); },
   msguess: async d => {
-    const m = S.st.me.mission; if (MS.busy || !m || !m.id) return; MS.busy = true;
+    const m = S.st.me.mission; if (MS.busy || !m || !m.id) return;
+    if (!confirm(`Désigner ${P(d.id).p} ? ${m.left >= 2 ? 'Tu as deux essais.' : 'C\'est ton dernier essai.'}`)) return;
+    MS.busy = true;
     try {
       const r = await call('mission_guess', { p_id: m.id, p_choice: d.id });
       if (r.correct) { MS.open = false; toast(`Mission accomplie ! +${+r.pts} points`); }
@@ -1806,7 +1821,7 @@ const ACT = {
     PH.busy = false; if (r) { PH.full = PH.thumb = null; PH.sel.clear(); PH.orion = false; GA.loaded = false; } if (S.tab === 'photo' && $('#view')) viewPhoto();
   },
   qzans: async d => { if (!QZ.q || QZ.res) return; try { const r = await call('quiz_answer', { p_qid: QZ.q.qid, p_choice: d.id }); QZ.res = { ...r, choice: d.id }; await refresh(true).catch(() => {}); } catch (e) { toast(e.message); QZ.q = null; } if (S.tab === 'quiz') viewQuiz(); },
-  qznext: () => { QZ.q = null; QZ.res = null; viewQuiz(); },
+  qznext: () => { QZ.q = null; QZ.res = null; if ((+S.st.me.quiz_left || 0) > 0 && !S.st.frozen) return ACT.qzdraw(); viewQuiz(); },
   qzdraw: async () => { if (QZ.spin) return; QZ.spin = true; QZ.why = ''; viewQuiz();
     const [r] = await Promise.all([call('quiz_next').catch(e => ({ done: true, why: e.message })), new Promise(ok => setTimeout(ok, 1700))]);
     QZ.spin = false; QZ.q = r; QZ.res = null; await refresh(true).catch(() => {}); if (S.tab === 'quiz') viewQuiz(); },
@@ -1845,7 +1860,7 @@ const ACT = {
   votecancel: () => { DV.duel = DV.sel = null; paintAlerts(); if (S.tab === 'defi') viewDefi(); },
   votego: async () => {
     if (!DV.duel || !DV.sel) return;
-    const r = await act('vote_duel', { p_duel: DV.duel, p_winner: DV.sel }, x => x.status === 'done' ? `${P(x.winner).p} rafle le pot !` : x.status === 'dispute' ? 'Désaccord : mettez-vous d\'accord, sinon David arbitre' : 'Vote enregistré');
+    const r = await act('vote_duel', { p_duel: DV.duel, p_winner: DV.sel }, x => x.status === 'done' ? `${P(x.winner).p} rafle le pot !` : x.status === 'dispute' ? 'Désaccord : mettez-vous d\'accord, sinon un admin tranche' : 'Vote enregistré');
     if (r) DV.duel = DV.sel = null;
     if ($('#top') && S.st) { paintAlerts(); if (S.tab === 'defi') viewDefi(); }
   },
@@ -1857,7 +1872,7 @@ const ACT = {
   // crieur
   criwa: d => { const ta = $('#cri' + d.id); if (!ta) return; window.open('https://wa.me/?text=' + encodeURIComponent(ta.value.trim() + '\n' + gameLink()), '_blank', 'noopener'); return ACT.cri({ a: 'done', id: d.id }); },
   cricopy: d => { const ta = $('#cri' + d.id); if (ta) copyText(ta.value.trim() + '\n' + gameLink()); },
-  cri: async d => { try { CR = await call('crier', { p_action: d.a, p_arg: { id: +d.id } }); await refresh(true).catch(() => {}); if (S.tab === 'admin') viewAdmin(); } catch (e) { toast(e.message); } },
+  cri: async d => { if (d.confirm && !confirm(d.confirm)) return; try { CR = await call('crier', { p_action: d.a, p_arg: { id: +d.id } }); await refresh(true).catch(() => {}); if (S.tab === 'admin') viewAdmin(); } catch (e) { toast(e.message); } },
   annpre: d => { const i = $('#anntxt'); if (i) { i.value = ANN[+d.i] || ''; i.focus(); } },
   anngo: async () => {
     const v = (($('#anntxt') || {}).value || '').trim(); if (v.length < 3) return toast('Écris ton annonce');
@@ -1982,7 +1997,7 @@ const ACT = {
   gmsgsave: () => ACT.adm({ a: 'gossip_msg', arg: JSON.stringify({ txt: (($('#gmsg') || {}).value || '').trim() }) }),
   admrdel: d => { if (!confirm(`Retirer ${d.p} de la liste des invités ?`)) return; return ACT.adm({ a: 'roster_del', arg: JSON.stringify({ prenom: d.p }) }); },
   admpts: d => { const n = parseInt(prompt(`Points à ajouter ou retirer à ${d.p} (de −50 à 50) :`, ''), 10); if (!n) return; const why = prompt('Motif (pour toi seul) :', '') || ''; return ACT.adm({ a: 'player_points', arg: JSON.stringify({ player: d.id, delta: n, reason: why }) }); },
-  adm: async d => { try { await call('admin_action', { p_action: d.a, p_arg: JSON.parse(d.arg || '{}') }); toast('Fait'); await refresh(true).catch(() => {}); if (S.tab === 'admin') viewAdmin(); } catch (e) { toast(e.message); } },
+  adm: async d => { if (d.confirm && !confirm(d.confirm)) return; try { await call('admin_action', { p_action: d.a, p_arg: JSON.parse(d.arg || '{}') }); toast('Fait'); await refresh(true).catch(() => {}); if (S.tab === 'admin') viewAdmin(); } catch (e) { toast(e.message); } },
   admhp: d => { const why = (($('#hpreason') || {}).value || '').trim(); if (why.length < 3) return toast('Donne un motif (3 caractères au moins)'); return ACT.adm({ a: 'house_points', arg: JSON.stringify({ house: +d.h, delta: +d.d, reason: why }) }); },
   admhealthclear: async () => { if (!confirm('Effacer le journal des erreurs des téléphones ?')) return; try { await call('admin_health', { p_clear: true }); viewAdmin(); } catch (e) { toast(e.message); } },
   admcopy: d => copyText(INVITE_MSG(d.p, inviteLink(d.c))),
@@ -2150,17 +2165,20 @@ function cerPaint() {
   const fc = (id, big) => { const p = P(id); return `<div class="cface ${big ? 'big' : ''}" style="--hc:${HOUSES[p.h].c}">${img(id)}<b>${esc(p.p)}</b></div>`; };
   if (k.t === 'intro') h = `<div class="em">🏰</div><h1>La cérémonie du château</h1><p>Place aux trophées, à la photo du week-end, aux corporations, puis à l'héritier.</p>`;
   else if (k.t === 'trophy') { const ids = k.ids || []; h = `<p class="mut">Trophée</p><div class="em">${esc(k.icon)}</div><h1>${esc(k.title)}</h1><p>${esc(k.sub)}</p><div class="cfaces">${ids.map(id => fc(id, ids.length === 1)).join('')}</div>${k.more ? `<p class="mut">et ${+k.more} autres à égalité</p>` : ''}<p class="val">${esc(k.val)}</p>${k.bonus ? `<p class="mut">+${+k.bonus} pour sa corporation</p>` : ''}`; }
-  else if (k.t === 'photo') { const src = okImg(k.thumb); conf = true; h = `<p class="mut">Vous avez voté</p><h1>⭐ La photo du week-end</h1>${src ? `<img class="cphoto" src="${src}" alt="">` : ''}<p>${names(k.ids || [])}</p><p class="val">${esc(k.val)}</p>`; }
+  else if (k.t === 'photo') { const src = okImg(k.thumb); conf = true; h = `<p class="mut">Vous avez voté</p><h1>⭐ La photo du week‑end</h1>${src ? `<img class="cphoto" src="${src}" alt="">` : ''}<p>${names(k.ids || [])}</p><p class="val">${esc(k.val)}</p>`; }
   else if (k.t === 'house') {
     const H = HOUSES[k.h] || HOUSES[0], first = k.rank === 1; hc = H.c; conf = first;
     h = `<p class="mut">${first ? 'La corporation victorieuse' : ord(k.rank) + ' corporation sur ' + (+k.of)}</p><div class="em">${H.e}</div><h1>${esc(H.n)}</h1><p class="val">${+k.tot} points</p><div class="cfaces">${S.st.players.filter(p => p.h === k.h).map(p => fc(p.id)).join('')}</div>`;
   } else if (k.t === 'podium') {
     const p = P(k.id), first = k.rank === 1; hc = HOUSES[p.h].c; conf = first;
-    h = `<p class="mut">${first ? 'La vie pro de David est enterrée. Le château revient à' : ord(k.rank) + ' du classement'}</p><div class="em">${first ? '👑' : k.rank === 2 ? '🥈' : '🥉'}</div><div class="cfaces">${fc(k.id, true)}</div>${first ? '<h1>L\'héritier du château</h1>' : ''}<p class="val">${+k.s} points</p>`;
+    h = `<p class="mut">${first ? 'La vie pro de David est enterrée. Le château revient à' : ord(k.rank) + ' du classement'}</p><div class="em">${first ? '👑' : k.rank === 2 ? '🥈' : '🥉'}</div><div class="cfaces">${fc(k.id, true)}</div>${first ? '<h1>L\'héritier du château</h1>' : ''}<p class="val">${+k.s} points</p>${+k.eq ? `<p class="mut">Ex æquo aux points avec ${+k.eq} autre${k.eq > 1 ? 's' : ''} joueur${k.eq > 1 ? 's' : ''}</p>` : ''}`;
   } else h = `<div class="em">🥂</div><h1>Merci d'avoir joué</h1><p>La galerie et le classement restent ouverts : ils sont à vous.</p>`;
   let cf = ''; if (conf) for (let i = 0; i < 70; i++) cf += `<i class="conf" style="left:${Math.random() * 100}%;background:${[hc, '#e7c36a', '#fff'][i % 3]};animation-duration:${2 + Math.random() * 3}s;animation-delay:${Math.random() * 1.5}s"></i>`;
   el.style.setProperty('--hc', hc);
-  el.innerHTML = `${cf}<div class="cbody">${h}</div><div class="cnav"><span class="mut">${+c.step} / ${+c.n}</span>${adm ? `<button class="btn sm sec" data-act="cerset" data-s="${Math.max(1, c.step - 1)}">◀</button><button class="btn sm" data-act="cerset" data-s="${Math.min(c.n, c.step + 1)}">Suivant ▶</button><button class="btn sm sec" data-act="cerset" data-s="0">Terminer</button>` : ''}<button class="btn sm sec" data-act="cerhide">Revenir au jeu</button></div>`;
+  el.innerHTML = `${cf}<div class="cbody">${h}</div><div class="cnav"><span class="mut">${+c.step} / ${+c.n}</span>${adm ? `<button class="btn sm sec" data-act="cerset" data-s="${Math.max(1, c.step - 1)}">◀</button><button class="btn sm" data-act="cerset" data-s="${Math.min(c.n, c.step + 1)}" ${c.step >= c.n ? 'disabled' : ''}>Suivant ▶</button><button class="btn sm sec" data-act="cerset" data-s="0">Terminer</button>` : ''}<button class="btn sm sec" data-act="cerhide">Revenir au jeu</button></div>`;
+  if (k.t === 'photo' && k.pid) {   // la vignette d'abord, puis la photo en grand dès qu'elle arrive (grand écran)
+    const step = c.step; call('photo_full', { p_photo: k.pid }).then(r => { const im = $('#cer .cphoto'); if (im && CER.step === step && r && okImg(r.img)) im.src = r.img; }).catch(() => {});
+  }
 }
 
 // Console de debug (voir en-tête du fichier)
@@ -2250,12 +2268,22 @@ function tryUpdate() {
 setTimeout(checkVersion, 20000); setInterval(() => { if (!document.hidden) checkVersion(); }, 180000); setInterval(tryUpdate, 15000);
 
 // ----------------------------------------------------------------- démarrage
+// Un lien personnel ouvert sur un téléphone déjà connecté. Le sien : on le retient, rien à demander. Celui d'un autre : on demande avant de changer de compte.
+async function linkSwitch() {
+  const code = INV.alt; INV.alt = null; if (!code || !S.st) return;
+  let r; try { r = await rpc('invite', { p_code: code }); } catch (e) { return; }   // lien inconnu ou réseau absent : on reste où on est
+  if (!r || !r.p || !S.st) return;
+  if (r.p === S.st.me.p) { INV.code = code; store.set('evp_code', code); return; }
+  modal(`<div class="card"><h3>Ce lien est celui de ${esc(r.p)}</h3><p>Ce téléphone est connecté au nom de <b>${esc(S.st.me.p)}</b>.</p><button class="btn" data-act="linkstay">Rester ${esc(S.st.me.p)}</button><p></p>
+    <button class="btn" style="background:transparent;border:1px solid var(--line);color:inherit" data-act="linkgo" data-code="${esc(code)}">Je suis ${esc(r.p)}</button></div>`);
+}
 async function boot() {
   loadCache();
   if (new URLSearchParams(location.search).has('tv')) { S.tv = true; document.body.classList.add('tv'); }
   if (S.token && !new URLSearchParams(location.search).has('gratter')) {   // ?gratter : revoir la page d'arrivée, même déjà inscrit
-    try { await enter(S.token); return; }
+    try { await enter(S.token); linkSwitch(); return; }
     catch (e) { if (S.token) { app.innerHTML = `<div class="pad"><h1>EVP</h1><div class="card">${esc(e.message)}<br><br><button class="btn" data-act="reload">Réessayer</button></div></div>`; return; } }
+    if (INV.alt) { store.set('evp_code', INV.alt); location.reload(); }   // la session a expiré : le lien qu'on vient d'ouvrir prend la suite
     return;   // session expirée : l'accueil est déjà affiché, avec le bandeau du lien personnel s'il y en a un
   }
   if (INV.code) {   // lien personnel : un invité déjà inscrit rentre directement
