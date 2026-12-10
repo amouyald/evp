@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '63';
+const V = '64';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -562,10 +562,9 @@ const JOBS = [['Champion du billard à jeun', 'Ambassadeur des tournées génér
 function reveal(house, depart, again) {
   const old = document.querySelector('.reveal'); if (old) old.remove();
   const pleb = house == null || !HOUSES[house], h = pleb ? VILLAGE : HOUSES[house], me = (S.st && S.st.me) || {}, ans = me.answers || R.answers || {}, name = me.p || R.prenom || '';
-  let fz = 'dimanche, 11 h'; if (S.st && S.st.freeze_at) { const d = ts(S.st.freeze_at); if (!isNaN(d)) fz = `${d.toLocaleDateString('fr-FR', { weekday: 'long' })}, ${h2m(d)}`; }
   const job = (JOBS[+ans.q1] || [])[+ans.q3] || 'Recrue polyvalente', calm = again || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const L = pleb ? ['Entre le Château, représenté par Gontran, directeur des ressources humaines,', `et <b>${esc(name)}</b>, ci-après le stagiaire.`, 'Poste : <b>villageois</b>', 'Durée : le week-end.', 'Rémunération : aucune. Tomates fournies.']
-    : ['Entre le Château, représenté par Gontran, directeur des ressources humaines,', `et <b>${esc(name)}</b>, ci-après la recrue.`, `Poste : <b>${esc(job)}</b>`, `Période d'essai : jusqu'à ${esc(fz)}.`, `Rémunération : la gloire, et ${+depart || 30} points.`];
+    : ['Entre le Château, représenté par Gontran, directeur des ressources humaines,', `et <b>${esc(name)}</b>, ci-après la recrue.`, `Poste : <b>${esc(job)}</b>`, 'Période d\'essai : le week-end.', `Rémunération : la gloire, et ${+depart || 30} points.`];
   const el = document.createElement('div'); el.className = 'reveal hire' + (calm ? ' calm' : ''); el.style.setProperty('--hc', h.c); document.body.appendChild(el);
   el.innerHTML = `<div class="contrat"><h1><span class="hw" style="animation-delay:.3s">${pleb ? 'Convention de stage' : 'Contrat à durée indéterminée'}</span></h1>
     ${L.map((t, i) => `<p><span class="hw" style="animation-delay:${1.3 + i * 1.05}s">${t}</span></p>`).join('')}
@@ -743,7 +742,6 @@ function paintTv() {
   const st = S.st, L = $('#tvl'), R2 = $('#tvr'); if (!L || !R2 || !st) return;
   const hs = houseTotals(st).filter(h => h.cnt).sort((a, b) => b.tot - a.tot);
   let fz = st.frozen ? 'Les scores sont figés.' : '';
-  if (!st.frozen && st.freeze_at) { const d = ts(st.freeze_at); if (!isNaN(d)) fz = `Scores figés ${d.toLocaleDateString('fr-FR', { weekday: 'long' })} à ${hm(d)}.`; }
   L.innerHTML = `<h1>EVP</h1><p class="hook">${esc(HOOK)}</p>${hs.map((h, k) => `<div class="tvh" style="--hc:${h.c}"><i>${k + 1}</i><span>${h.e} ${esc(h.n)}</span><b>${h.tot}</b></div>`).join('')}
     <p class="mut">${esc(fz)}</p><div class="tvqr"><img src="qr-accueil.svg" alt=""><span class="tvs">${esc(gameLink().replace(/^https?:\/\//, '').replace(/\/$/, ''))}</span></div>`;
   R2.innerHTML = `<h3>👑 La cour</h3>${st.players.slice(0, 8).map((p, i) => `<div class="rank" style="--hc:${HOUSES[p.h].c}"><i>${rankOf(st.players, i)}</i>${img(p.id)}<span>${esc(p.p)} ${HOUSES[p.h].e}${pilOf(p) ? ' ⛓️' : ''}</span><b>${+p.s}</b></div>`).join('')}
@@ -976,8 +974,7 @@ function gazette(st, o = {}) {
     return `${sep}<li${i ? '' : ' class="une"'}><time>${h2m(f.at)}</time><div><span class="rub">${NEWS[f.k] || 'Brève'}</span><p><span${w}>${line}</span></p></div></li>`;
   }).join('');
   const top = st.players.filter(p => p.s > 0).slice(0, 4); let fz = '';
-  if (st.frozen) fz = 'Les scores sont figés. Rendez-vous au brunch pour le verdict.';
-  else if (st.freeze_at) { const d = ts(st.freeze_at); if (!isNaN(d)) fz = `Scores figés ${d.toLocaleDateString('fr-FR', { weekday: 'long' })} à ${h2m(d)}.`; }
+  if (st.frozen) fz = 'Les scores sont figés. Le verdict tombe à la cérémonie.';
   const body = `<header class="gzh"><h2${GZ.head || tv ? '' : ' class="w"'}>La Gazette</h2><p>Tharoiseau · ${esc(date)}</p><svg viewBox="0 0 150 14" fill="none" stroke="#7a160f" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7c18-9 30 9 48 0s14-8 23 0 5 8 23 0 30-9 48 0"/></svg></header>
     ${tv ? '' : sec('À ton nom', gzMine(st))}${sec('Avis', A)}
     ${items ? `<h3 class="gzs"><span>Nouvelles</span></h3><ol class="gzn">${items}</ol>${!tv && news.length > max ? `<button class="gzmore" data-act="gzmore">Dérouler la suite</button>` : ''}` : ''}
@@ -1095,14 +1092,13 @@ function playerCard(id) {
 // Les règles du château : six sceaux, une règle sous chacun. Montré une fois, après l'entrée dans le jeu ; on le retrouve dans sa fiche.
 function rulesShow(force) {
   if (!S.st || (!force && (store.get('evp_rules') || !store.get('evp_new')))) return; if ($('#rules')) return;   // d'elle-même, la lettre ne vient qu'une fois, sur le téléphone de l'inscription
-  let fz = 'dimanche'; if (S.st.freeze_at) { const d = ts(S.st.freeze_at); if (!isNaN(d)) fz = `${d.toLocaleDateString('fr-FR', { weekday: 'long' })} à ${h2m(d)}`; }
   const R = [['🏰', 'Cour', 'Le classement, la gazette et les nouvelles du château.'], ['📸', 'Photo', 'Pose avec d\'autres invités. Plus vous êtes nombreux, et nouveaux les uns pour les autres, plus ça rapporte.'],
     ['❓', 'Quiz', 'Devine qui a répondu quoi. Juste, tu gagnes. Faux, tu perds un peu.'], ['⚔️', 'Défi', 'Défie qui tu veux, à ce que tu veux. Le gagnant rafle la mise.'], ['🖼️', 'Galerie', 'Toutes les photos du week-end. Vote pour ta préférée.']];
   const el = document.createElement('div'); el.id = 'rules';
   // Une seule lettre cachetée. Le sceau rompu, le rabat se lève et la lettre se déplie : la règle du jeu, puis une ligne par onglet, avec la barre du bas en légende.
   el.innerHTML = `<p class="rhint">Touche le sceau pour le rompre</p>
     <button class="env" data-act="rule" aria-label="Rompre le sceau"><span class="envf"></span><span class="seal2"><i class="h1"><b>EVP</b></i><i class="h2"><b>EVP</b></i></span></button>
-    <div class="letter"><div class="lbody"><h2>Les règles du château</h2><p class="lead">${nb(`Tu fais partie d'une corporation. Chaque point que tu gagnes compte pour elle. La meilleure, ${fz}, hérite du château.`)}</p>
+    <div class="letter"><div class="lbody"><h2>Les règles du château</h2><p class="lead">${nb(`Tu fais partie d'une corporation. Chaque point que tu gagnes compte pour elle. La meilleure, à la fin du week-end, hérite du château.`)}</p>
       ${R.map(r => `<div class="rl"><span class="ric">${r[0]}</span><div><b>${r[1]}</b><p>${nb(r[2])}</p></div></div>`).join('')}
       <div class="rnav">${R.map(r => `<span><b>${r[0]}</b>${r[1]}</span>`).join('')}</div><p class="rleg">les onglets, en bas de ton écran</p></div>
       <button class="gzb" data-act="rulesok" id="rulesok">Entrer dans la cour</button></div>`;
