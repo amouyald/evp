@@ -131,6 +131,8 @@ try {
     ok('admin : cinq sous-onglets, « En direct » ouvert d\'abord', await p.locator('.admnav button').count() === 5 && await p.locator('.admnav button.on').innerText().then(t => /En direct/.test(t)) && await p.locator('#hpreason').count() === 1 && await p.locator('#asks').count() === 0);
     const seen = []; for (const k of ['gossip', 'setup', 'players', 'final']) { await p.click(`.admnav [data-s="${k}"]`); seen.push((await p.locator('#admroot h3').allInnerTexts()).join(' | ')); }
     ok('admin : chaque sous-onglet a ses cartes (récolte, liens, joueurs, cérémonie)', /Récolte/.test(seen[0]) && /Liens personnels/.test(seen[1]) && /Parchemins/.test(seen[1]) && seen[2].includes(`Joueurs (${N})`) && /Santé/.test(seen[2]) && /Cérémonie/.test(seen[3]), seen.map(x => x.split(' | ').length).join(' + ') + ' cartes');
+    await p.click('.admnav [data-s="players"]'); await p.locator('details.pl summary').first().click(); await p.locator('details.pl [data-act="admin2"]').first().click(); await p.waitForTimeout(500);
+    ok('admin : sortir un joueur des murs', (db.pres || []).some(a => a.p_action === 'set' && a.p_arg.in === false));
     await p.click('.admnav [data-s="players"]'); ok('admin : la page se charge avec la liste des joueurs', (await p.locator('#admroot').innerText().catch(() => '')).includes(`Joueurs (${N})`));
 
     // Blind test, pendant un morceau : le champ de réponse doit être là tout de suite, et le compte à rebours doit descendre.
@@ -221,6 +223,20 @@ try {
       ok('rumeur : un vote part, puis plus de bouton', (dbr.rum || []).length === 1 && dbr.rum[0].p_arg.choice === dbr.players[2].id && await pr.locator('.avis.rum button.bopt').count() === 0 && await pr.locator('.avis.rum .bopt.on').count() === 1);
       dbr.rumor.st = 'found'; await pr.reload(); await pr.waitForSelector('.avis.rum', { timeout: 20000 }).catch(() => {});
       ok('rumeur : percée, le nom tombe', /Démasqué : /.test((await pr.locator('.avis.rum').innerText()).replace(/\u00a0/g, ' ')) && await pr.locator('.avis.rum .bopt.hit').count() === 1 && !er.length, er.join(' | ')); await cr.close(); }
+    { // présence : hors les murs, pont-levis, départ
+      const dv = makeDb(8), cv = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), v = await cv.newPage(), ev = []; dv.out = true;
+      await cv.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111117'); });
+      await attach(v, dv, { admin: false }, ev); await v.goto(URL0); await v.waitForSelector('#tabs button', { timeout: 20000 }); await v.waitForTimeout(1600);
+      ok('hors les murs : la cour et la galerie seulement, « Au village », pas de règles du jeu', await v.locator('#tabs button').count() === 2 && /Au village/.test(await v.locator('#top').innerText()) && await v.locator('#rules').count() === 0);
+      await v.goto(URL0 + '#pont=abcdef0123'); await v.reload(); await v.waitForSelector('#tabs button[data-t="quiz"]', { timeout: 20000 }).catch(() => {});
+      ok('pont-levis : le scan fait entrer, le jeu complet s\'ouvre', (dv.pres || []).length === 1 && dv.pres[0].p_action === 'enter' && dv.pres[0].p_arg.code === 'abcdef0123' && await v.locator('#tabs button').count() >= 5 && !/Au village/.test(await v.locator('#top').innerText()));
+      await v.evaluate(() => { localStorage.setItem('evp_rules', '1'); const r = document.querySelector('#rules'); if (r) r.remove(); }); await v.click('#top'); await v.waitForSelector('[data-hold="leave"]', { timeout: 5000 }).catch(() => {});
+      await v.locator('[data-hold="leave"]').dispatchEvent('pointerdown'); await v.waitForTimeout(400); const early = (dv.pres || []).length; await v.waitForTimeout(1300);
+      ok('départ : il faut un appui long sur « Quitter le château »', early === 1 && dv.pres.length === 2 && dv.pres[1].p_action === 'leave' && !ev.length, ev.join(' | ')); await cv.close();
+      const dp = makeDb(8), cp = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), pp = await cp.newPage(), ep = []; dp.out = true; dp.role = 'plebe';
+      await cp.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111118'); });
+      await attach(pp, dp, { admin: false }, ep); await pp.goto(URL0 + '#pont=abcdef0123'); await pp.waitForSelector('#tabs button', { timeout: 20000 }); await pp.waitForTimeout(1500);
+      ok('plèbe : ni score ni corporation en tête, deux onglets, pas de règles', await pp.locator('#top .sc').count() === 0 && await pp.locator('#tabs button').count() === 2 && await pp.locator('#rules').count() === 0 && !ep.length, ep.join(' | ')); await cp.close(); }
     const db2 = makeDb(6, { wait: { n: 3, h: [true, true, true, false] } }), c2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), q = await c2.newPage(), e2 = [];
     await c2.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111114'); localStorage.setItem('evp_rules', '1'); });
     await attach(q, db2, { admin: false }, e2); await q.goto(URL0); await q.waitForSelector('#wait', { timeout: 20000 }).catch(() => {});

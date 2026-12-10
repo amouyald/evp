@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '34';
+const V = '35';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -51,13 +51,27 @@ const pic = id => S.selfies[id] || S.small[id] || '', pics = () => ({ ...S.small
 const lowData = () => { const c = navigator.connection || {}; return !!c.saveData || /(^|-)2g$/.test(c.effectiveType || ''); };
 const idle = ms => new Promise(r => window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: ms }) : setTimeout(r, Math.min(ms, 350)));
 // Lien personnel (…/#k=code) : il dit qui tu es. On le retire de la barre d'adresse et on le garde sur le téléphone.
-const INV = { code: store.get('evp_code'), p: null, pris: false };
+const INV = { code: store.get('evp_code'), p: null, pris: false, role: 'joueur' };
 (() => {
   const m = /[#&]k=([a-f0-9]{10})\b/i.exec(location.hash || ''); if (!m) return;
   const code = m[1].toLowerCase();
   if (code !== INV.code) { INV.code = code; store.set('evp_code', code); S.token = null; store.set('evp_token', null); }
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
 })();
+// Pont-levis (…/#pont=code), l'affiche collée à l'entrée du château : la scanner depuis son compte fait entrer dans les murs.
+(() => {
+  const m = /[#&]pont=([a-f0-9]{10})\b/i.exec(location.hash || ''); if (!m) return;
+  store.set('evp_pont', m[1].toLowerCase());
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+})();
+const inWalls = () => !S.st || S.st.me.in !== false;   // dans les murs (un château d'avant la présence ne dit rien : on y est)
+const isPlebe = () => !!(S.st && S.st.me.role === 'plebe');
+async function pontLevis() {
+  const c = store.get('evp_pont'); if (!c || !S.st) return;
+  if (inWalls() || isPlebe()) { store.set('evp_pont', null); return; }
+  try { await call('presence', { p_action: 'enter', p_arg: { code: c } }); store.set('evp_pont', null); toast('Le pont-levis s\'abaisse. Bienvenue dans les murs.'); S.tab = 'cour'; await refresh(true); paintChrome(); render(); setTimeout(() => rulesShow(false), 1500); }
+  catch (e) { toast(e.message); if (!/vendredi/.test(e.message)) store.set('evp_pont', null); }
+}
 // Parchemin caché (…/#q=code), scanné avec l'appareil photo : on le garde sur le téléphone le temps que le joueur soit connecté.
 (() => {
   const m = /[#&]q=([a-f0-9]{8})\b/i.exec(location.hash || ''); if (!m) return;
@@ -447,12 +461,12 @@ async function welcome() {
 async function inviteBanner(my) {
   if (!INV.code) return;
   if (!INV.p) {
-    try { const r = await rpc('invite', { p_code: INV.code }); INV.p = r.p; INV.pris = !!r.pris; }
+    try { const r = await rpc('invite', { p_code: INV.code }); INV.p = r.p; INV.pris = !!r.pris; INV.role = r.role || 'joueur'; }
     catch (e) { if (/Lien inconnu/.test(e.message)) { INV.code = null; store.set('evp_code', null); toast('Ce lien n\'est plus valable : choisis ton portrait'); } return; }
   }
-  const t = PT.get(INV.p); if (my !== wSeq || !$('#invite') || !t) return;
+  const t = PT.get(INV.p); if (my !== wSeq || !$('#invite') || (!t && INV.role !== 'plebe')) return;   // la plèbe n'a pas de portrait dans l'escalier
   if (SC.on && !SC.done && !SC.n && SC.name !== INV.p) { SC.name = INV.p; scratchDraw(); }   // la page à gratter salue l'invité par son prénom, tant qu'elle est intacte
-  INV.pris = t.pris;
+  if (t) INV.pris = t.pris;
   $('#invite').innerHTML = `<div class="card alert"><h3>${INV.pris ? 'Bon retour' : 'Bonjour'} ${esc(INV.p)} !</h3>
     <button class="btn" data-act="who" data-p="${esc(INV.p)}">${INV.pris ? 'Entrer avec mon code' : 'C\'est parti'}</button></div>`;
 }
@@ -535,7 +549,9 @@ function reveal(house, depart) {
 
 // ----------------------------------------------------------------- coque
 let cour = null, courCanvas = null, courBusy = false;
-const P = id => S.st.players.find(p => p.id === id) || { id, p: '?', h: 0, s: 0 };
+const VILLAGE = { n: 'Village', c: '#8a7a5c', e: '', d: '' };
+const P = id => S.st.players.find(p => p.id === id) || (S.st.village || []).find(p => p.id === id) || { id, p: '?', h: 0, s: 0 };
+const inCourt = l => l.filter(p => p.in !== false);   // la cour ne montre que ceux qui sont dans les murs
 // Répétition générale : …/?foule=29 complète la cour 3D de ce téléphone avec des pantins inventés (rien n'est envoyé au château,
 // le classement ne change pas), pour voir avant le week-end si l'image reste fluide quand tout le monde est là. Un bandeau donne la mesure.
 const FOULE = { n: Math.min(60, Math.max(0, Math.round(+new URLSearchParams(location.search).get('foule')) || 0)), fake: [], prev: null };
@@ -566,13 +582,14 @@ function shell() {
     <nav class="tabs" id="tabs"></nav>`;
 }
 function paintChrome() {
-  const st = S.st, me = P(st.me.id), rank = st.players.findIndex(p => p.id === me.id) + 1, h = HOUSES[me.h], n = todo(st);
-  $('#top').style.setProperty('--hc', h.c);
-  $('#top').innerHTML = `${img(me.id)}<div><b>${esc(me.p)}</b><br><span class="chip" style="--hc:${h.c}">${esc(h.n)}</span></div>
-    <div class="sc">${+me.s}<small>${rank}ᵉ sur ${st.players.length}${st.frozen ? ' · figé' : ''}${S.offline ? ' · hors ligne' : ''}</small></div>`;
-  const tabs = [['cour', '🏰', 'Cour', 0], ['photo', '📸', 'Photo', n.ph], ['quiz', '❓', 'Quiz', 0], ['defi', '⚔️', 'Défi', n.du], ['galerie', '🖼️', 'Galerie', 0]];
-  if (st.bt || S.tab === 'bt') tabs.push(['bt', '🎵', 'Blind', 0]);
+  const st = S.st, me = P(st.me.id), rank = st.players.findIndex(p => p.id === me.id) + 1, h = HOUSES[me.h] || VILLAGE, n = todo(st), out = !inWalls(), pleb = isPlebe();
+  $('#top').style.setProperty('--hc', h.c); document.body.classList.toggle('village', out);
+  $('#top').innerHTML = `${img(me.id)}<div><b>${esc(me.p)}</b><br>${pleb ? '' : `<span class="chip" style="--hc:${h.c}">${esc(h.n)}</span>`}${out ? ' <span class="chip" style="--hc:#6f6250">Au village</span>' : ''}</div>
+    ${pleb ? '' : `<div class="sc">${+me.s}<small>${rank}ᵉ sur ${st.players.length}${st.frozen ? ' · figé' : ''}${S.offline ? ' · hors ligne' : ''}</small></div>`}`;
+  const tabs = out ? [['cour', '🏰', 'Cour', 0], ['galerie', '🖼️', 'Galerie', 0]] : [['cour', '🏰', 'Cour', 0], ['photo', '📸', 'Photo', n.ph], ['quiz', '❓', 'Quiz', 0], ['defi', '⚔️', 'Défi', n.du], ['galerie', '🖼️', 'Galerie', 0]];
+  if (!out && (st.bt || S.tab === 'bt')) tabs.push(['bt', '🎵', 'Blind', 0]);
   if (st.me.admin) tabs.push(['admin', '🛠️', 'Admin', +st.me.crier || 0]);
+  if (!tabs.some(t => t[0] === S.tab)) { S.tab = 'cour'; setTimeout(render, 0); }   // hors les murs : pas de photo, de quiz ni de défi
   $('#tabs').innerHTML = tabs.map(t => `<button class="${S.tab === t[0] ? 'on' : ''}" data-act="tab" data-t="${t[0]}"><b>${t[1]}</b>${t[2]}${t[3] ? `<span class="dot">${t[3]}</span>` : ''}</button>`).join('');
   paintAlerts();
 }
@@ -701,7 +718,7 @@ async function mountCour() {
   if (!cour || !S.st) return;
   if (slot && courCanvas.parentNode !== slot) slot.appendChild(courCanvas);
   if (FOULE.n && slot && !$('#foule')) slot.insertAdjacentHTML('beforeend', '<div id="foule" style="position:absolute;left:8px;top:8px;z-index:2;max-width:64%;font:12px/1.35 system-ui,sans-serif;background:rgba(8,12,24,.8);color:#fff;padding:5px 9px;border-radius:9px;pointer-events:none">Répétition : mesure en cours…</div>');
-  cour.update(crowd(S.st.players), pics(), S.st.me.id, S.st.hb, { egg: !!S.st.me.egg, eggs: S.st.me.eggs || [] }); cour.setActive(S.tab === 'cour' && !!slot && !document.hidden);
+  cour.update(crowd(inCourt(S.st.players)), pics(), S.st.me.id, S.st.hb, { egg: !!S.st.me.egg, eggs: S.st.me.eggs || [] }); cour.setActive(S.tab === 'cour' && !!slot && !document.hidden);
 }
 const houseTotals = st => HOUSES.map((h, i) => { const l = st.players.filter(p => p.h === i), avg = l.length ? Math.round(l.reduce((a, p) => a + p.s, 0) / l.length) : 0, b = (st.hb && +st.hb[i]) || 0; return { ...h, cnt: l.length, avg, b, tot: avg + b }; });
 const ts = x => new Date(typeof x === 'string' ? x.replace(/(\.\d{3})\d+/, '$1') : x);   // le château envoie 6 décimales de secondes, certains navigateurs n'en lisent que 3
@@ -769,6 +786,8 @@ function feedLine(f) {
   if (f.k === 'ann') return `Oyez, oyez ! ${esc(f.t)}`;
   if (f.k === 'badge') { const hh = HOUSES[f.h] || HOUSES[0]; return `Les <b>${esc(hh.n)}</b> ont posé au complet : ${pts(f.d || 10)} chacun, et l'insigne de la corporation pour tous ses membres`; }
   if (f.k === 'gos') return f.a ? `C'était <b>${A}</b> : ${esc(f.t)}` : `On murmure que quelqu'un, ici, ${esc(f.t)} Qui ?`;
+  if (f.k === 'in') return `<b>${A}</b>${f.a && HOUSES[P(f.a).h] ? `, des ${esc(HOUSES[P(f.a).h].n)},` : ''} franchit le pont-levis`;
+  if (f.k === 'out') return `<b>${A}</b> quitte le château`;
   if (f.k === 'rum0') return `Une rumeur court : quelqu'un, ici, ${esc(f.t)} Qui ?`;
   if (f.k === 'rum') return f.a ? `Rumeur percée. C'était <b>${A}</b> : ${esc(f.t)}` : `La rumeur reste un mystère : ${+f.d || 0} l'avaient percée, pas assez pour démasquer qui que ce soit`;
   if (f.k === 'pil') return `<b>${A}</b> est mis au pilori : « ${esc(f.t)} »${f.d < 0 ? `, amende de ${pts(Math.abs(f.d))}` : ''}`;
@@ -883,14 +902,14 @@ function paintCourList() {
   const gi = $('#gfreason'); if (gi) gi.addEventListener('input', e => { GF.reason = e.target.value; });
   gzAfter();
 }
-const rankRow = (p, i, me) => `<div class="rank ${p.id === me ? 'me' : ''}" style="--hc:${HOUSES[p.h].c}" data-act="card" data-id="${esc(p.id)}"><i>${i + 1}</i>${img(p.id)}<span>${esc(p.p)}${p.bdg ? ' ' + HOUSES[p.h].e : ''}${pilOf(p) ? ' · au pilori' : ''}${i < 4 && p.s > 0 ? `<small>${COUR[i].replace(/^\S+\s/, '')}</small>` : ''}</span><b>${+p.s}</b></div>`;
+const rankRow = (p, i, me) => `<div class="rank ${p.id === me ? 'me' : ''}" style="--hc:${HOUSES[p.h].c}" data-act="card" data-id="${esc(p.id)}"><i>${i + 1}</i>${img(p.id)}<span>${esc(p.p)}${p.bdg ? ' ' + HOUSES[p.h].e : ''}${p.in === false ? ' · hors les murs' : ''}${pilOf(p) ? ' · au pilori' : ''}${i < 4 && p.s > 0 ? `<small>${COUR[i].replace(/^\S+\s/, '')}</small>` : ''}</span><b>${+p.s}</b></div>`;
 function playerCard(id) {
-  const p = P(id), h = HOUSES[p.h], rank = S.st.players.findIndex(x => x.id === id) + 1, jail = pilOf(p), me = id === S.st.me.id, q = S.st.me.qr;
+  const p = P(id), h = HOUSES[p.h] || VILLAGE, rank = S.st.players.findIndex(x => x.id === id) + 1, jail = pilOf(p), me = id === S.st.me.id, q = S.st.me.qr;
   sheet(`<div class="face big" style="--hc:${h.c}">${img(id)}</div><h2>${esc(p.p)}</h2><span class="chip" style="--hc:${h.c}">${esc(h.n)}</span><p>${rank <= 4 && p.s > 0 ? COUR[rank - 1].replace(/^\S+\s/, '') + ' · ' : ''}${pts(p.s)} · ${rank}ᵉ sur ${S.st.players.length}</p>
     ${jail ? `<p style="color:var(--ko);max-width:420px;text-align:center">Au pilori jusqu'à ${h2m(jail.u)} : « ${esc(jail.r)} »${jail.f ? ` · amende de ${pts(jail.f)}` : ''}</p>${me ? '' : `<button class="btn" style="max-width:300px;flex:0 0 auto" data-act="tomato" data-id="${esc(id)}">Lancer une tomate</button><p class="mut" id="tomn">${jail.tom ? `${+jail.tom} tomate${jail.tom > 1 ? 's' : ''} reçue${jail.tom > 1 ? 's' : ''}` : ''}</p>`}${S.st.me.admin ? `<button class="btn sm" style="width:auto;flex:0 0 auto" data-act="pilfree" data-id="${esc(id)}">Libérer</button>` : ''}` : ''}
     ${(p.it || []).length ? `<p style="max-width:420px;text-align:center">Porte ${p.it.map(lootName).join(', ')}.</p>` : ''}
     ${me ? `<p class="mut">Secrets : ${myEggs(S.st).length} sur 6${q ? ` · Parchemins : ${+q.n} sur ${+q.tot}` : ''}</p><button class="btn sm" data-act="ranks">Le classement</button> <button class="btn sm sec" data-act="rules">Les règles</button>
-      <div class="row" id="account"><button class="btn sec sm" data-act="chgselfie">Refaire mon selfie</button><button class="btn sec sm" data-act="answers">Mes réponses</button><button class="btn sec sm" data-act="logout">Me déconnecter</button></div>` : ''}`);
+      <div class="row" id="account"><button class="btn sec sm" data-act="chgselfie">Refaire mon selfie</button><button class="btn sec sm" data-act="answers">Mes réponses</button><button class="btn sec sm" data-act="logout">Me déconnecter</button></div>${S.st.me.role === 'joueur' && S.st.me.in === true ? '<button class="btn sec sm hold" data-hold="leave"><i></i>Quitter le château</button>' : ''}` : ''}`);
 }
 // Les règles du château : six sceaux, une règle sous chacun. Montré une fois, après l'entrée dans le jeu ; on le retrouve dans sa fiche.
 function rulesShow(force) {
@@ -1161,16 +1180,17 @@ function paintAdmin() {
     gossip: () => gossipTab(a),
     setup: () => `<div class="card"><h3>Liens personnels</h3><p class="mut">Un lien par invité, à envoyer en message privé : il le reconnaît sans prénom à choisir et le reconnecte tout seul. Pour les autres, <a href="affiche.html" target="_blank" rel="noopener" style="color:var(--gold)">l'affiche QR à imprimer</a> mène à l'accueil commun.</p>
       <button class="btn sm" data-act="admlinks">Copier tous les messages (non inscrits)</button>
-      ${(a.invites || []).map(v => `<div class="log"><b>${esc(v.p)}</b>${v.pris ? ' · ✓ inscrit' : ''}<br><button class="btn sm sec" data-act="admcopy" data-p="${esc(v.p)}" data-c="${esc(v.code)}">Copier le message</button> <a class="btn sm sec" href="https://wa.me/?text=${encodeURIComponent(INVITE_MSG(v.p, inviteLink(v.code)))}" target="_blank" rel="noopener">WhatsApp</a></div>`).join('')}</div>
+      ${(a.invites || []).slice().sort((x, y) => (x.role === 'plebe') - (y.role === 'plebe')).map(v => `<div class="log"><b>${esc(v.p)}</b>${v.role === 'plebe' ? ' · plèbe' : ''}${v.pris ? ' · ✓ inscrit' : ''}<br><button class="btn sm sec" data-act="admcopy" data-p="${esc(v.p)}" data-c="${esc(v.code)}">Copier le message</button> <a class="btn sm sec" href="https://wa.me/?text=${encodeURIComponent(INVITE_MSG(v.p, inviteLink(v.code)))}" target="_blank" rel="noopener">WhatsApp</a></div>`).join('')}</div>
     <div class="card"><h3>Pas encore inscrits (${a.missing.length})</h3><p>${a.missing.map(n => `<span class="tagx">${esc(n)}<button data-act="admrdel" data-p="${esc(n)}" aria-label="Retirer">×</button></span>`).join(' ') || 'Tout le monde est là.'}</p>
-      <div class="row"><input type="text" id="addname" maxlength="30" placeholder="Ajouter un invité (prénom)"><button class="btn sm" style="flex:0 0 auto" data-act="admadd">Ajouter</button></div></div>
+      <div class="row"><input type="text" id="addname" maxlength="30" placeholder="Ajouter un invité (prénom)"><select id="addrole" style="flex:0 0 auto;width:auto"><option value="plebe">Plèbe</option><option value="joueur">Joueur</option></select><button class="btn sm" style="flex:0 0 auto" data-act="admadd">Ajouter</button></div></div>
+    <div class="card"><h3>Pont-levis</h3><button class="btn sm" data-act="pontprint">Affiche à imprimer</button></div>
     <div class="card"><h3>Ouverture du jeu</h3><p class="mut">Allumé, le jeu n'ouvre aux joueurs que lorsque chaque corporation a un membre et qu'ils sont au moins cinq. En attendant ils voient la file devant le château. Aujourd'hui : ${S.st.gate ? 'allumé' : 'éteint, le jeu est ouvert à tous'}.</p><button class="btn sm" data-act="adm" data-a="gate" data-arg="${arg({ on: !S.st.gate })}">${S.st.gate ? 'Ouvrir à tous' : 'Attendre cinq joueurs et les quatre corporations'}</button></div>
     ${qrCard(QA)}
     <div class="card"><h3>Questions bonus du quiz</h3>${a.seeds.map(s => `<div class="log">${esc(s.q)} → <b>${esc(s.a)}</b> <button class="btn sm ${s.on ? '' : 'sec'}" data-act="adm" data-a="seed" data-arg="${arg({ id: s.id, on: !s.on })}">${s.on ? 'Active' : 'Inactive'}</button></div>`).join('')}</div>
     <div class="card"><h3>Répartition des réponses</h3><p class="mut">${split('q1')}</p><p class="mut">${split('q3')}</p></div>`,
-    players: () => `<div class="card"><h3>Joueurs (${a.players.length})</h3>${a.players.map(p => `<details class="pl" ${ADS === 'all' ? 'open' : ''}><summary>${img(p.id)}<b>${esc(p.p)}</b> ${HOUSES[p.h].e} <span>${+p.s} pts${p.fails ? ` · ${+p.fails} codes faux` : ''}${p.hp ? ' · donneur' : ''}${pilOf(P(p.id)) ? ' · au pilori' : ''}</span></summary>
+    players: () => `<div class="card"><h3>Joueurs (${a.players.filter(p => p.role !== 'plebe').length})${a.players.some(p => p.role === 'plebe') ? ` · Village (${a.players.filter(p => p.role === 'plebe').length})` : ''}</h3>${a.players.map(p => `<details class="pl" ${ADS === 'all' ? 'open' : ''}><summary>${img(p.id)}<b>${esc(p.p)}</b> ${HOUSES[p.h] ? HOUSES[p.h].e : ''} <span>${p.role === 'plebe' ? 'village' : `${+p.s} pts · ${p.in === false ? 'hors les murs' : 'dans les murs'}`}${p.banned ? ' · banni' : ''}${p.fails ? ` · ${+p.fails} codes faux` : ''}${p.hp ? ' · donneur' : ''}${pilOf(P(p.id)) ? ' · au pilori' : ''}</span></summary>
       ${TXT.map(k => `${esc(Q[k].t)} « ${esc(p.answers[k] ?? '—')} » <button class="btn sm sec" data-act="adm" data-a="${p.hidden.includes(k) ? 'unhide' : 'hide'}" data-arg="${arg({ player: p.id, qkey: k })}">${p.hidden.includes(k) ? 'Masquée, réafficher' : 'Masquer du quiz'}</button>`).join('<br>')}<br>
-      ${pilBtn(p.id, p.p)} <button class="btn sm sec" data-act="admpin" data-id="${esc(p.id)}">Nouveau code</button> <button class="btn sm ${p.hp ? '' : 'sec'}" data-act="adm" data-a="set_hp" data-arg="${arg({ player: p.id, on: !p.hp })}">${p.hp ? 'Donne des points de corporation ✓' : 'Peut donner des points de corporation'}</button> <button class="btn sm sec" data-act="admpts" data-id="${esc(p.id)}" data-p="${esc(p.p)}">Corriger ses points</button> <button class="btn sm sec" data-act="adm" data-a="make_admin" data-arg="${arg({ player: p.id })}">Rendre admin</button> <button class="btn sm sec" data-act="admnot" data-id="${esc(p.id)}" data-p="${esc(p.p)}">Ce n'est pas lui</button> <button class="btn sm sec" data-act="admdel" data-id="${esc(p.id)}" data-p="${esc(p.p)}">Supprimer</button></details>`).join('')}</div>
+      ${pilBtn(p.id, p.p)} <button class="btn sm sec" data-act="admpin" data-id="${esc(p.id)}">Nouveau code</button> <button class="btn sm ${p.hp ? '' : 'sec'}" data-act="adm" data-a="set_hp" data-arg="${arg({ player: p.id, on: !p.hp })}">${p.hp ? 'Donne des points de corporation ✓' : 'Peut donner des points de corporation'}</button> <button class="btn sm sec" data-act="admpts" data-id="${esc(p.id)}" data-p="${esc(p.p)}">Corriger ses points</button> <button class="btn sm sec" data-act="adm" data-a="make_admin" data-arg="${arg({ player: p.id })}">Rendre admin</button> ${p.role === 'plebe' ? `<button class="btn sm sec" data-act="admin2" data-a="ban" data-arg="${arg({ player: p.id, on: !p.banned })}">${p.banned ? 'Lever le bannissement' : 'Bannir du village'}</button> ` : `<button class="btn sm ${p.in === false ? '' : 'sec'}" data-act="admin2" data-a="set" data-arg="${arg({ player: p.id, in: p.in === false })}">${p.in === false ? 'Faire entrer dans les murs' : 'Sortir des murs'}</button> `}<button class="btn sm sec" data-act="admnot" data-id="${esc(p.id)}" data-p="${esc(p.p)}">Ce n'est pas lui</button> <button class="btn sm sec" data-act="admdel" data-id="${esc(p.id)}" data-p="${esc(p.p)}">Supprimer</button></details>`).join('')}</div>
     ${healthCard(HL)}
     <div class="card"><h3>Journal des tricheurs (${a.cheats.length})</h3>${a.cheats.map(c => `<div class="log"><b>${esc(c.p || (c.suspects && c.suspects.length ? 'anonyme, même réseau que ' + c.suspects.join(', ') : 'anonyme'))}</b> · ${esc(c.what)} · ${esc(new Date(c.at).toLocaleString('fr-FR'))}<br><span class="mut">${esc(JSON.stringify(c.detail))} · ${esc(c.ip || '')} · ${esc((c.ua || '').slice(0, 90))}</span>${c.p && idOf.has(c.p) ? '<br>' + pilBtn(idOf.get(c.p), c.p, 'Pris la main dans le sac : a tenté de tricher') : ''}</div>`).join('') || '<p class="mut">Personne n\'a mordu.</p>'}</div>
     <div class="card"><h3>Paires qui se défient souvent</h3>${a.pairs.map(x => `<div class="log">${nm(x.a)} et ${nm(x.b)} : ${+x.n} défis</div>`).join('') || '<p class="mut">Rien de suspect.</p>'}</div>`,
@@ -1442,7 +1462,7 @@ const ACT = {
   back: () => { R.change = false; backToGame(); },
   logout: () => { if (confirm('Te déconnecter ? Il te faudra ton code pour revenir.')) logout(); },
   who: d => {
-    const t = PT.get(d.p); if (!t) return;
+    const t = PT.get(d.p) || (INV.p === d.p ? { pris: INV.pris, i: 0 } : null); if (!t) return;
     if (t.pris) { stopHall(); return loginView(d.p); }
     if (!INV.code || INV.p !== d.p) { return toast('Ce portrait attend son invité, et son lien personnel'); }   // on ne s'inscrit qu'avec son propre lien
     stopHall();
@@ -1459,7 +1479,7 @@ const ACT = {
     const src = $('#cropc'); if (!src) return;
     const mk = (n, q) => { const c = document.createElement('canvas'); c.width = c.height = n; c.getContext('2d').drawImage(src, 0, 0, n, n); return c.toDataURL('image/jpeg', q); };
     R.selfie = mk(256, 0.72); R.selfieS = mk(112, 0.7);
-    if (!R.change) return questionsView();
+    if (!R.change) return INV.role === 'plebe' ? ACT.register({}, el) : questionsView();
     el.disabled = true;
     try { await call('set_selfie', { p_selfie: R.selfie, p_selfie_s: R.selfieS }); R.change = false; toast('Selfie mis à jour'); await backToGame(); }
     catch (e) { toast(e.message); el.disabled = false; }
@@ -1467,11 +1487,11 @@ const ACT = {
   chgselfie: () => { R.change = true; crop.img = null; if (cour) cour.setActive(false); selfieView(); },
   ans: d => { R.answers[d.k] = +d.i; const y = window.scrollY; questionsView(); window.scrollTo(0, y); },
   register: async (d, el) => {
-    const a = R.answers; if (a.q1 == null || a.q3 == null || TXT.some(k => !(a[k] || '').trim())) return toast('Réponds aux 6 questions');
+    const a = R.answers, pleb = INV.role === 'plebe'; if (!pleb && (a.q1 == null || a.q3 == null || TXT.some(k => !(a[k] || '').trim()))) return toast('Réponds aux 6 questions');
     el.disabled = true;
     try {
       const r = await rpc('register2', { p_code: INV.code, p_pin: R.pin, p_answers: a, p_selfie: R.selfie }, 30000);
-      S.smallSent = true; await enter(r.token); reveal(r.house, r.depart);
+      S.smallSent = true; await enter(r.token); if (r.role !== 'plebe') reveal(r.house, r.depart);
       call('set_selfie', { p_selfie: null, p_selfie_s: R.selfieS }).catch(() => {});
     } catch (e) {
       // la première tentative est peut-être passée sans que la réponse arrive : on tente la connexion avec le code choisi
@@ -1658,6 +1678,10 @@ const ACT = {
   qrdoprint: () => window.print(),
   qrclose: () => { const el = $('#sheet'); if (el) el.remove(); },
   // cérémonie
+  leave: async () => { try { await call('presence', { p_action: 'leave' }); const m = document.querySelector('.modal'); if (m) m.remove(); toast('Tu as quitté le château'); await refresh(true); paintChrome(); render(); } catch (e) { toast(e.message); } },
+  admin2: async d => { try { await call('presence', { p_action: d.a, p_arg: JSON.parse(d.arg || '{}') }); toast('Fait'); await refresh(true).catch(() => {}); viewAdmin(); } catch (e) { toast(e.message); } },
+  pontprint: () => { const po = AD && AD.pont; if (!po || !po.bits) return toast('Affiche indisponible'); const old = $('#sheet'); if (old) old.remove(); const el = document.createElement('div'); el.id = 'sheet';
+    el.innerHTML = `<div class="noprint"><div class="row"><button class="btn sm" data-act="qrdoprint">Imprimer</button><button class="btn sm sec" data-act="qrclose">Fermer</button></div></div><div class="pont"><h1>Pont-levis</h1>${qrSvg(po.bits)}<p>Vise ce code avec ton téléphone pour entrer dans les murs.</p></div>`; document.body.appendChild(el); },
   rumvote: d => act('rumor', { p_action: 'vote', p_arg: { choice: d.c } }, () => 'Ton vote est dans l\'urne'),
   rumadm: async d => { try { await call('rumor', { p_action: d.a, p_arg: JSON.parse(d.arg || '{}') }); toast('Fait'); await refresh(true).catch(() => {}); if (S.tab === 'admin') viewAdmin(); } catch (e) { toast(e.message); } },
   betpick: d => act('bet', { p_action: 'pick', p_arg: { bet: +d.b, opt: +d.o } }, r => r.changed ? 'Choix modifié' : `Mise de ${+r.paid} points placée`),
@@ -1697,7 +1721,7 @@ const ACT = {
   admhealthclear: async () => { if (!confirm('Effacer le journal des erreurs des téléphones ?')) return; try { await call('admin_health', { p_clear: true }); viewAdmin(); } catch (e) { toast(e.message); } },
   admcopy: d => copyText(INVITE_MSG(d.p, inviteLink(d.c))),
   admlinks: () => { const l = ((AD && AD.invites) || []).filter(v => !v.pris); if (!l.length) return toast('Tout le monde est inscrit'); copyText(l.map(v => INVITE_MSG(v.p, inviteLink(v.code))).join('\n\n')); },
-  admadd: () => { const v = ($('#addname').value || '').trim(); if (v) return ACT.adm({ a: 'roster_add', arg: JSON.stringify({ prenom: v }) }); },
+  admadd: () => { const v = ($('#addname').value || '').trim(); if (v) return ACT.adm({ a: 'roster_add', arg: JSON.stringify({ prenom: v, role: ($('#addrole') || {}).value || 'plebe' }) }); },
   admreset: () => { if (prompt('Remettre TOUS les scores à zéro et supprimer photos, défis et quiz ? C\'est irréversible. Tape RESET pour confirmer :') === 'RESET') return ACT.adm({ a: 'reset_scores' }); },
   admnot: d => { if (!confirm(`Supprimer le compte de ${d.p} et changer son lien personnel ? Il faudra lui renvoyer le nouveau lien.`)) return; return ACT.adm({ a: 'not_him', arg: JSON.stringify({ player: d.id }) }); },
   admpin: d => { const pin = prompt('Nouveau code à 4 chiffres pour ce joueur :'); if (pin) return ACT.adm({ a: 'reset_pin', arg: JSON.stringify({ player: d.id, pin }) }); },
@@ -1725,7 +1749,7 @@ Object.assign(ACT, BTACT);
 // Verrou anti double clic : tant qu'une action est en route vers le château, et un court instant après le réaffichage,
 // les autres actions qui changent quelque chose sont ignorées (un second toucher ne tombe plus sur le bouton apparu sous le doigt). La navigation reste libre.
 const LOCKED = new Set(['betpick', 'betnew', 'betclose', 'betwin', 'betvoid', 'login', 'register', 'selfok', 'resume', 'anssave', 'msguess', 'gfsend', 'photoyes', 'photono', 'phsend', 'qzans', 'dfsend', 'duelyes', 'duelno', 'votego', 'vph',
-  'adm', 'admhp', 'hpgive', 'gosadd', 'rumvote', 'rumadm', 'askadd', 'askwa', 'asktel', 'askkeep', 'gmsgsave', 'admrdel', 'admpts', 'admnot', 'admadd', 'admreset', 'admpin', 'admdel', 'cri', 'criwa', 'anngo', 'pilgo', 'pilfree', 'qron', 'cerset', 'cerstart']);
+  'adm', 'admhp', 'hpgive', 'gosadd', 'rumvote', 'rumadm', 'askadd', 'askwa', 'asktel', 'askkeep', 'gmsgsave', 'admrdel', 'admpts', 'admnot', 'admin2', 'leave', 'admadd', 'admreset', 'admpin', 'admdel', 'cri', 'criwa', 'anngo', 'pilgo', 'pilfree', 'qron', 'cerset', 'cerstart']);
 const LK = { n: 0, until: 0, timer: 0 };
 function unlock(quick) { LK.n = 0; LK.until = quick ? 0 : performance.now() + 450; clearTimeout(LK.timer); document.body.classList.remove('busy'); document.querySelectorAll('.wait').forEach(x => x.classList.remove('wait')); }
 document.addEventListener('click', e => {
@@ -1742,6 +1766,10 @@ document.addEventListener('click', e => {
     r.then(done, done);
   }
 });
+// Appui long (1,2 s) : pour les gestes qu'on ne veut pas faire d'un doigt qui glisse.
+let holdT = null;
+document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('[data-hold]'); if (!b) return; b.classList.add('on'); clearTimeout(holdT); holdT = setTimeout(() => { b.classList.remove('on'); const f = ACT[b.dataset.hold]; if (f) f(b.dataset, b); }, 1200); });
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) document.addEventListener(ev, () => { clearTimeout(holdT); document.querySelectorAll('[data-hold].on').forEach(b => b.classList.remove('on')); }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'pin') { const b = app.querySelector('[data-act="login"],[data-act="pinok"]'); if (b) b.click(); } });
 
 // ----------------------------------------------------------------- cycle
@@ -1761,7 +1789,7 @@ function repaint() {
   const st = S.st; if (!st || !$('#top')) return; paintWait();
   cerSync();
   paintChrome();
-  if (cour) cour.update(crowd(st.players), pics(), st.me.id, st.hb, { egg: !!st.me.egg, eggs: st.me.eggs || [] });
+  if (cour) cour.update(crowd(inCourt(st.players)), pics(), st.me.id, st.hb, { egg: !!st.me.egg, eggs: st.me.eggs || [] });
   if (S.tv) paintTv();
   else if (S.tab === 'cour') { if (!GF.open && !MS.open) paintCourList(); }
   else if (S.tab === 'defi') { const a = document.activeElement; if (!(a && a.id === 'dfdetail')) viewDefi(); }   // on ne coupe pas quelqu'un qui écrit le sujet de son défi
@@ -1804,8 +1832,8 @@ async function enter(token) {
   if (okImg(R.selfie) && !pic(S.st.me.id)) S.small[S.st.me.id] = R.selfie;   // on vient de s'inscrire : sa propre tête est déjà là
   shell(); cerSync(); paintChrome(); render(); debugPanel(); paintWait();   // le jeu s'affiche dès que le château a répondu ; les têtes et la 3D suivent
   syncFaces(S.st);
-  claimQr();
-  if (!S.tv) setTimeout(() => { if (S.token && $('#top') && !document.querySelector('.modal,.reveal,#cer')) rulesShow(false); }, 1200);
+  claimQr(); pontLevis();
+  if (!S.tv && inWalls()) setTimeout(() => { if (S.token && $('#top') && !document.querySelector('.modal,.reveal,#cer')) rulesShow(false); }, 1200);
 }
 function poll() {
   if (!S.token || !S.st || document.hidden) return;
@@ -1961,7 +1989,7 @@ async function boot() {
     return;   // session expirée : l'accueil est déjà affiché, avec le bandeau du lien personnel s'il y en a un
   }
   if (INV.code) {   // lien personnel : un invité déjà inscrit rentre directement
-    try { const r = await rpc('invite', { p_code: INV.code }); INV.p = r.p; INV.pris = !!r.pris; if (r.token) { await enter(r.token); return; } }
+    try { const r = await rpc('invite', { p_code: INV.code }); INV.p = r.p; INV.pris = !!r.pris; INV.role = r.role || 'joueur'; if (r.token) { await enter(r.token); return; } }
     catch (e) { if (/Lien inconnu/.test(e.message)) { INV.code = null; store.set('evp_code', null); } if (S.token) { S.token = null; store.set('evp_token', null); } }
   }
   if (store.get('evp_q')) setTimeout(() => toast('🗝️ Parchemin trouvé ! Connecte-toi pour l\'empocher.'), 1200);
