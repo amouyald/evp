@@ -101,6 +101,15 @@ try {
     await tab(p, 'photo'); ok('crieur : plus de bandeau en tête de l\'onglet Photo', !/à crier/.test(await txt(p, '#alerts')));
     ok('admin : aucune erreur', !errs.length, errs.join(' | ')); void db; await ctx.close();
   }
+  { // un joueur soutenu par un villageois ouvre quand même sa fiche (elle plantait : le villageois n'a pas de corporation), et toutes ses actions y sont, sans bouton « Plus »
+    const { p, errs, ctx } = await open(`st.village = [{ id: 'vil1', p: 'Alexandra', r: 'plebe', h: null, v: 0, ch: st.me.id, d: 10 }]; st.me.fans = ['vil1'];`);
+    await p.evaluate(() => document.querySelector('[data-act="top"]').click()); await p.waitForSelector('.modal #account', { timeout: 4000 }).catch(() => {});
+    const m = await txt(p, '.modal'), n = await p.locator('.modal #account button').count();
+    ok('fiche : elle s\'ouvre avec un soutien au village, huit actions visibles, pas de « Plus »', /1 soutien au village/.test(m) && /Alexandra/.test(m) && n === 8 && !/\bPlus\b/.test(m) && !errs.length, n + ' | ' + errs.join(' | ')); await ctx.close();
+    const o = await open(`st.village = [{ id: 'vil1', p: 'Alexandra', r: 'plebe', h: null, v: 0, d: 30 }]; st.cer = { step: 13, n: 20, card: { t: 'trophy', icon: '🏘️', title: 'Le Prix du village', sub: 'La plus grosse bourse du village', ids: ['vil1'], more: 0, val: '30 deniers' } };`, { admin: true });
+    await o.p.waitForSelector('#cer', { timeout: 8000 }).catch(() => {});
+    ok('cérémonie : le Prix du village s\'affiche avec la tête d\'un villageois', /Le Prix du village/.test(await txt(o.p, '#cer')) && /Alexandra/.test(await txt(o.p, '#cer')) && !o.errs.length, o.errs.join(' | ')); await o.ctx.close();
+  }
   { // cour : les prénoms qui se recouvrent s'effacent (image à regarder)
     const { ctx } = await open('', { n: 29, shot: process.env.SHOT || '/tmp/cour-corrections.png' }); await ctx.close();
   }

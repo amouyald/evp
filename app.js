@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '64';
+const V = '65';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -644,7 +644,7 @@ if (FOULE.n) setInterval(() => {
   else if (n > 0) el.textContent = head + ` · ${Math.round((s.sum - a.sum) / n)} ms entre deux images · ${Math.round(100 * (s.ns - a.ns) / n)} % d'images lentes · ${s.calls} passes · netteté ${s.ratio}`;
 }, 2000);
 const img = id => pic(id) ? `<img src="${pic(id)}" alt="">` : `<span class="ph"></span>`;
-const face = (id, cls = '', act = '', extra = '') => { const p = P(id); return `<button class="face ${cls}" style="--hc:${HOUSES[p.h].c}" ${act ? `data-act="${act}"` : ''} ${extra} data-id="${esc(id)}">${img(id)}${esc(p.p)}</button>`; };
+const face = (id, cls = '', act = '', extra = '') => { const p = P(id); return `<button class="face ${cls}" style="--hc:${(HOUSES[p.h] || VILLAGE).c}" ${act ? `data-act="${act}"` : ''} ${extra} data-id="${esc(id)}">${img(id)}${esc(p.p)}</button>`; };
 const names = ids => ids.map(id => esc(P(id).p)).join(', ');
 const todo = st => {
   const me = st.me.id;
@@ -2158,7 +2158,7 @@ function cerPaint() {
   const c = S.st && S.st.cer; if (!c || !c.card) return;
   let el = $('#cer'); if (!el) { el = document.createElement('div'); el.id = 'cer'; document.body.appendChild(el); }
   const k = c.card, adm = S.st.me.admin; let h = '', hc = '#16203a', conf = false;
-  const fc = (id, big) => { const p = P(id); return `<div class="cface ${big ? 'big' : ''}" style="--hc:${HOUSES[p.h].c}">${img(id)}<b>${esc(p.p)}</b></div>`; };
+  const fc = (id, big) => { const p = P(id); return `<div class="cface ${big ? 'big' : ''}" style="--hc:${(HOUSES[p.h] || VILLAGE).c}">${img(id)}<b>${esc(p.p)}</b></div>`; };
   if (k.t === 'intro') h = `<div class="em">🏰</div><h1>La cérémonie du château</h1><p>Place aux trophées, à la photo du week-end, aux corporations, puis à l'héritier.</p>`;
   else if (k.t === 'trophy') { const ids = k.ids || []; h = `<p class="mut">Trophée</p><div class="em">${esc(k.icon)}</div><h1>${esc(k.title)}</h1><p>${esc(k.sub)}</p><div class="cfaces">${ids.map(id => fc(id, ids.length === 1)).join('')}</div>${k.more ? `<p class="mut">et ${+k.more} autres à égalité</p>` : ''}<p class="val">${esc(k.val)}</p>${k.bonus ? `<p class="mut">+${+k.bonus} pour sa corporation</p>` : ''}`; }
   else if (k.t === 'photo') { const src = okImg(k.thumb); conf = true; h = `<p class="mut">Vous avez voté</p><h1>⭐ La photo du week‑end</h1>${src ? `<img class="cphoto" src="${src}" alt="">` : ''}<p>${names(k.ids || [])}</p><p class="val">${esc(k.val)}</p>`; }
