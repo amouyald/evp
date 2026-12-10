@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '36';
+const V = '37';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -527,26 +527,34 @@ function answersView() {
     ${TXT.map(k => txq(k, AN)).join('')}<button class="btn" data-act="anssave">Enregistrer</button><p></p><button class="btn sec" data-act="back">Annuler</button></div>`;
   bindTxq(AN);
 }
-function reveal(house, depart) {
-  const el = document.createElement('div'); el.className = 'reveal'; document.body.appendChild(el);
-  let i = 0, delay = 70;
-  const tick = () => {
-    const h = HOUSES[i % 4]; el.style.setProperty('--hc', h.c);
-    el.innerHTML = `<p class="mut">Quatre corporations, une par étape de la carrière de David. Le château délibère…</p><div class="em">${h.e}</div><h1>${esc(h.n)}</h1>`;
-    i++; delay *= 1.09;
-    if (delay < 420 || (i - 1) % 4 !== house) setTimeout(tick, Math.min(delay, 420)); else fin();
-  };
-  const fin = () => {
-    const h = HOUSES[house]; el.classList.add('fin'); el.style.setProperty('--hc', h.c);
-    let conf = '';
-    for (let k = 0; k < 60; k++) conf += `<i class="conf" style="left:${Math.random() * 100}%;background:${[h.c, '#e7c36a', '#fff'][k % 3]};animation-duration:${2 + Math.random() * 3}s;animation-delay:${Math.random() * 1.5}s"></i>`;
-    el.innerHTML = `${conf}<p>${esc(R.prenom || '')}, tu rejoins la corporation des</p><div class="em">${h.e}</div><h1>${esc(h.n)}</h1><p>${esc(h.d)}</p>
-      <p class="mut">Tu démarres avec ${+depart} points.</p><button class="btn" style="max-width:320px">Entrer dans la cour</button>`;
-    el.querySelector('button').addEventListener('click', () => { el.remove(); setTimeout(() => rulesShow(false), 400); });
-  };
-  tick();
+// L'embauche : la corporation se découvre en signant son contrat. Le parchemin s'écrit ligne à ligne, les emblèmes défilent,
+// le sceau tombe, et un appui long sur le sceau vaut signature. La plèbe signe une convention de stage au village.
+const JOBS = [['Champion du billard à jeun', 'Ambassadeur des tournées générales', 'Directeur des paris douteux', 'Responsable des coups de bluff'],
+  ['Coach de cardio sur dancefloor', 'Direction du dancefloor', 'Chef de projet after', 'Stagiaire en déhanché'],
+  ['Responsable des siestes stratégiques', 'Chargé de récupération active', 'Directeur du réveil difficile', 'Expert en grasse matinée'],
+  ['Chef pizzaïolo de l\'endurance', 'Traiteur des fins de soirée', 'Fondateur de la pizzeria de 3 h', 'Responsable de la dernière part']];
+function reveal(house, depart, again) {
+  const old = document.querySelector('.reveal'); if (old) old.remove();
+  const pleb = house == null || !HOUSES[house], h = pleb ? VILLAGE : HOUSES[house], me = (S.st && S.st.me) || {}, ans = me.answers || R.answers || {}, name = me.p || R.prenom || '';
+  let fz = 'dimanche, 11 h'; if (S.st && S.st.freeze_at) { const d = ts(S.st.freeze_at); if (!isNaN(d)) fz = `${d.toLocaleDateString('fr-FR', { weekday: 'long' })}, ${h2m(d)}`; }
+  const job = (JOBS[+ans.q1] || [])[+ans.q3] || 'Recrue polyvalente', calm = again || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const L = pleb ? ['Entre le Château, représenté par Gontran, directeur des ressources humaines,', `et <b>${esc(name)}</b>, ci-après le stagiaire.`, 'Poste : <b>villageois</b>', 'Durée : le week-end.', 'Rémunération : aucune. Tomates fournies.']
+    : ['Entre le Château, représenté par Gontran, directeur des ressources humaines,', `et <b>${esc(name)}</b>, ci-après la recrue.`, `Poste : <b>${esc(job)}</b>`, `Période d'essai : jusqu'à ${esc(fz)}.`, `Rémunération : la gloire, et ${+depart || 30} points.`];
+  const el = document.createElement('div'); el.className = 'reveal hire' + (calm ? ' calm' : ''); el.style.setProperty('--hc', h.c); document.body.appendChild(el);
+  el.innerHTML = `<div class="contrat"><h1><span class="hw" style="animation-delay:.3s">${pleb ? 'Convention de stage' : 'Contrat à durée indéterminée'}</span></h1>
+    ${L.map((t, i) => `<p><span class="hw" style="animation-delay:${1.3 + i * 1.05}s">${t}</span></p>`).join('')}
+    <p class="hj">${pleb ? 'Vous restez' : 'Vous rejoignez'}</p><div class="hem"></div><h2 class="hname"></h2>
+    <button class="hseal" data-hold="hiresign" aria-label="Signer"><i></i>${pleb ? '' : h.e}</button><p class="hsig">Appuie sur le sceau pour signer</p></div><button class="hskip">Passer</button>`;
+  const em = el.querySelector('.hem'), nm = el.querySelector('.hname'), T = [];
+  const land = () => { T.forEach(clearTimeout); el.classList.add('landed'); em.innerHTML = pleb ? '' : h.e; nm.textContent = pleb ? 'au village' : h.n + ' Corp.'; el.style.setProperty('--hc', h.c); if (navigator.vibrate && !calm) navigator.vibrate([30, 40, 60]); };
+  el.querySelector('.hskip').addEventListener('click', () => { el.classList.add('calm'); land(); });
+  if (calm) return land();
+  T.push(setTimeout(() => el.classList.add('skipok'), 3000));
+  T.push(setTimeout(() => {   // les quatre emblèmes défilent, ralentissent, s'arrêtent
+    el.classList.add('roll'); if (pleb) return land();
+    let i = 0, delay = 80; const tick = () => { const x = HOUSES[i % 4]; em.innerHTML = x.e; el.style.setProperty('--hc', x.c); i++; delay *= 1.12; if (delay < 430 || (i - 1) % 4 !== house) T.push(setTimeout(tick, Math.min(delay, 430))); else land(); }; tick();
+  }, 1300 + L.length * 1050 + 500));
 }
-
 // ----------------------------------------------------------------- le confessionnal
 // Chacun glisse des billets sur les joueurs : les commandes du château d'abord, puis qui il veut (trois au plus).
 // Un billet commence par un verbe, parce qu'il servira tel quel : « Quelqu'un, ici, a déjà… ». Rien ne sort sans l'accord d'un admin.
@@ -933,7 +941,7 @@ function playerCard(id) {
     ${jail ? `<p style="color:var(--ko);max-width:420px;text-align:center">Au pilori jusqu'à ${h2m(jail.u)} : « ${esc(jail.r)} »${jail.f ? ` · amende de ${pts(jail.f)}` : ''}</p>${me ? '' : `<button class="btn" style="max-width:300px;flex:0 0 auto" data-act="tomato" data-id="${esc(id)}">Lancer une tomate</button><p class="mut" id="tomn">${jail.tom ? `${+jail.tom} tomate${jail.tom > 1 ? 's' : ''} reçue${jail.tom > 1 ? 's' : ''}` : ''}</p>`}${S.st.me.admin ? `<button class="btn sm" style="width:auto;flex:0 0 auto" data-act="pilfree" data-id="${esc(id)}">Libérer</button>` : ''}` : ''}
     ${(p.it || []).length ? `<p style="max-width:420px;text-align:center">Porte ${p.it.map(lootName).join(', ')}.</p>` : ''}
     ${me ? `<p class="mut">Secrets : ${myEggs(S.st).length} sur 6${q ? ` · Parchemins : ${+q.n} sur ${+q.tot}` : ''}</p><button class="btn sm" data-act="ranks">Le classement</button> <button class="btn sm sec" data-act="rules">Les règles</button>
-      <div class="row" id="account"><button class="btn sec sm" data-act="chgselfie">Refaire mon selfie</button><button class="btn sec sm" data-act="answers">Mes réponses</button><button class="btn sec sm" data-act="cfopen">Confessionnal</button><button class="btn sec sm" data-act="logout">Me déconnecter</button></div>${S.st.me.role === 'joueur' && S.st.me.in === true ? '<button class="btn sec sm hold" data-hold="leave"><i></i>Quitter le château</button>' : ''}` : ''}`);
+      <div class="row" id="account"><button class="btn sec sm" data-act="chgselfie">Refaire mon selfie</button><button class="btn sec sm" data-act="answers">Mes réponses</button><button class="btn sec sm" data-act="cfopen">Confessionnal</button><button class="btn sec sm" data-act="contract">Mon contrat</button><button class="btn sec sm" data-act="logout">Me déconnecter</button></div>${S.st.me.role === 'joueur' && S.st.me.in === true ? '<button class="btn sec sm hold" data-hold="leave"><i></i>Quitter le château</button>' : ''}` : ''}`);
 }
 // Les règles du château : six sceaux, une règle sous chacun. Montré une fois, après l'entrée dans le jeu ; on le retrouve dans sa fiche.
 function rulesShow(force) {
@@ -1518,7 +1526,7 @@ const ACT = {
     el.disabled = true;
     try {
       const r = await rpc('register2', { p_code: INV.code, p_pin: R.pin, p_answers: a, p_selfie: R.selfie }, 30000);
-      S.smallSent = true; CF.after = r.role !== 'plebe' ? () => reveal(r.house, r.depart) : null; await enter(r.token); if (!$('#confess') && CF.after) { const f = CF.after; CF.after = null; f(); }
+      S.smallSent = true; CF.after = () => reveal(r.role === 'plebe' ? null : r.house, r.depart); await enter(r.token); if (!$('#confess') && CF.after) { const f = CF.after; CF.after = null; f(); }
       call('set_selfie', { p_selfie: null, p_selfie_s: R.selfieS }).catch(() => {});
     } catch (e) {
       // la première tentative est peut-être passée sans que la réponse arrive : on tente la connexion avec le code choisi
@@ -1709,6 +1717,9 @@ const ACT = {
   admin2: async d => { try { await call('presence', { p_action: d.a, p_arg: JSON.parse(d.arg || '{}') }); toast('Fait'); await refresh(true).catch(() => {}); viewAdmin(); } catch (e) { toast(e.message); } },
   pontprint: () => { const po = AD && AD.pont; if (!po || !po.bits) return toast('Affiche indisponible'); const old = $('#sheet'); if (old) old.remove(); const el = document.createElement('div'); el.id = 'sheet';
     el.innerHTML = `<div class="noprint"><div class="row"><button class="btn sm" data-act="qrdoprint">Imprimer</button><button class="btn sm sec" data-act="qrclose">Fermer</button></div></div><div class="pont"><h1>Pont-levis</h1>${qrSvg(po.bits)}<p>Vise ce code avec ton téléphone pour entrer dans les murs.</p></div>`; document.body.appendChild(el); },
+  hiresign: () => { const el = document.querySelector('.reveal.hire'); if (!el || !el.classList.contains('landed')) return; el.classList.add('signed'); if (navigator.vibrate) navigator.vibrate(40);
+  setTimeout(() => { el.remove(); if (inWalls()) setTimeout(() => rulesShow(false), 400); }, 900); },
+  contract: () => { const m = document.querySelector('.modal'); if (m) m.remove(); reveal(isPlebe() ? null : S.st.me.h, 30, true); },
   cfopen: () => { const m = document.querySelector('.modal'); if (m) m.remove(); confessOpen(false); },
   cfmore: () => { CF.pick = true; confessPaint(); },
   cfchoose: d => { CF.pick = false; if (!CF.extra.includes(d.p)) CF.extra.push(d.p); confessPaint(); const c = document.querySelector(`#confess .cfcard[data-p="${CSS.escape(d.p)}"] textarea`); if (c) c.focus(); },

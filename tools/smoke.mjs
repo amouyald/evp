@@ -250,6 +250,14 @@ try {
       await c.click('[data-act="cfmore"]'); await c.locator('.cfp').first().click(); const extra = await c.locator('#confess .cfcard:not(.done)').count();
       await c.click('[data-act="cfdone"]'); await c.waitForTimeout(300);
       ok('confessionnal : « Un autre ? » ajoute un sujet au choix, « Continuer » referme', extra === 1 && await c.locator('#confess').count() === 0 && !ec.length, ec.join(' | ')); await cc.close(); }
+    { // l'embauche : le contrat, le sceau, la signature
+      const dh = makeDb(8), ch = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), hp = await ch.newPage(), eh = [];
+      await ch.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111120'); localStorage.setItem('evp_rules', '1'); });
+      await attach(hp, dh, { admin: false }, eh); await hp.goto(URL0); await hp.waitForSelector('#tabs button', { timeout: 20000 }); await hp.click('#top'); await hp.click('[data-act="contract"]'); await hp.waitForSelector('.reveal.hire.landed', { timeout: 5000 }).catch(() => {});
+      const txt = (await hp.locator('.contrat').innerText().catch(() => '')).replace(/\u00a0/g, ' ');
+      ok('embauche : contrat à son nom, poste tiré de ses réponses, corporation scellée', /Contrat à durée indéterminée/.test(txt) && txt.includes(dh.players[0].p) && /Poste : /.test(txt) && /Corp\./.test(txt) && await hp.locator('.hseal').count() === 1, JSON.stringify([/Contrat à durée indéterminée/.test(txt), txt.includes(dh.players[0].p), /Poste : /.test(txt), /Corp\\./.test(txt), txt.slice(0, 40)]));
+      await hp.locator('.hseal').dispatchEvent('pointerdown'); await hp.waitForTimeout(500); const still = await hp.locator('.reveal.hire').count(); await hp.waitForTimeout(1900);
+      ok('embauche : un appui long sur le sceau signe et referme', still === 1 && await hp.locator('.reveal.hire').count() === 0 && !eh.length, eh.join(' | ')); await ch.close(); }
     const db2 = makeDb(6, { wait: { n: 3, h: [true, true, true, false] } }), c2 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), q = await c2.newPage(), e2 = [];
     await c2.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111114'); localStorage.setItem('evp_rules', '1'); });
     await attach(q, db2, { admin: false }, e2); await q.goto(URL0); await q.waitForSelector('#wait', { timeout: 20000 }).catch(() => {});
