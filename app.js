@@ -393,7 +393,7 @@ async function welcome() {
   const scratch = !!intro && (!store.get('evp_intro') || /[?&]gratter\b/.test(location.search));   // toute première visite : la page à gratter, le film attend derrière
   app.innerHTML = `<div class="hero stage ${intro ? 'full ' + intro : ''}" id="hero"><canvas id="hall"></canvas><div class="herotitle"><h1>EVP</h1><p>${esc(HOOK)}</p></div>${scratch ? scratchHtml() : intro ? `<div class="introtitle"><h1>EVP</h1><p>Le château ouvre ses portes…</p></div>${introBtn(false)}` : ''}</div>
     <div class="sheet ${intro ? 'down' : ''}" id="wsheet">
-      <div id="invite"></div><h3 class="whoq">Qui es-tu ?</h3><p class="mut" id="whohint">Touche ton portrait : il n'y manque que ta tête. Déjà inscrit ? Pareil, avec ton code.</p>
+      <div id="invite"></div><h3 class="whoq">Qui es-tu ?</h3><p class="mut" id="whohint"></p>
       <div class="cards" id="cards"><p class="mut">Chargement de la liste…</p></div></div>`;
   window.scrollTo(0, 0); window.addEventListener('scroll', hallScroll, { passive: true }); window.addEventListener('resize', aimHall);
   const cards0 = $('#cards');   // survol ou clavier : le portrait visé prend place dans le grand cadre
@@ -419,7 +419,7 @@ async function welcome() {
     return b;
   }));
   const nIn = list.filter(x => x.pris).length, wh = $('#whohint');
-  if (wh && nIn) wh.innerHTML = `Touche ton portrait : il n'y manque que ta tête. <b style="color:var(--gold)">${nIn} sur ${list.length}</b> ${nIn > 1 ? 'sont déjà entrés' : 'est déjà entré'} au château. Déjà inscrit ? Pareil, avec ton code.`;
+  if (wh && nIn) wh.innerHTML = `<b style="color:var(--gold)">${nIn} sur ${list.length}</b> ${nIn > 1 ? 'sont déjà entrés' : 'est déjà entré'} au château.`;
   inviteBanner(my);
   // les vraies têtes des inscrits
   rpc('portraits', {}, 30000).then(l => {
@@ -453,8 +453,8 @@ async function inviteBanner(my) {
   const t = PT.get(INV.p); if (my !== wSeq || !$('#invite') || !t) return;
   if (SC.on && !SC.done && !SC.n && SC.name !== INV.p) { SC.name = INV.p; scratchDraw(); }   // la page à gratter salue l'invité par son prénom, tant qu'elle est intacte
   INV.pris = t.pris;
-  $('#invite').innerHTML = `<div class="card alert"><h3>${INV.pris ? 'Bon retour' : 'Bonjour'} ${esc(INV.p)} !</h3><p>${INV.pris ? 'Ton lien te reconnaît : pas besoin de code.' : 'Ce lien est le tien. Il te reste un code à choisir, un selfie et 6 questions.'}</p>
-    <button class="btn" data-act="${INV.pris ? 'resume' : 'who'}" data-p="${esc(INV.p)}">${INV.pris ? 'Reprendre la partie' : 'C\'est parti'}</button></div>`;
+  $('#invite').innerHTML = `<div class="card alert"><h3>${INV.pris ? 'Bon retour' : 'Bonjour'} ${esc(INV.p)} !</h3>
+    <button class="btn" data-act="who" data-p="${esc(INV.p)}">${INV.pris ? 'Entrer avec mon code' : 'C\'est parti'}</button></div>`;
 }
 const R = { prenom: '', pin: '', selfie: '', selfieS: '', answers: {}, change: false };
 function loginView(p) {
@@ -1168,9 +1168,9 @@ function paintAdmin() {
     ${qrCard(QA)}
     <div class="card"><h3>Questions bonus du quiz</h3>${a.seeds.map(s => `<div class="log">${esc(s.q)} → <b>${esc(s.a)}</b> <button class="btn sm ${s.on ? '' : 'sec'}" data-act="adm" data-a="seed" data-arg="${arg({ id: s.id, on: !s.on })}">${s.on ? 'Active' : 'Inactive'}</button></div>`).join('')}</div>
     <div class="card"><h3>Répartition des réponses</h3><p class="mut">${split('q1')}</p><p class="mut">${split('q3')}</p></div>`,
-    players: () => `<div class="card"><h3>Joueurs (${a.players.length})</h3>${a.players.map(p => `<details class="pl" ${ADS === 'all' ? 'open' : ''}><summary><b>${esc(p.p)}</b> ${HOUSES[p.h].e} <span>${+p.s} pts${p.fails ? ` · ${+p.fails} codes faux` : ''}${p.hp ? ' · donneur' : ''}${pilOf(P(p.id)) ? ' · au pilori' : ''}</span></summary>
+    players: () => `<div class="card"><h3>Joueurs (${a.players.length})</h3>${a.players.map(p => `<details class="pl" ${ADS === 'all' ? 'open' : ''}><summary>${img(p.id)}<b>${esc(p.p)}</b> ${HOUSES[p.h].e} <span>${+p.s} pts${p.fails ? ` · ${+p.fails} codes faux` : ''}${p.hp ? ' · donneur' : ''}${pilOf(P(p.id)) ? ' · au pilori' : ''}</span></summary>
       ${TXT.map(k => `${esc(Q[k].t)} « ${esc(p.answers[k] ?? '—')} » <button class="btn sm sec" data-act="adm" data-a="${p.hidden.includes(k) ? 'unhide' : 'hide'}" data-arg="${arg({ player: p.id, qkey: k })}">${p.hidden.includes(k) ? 'Masquée, réafficher' : 'Masquer du quiz'}</button>`).join('<br>')}<br>
-      ${pilBtn(p.id, p.p)} <button class="btn sm sec" data-act="admpin" data-id="${esc(p.id)}">Nouveau code</button> <button class="btn sm ${p.hp ? '' : 'sec'}" data-act="adm" data-a="set_hp" data-arg="${arg({ player: p.id, on: !p.hp })}">${p.hp ? 'Donne des points de corporation ✓' : 'Peut donner des points de corporation'}</button> <button class="btn sm sec" data-act="admpts" data-id="${esc(p.id)}" data-p="${esc(p.p)}">Corriger ses points</button> <button class="btn sm sec" data-act="adm" data-a="make_admin" data-arg="${arg({ player: p.id })}">Rendre admin</button> <button class="btn sm sec" data-act="admdel" data-id="${esc(p.id)}" data-p="${esc(p.p)}">Supprimer</button></details>`).join('')}</div>
+      ${pilBtn(p.id, p.p)} <button class="btn sm sec" data-act="admpin" data-id="${esc(p.id)}">Nouveau code</button> <button class="btn sm ${p.hp ? '' : 'sec'}" data-act="adm" data-a="set_hp" data-arg="${arg({ player: p.id, on: !p.hp })}">${p.hp ? 'Donne des points de corporation ✓' : 'Peut donner des points de corporation'}</button> <button class="btn sm sec" data-act="admpts" data-id="${esc(p.id)}" data-p="${esc(p.p)}">Corriger ses points</button> <button class="btn sm sec" data-act="adm" data-a="make_admin" data-arg="${arg({ player: p.id })}">Rendre admin</button> <button class="btn sm sec" data-act="admnot" data-id="${esc(p.id)}" data-p="${esc(p.p)}">Ce n'est pas lui</button> <button class="btn sm sec" data-act="admdel" data-id="${esc(p.id)}" data-p="${esc(p.p)}">Supprimer</button></details>`).join('')}</div>
     ${healthCard(HL)}
     <div class="card"><h3>Journal des tricheurs (${a.cheats.length})</h3>${a.cheats.map(c => `<div class="log"><b>${esc(c.p || (c.suspects && c.suspects.length ? 'anonyme, même réseau que ' + c.suspects.join(', ') : 'anonyme'))}</b> · ${esc(c.what)} · ${esc(new Date(c.at).toLocaleString('fr-FR'))}<br><span class="mut">${esc(JSON.stringify(c.detail))} · ${esc(c.ip || '')} · ${esc((c.ua || '').slice(0, 90))}</span>${c.p && idOf.has(c.p) ? '<br>' + pilBtn(idOf.get(c.p), c.p, 'Pris la main dans le sac : a tenté de tricher') : ''}</div>`).join('') || '<p class="mut">Personne n\'a mordu.</p>'}</div>
     <div class="card"><h3>Paires qui se défient souvent</h3>${a.pairs.map(x => `<div class="log">${nm(x.a)} et ${nm(x.b)} : ${+x.n} défis</div>`).join('') || '<p class="mut">Rien de suspect.</p>'}</div>`,
@@ -1443,8 +1443,10 @@ const ACT = {
   logout: () => { if (confirm('Te déconnecter ? Il te faudra ton code pour revenir.')) logout(); },
   who: d => {
     const t = PT.get(d.p); if (!t) return;
+    if (t.pris) { stopHall(); return loginView(d.p); }
+    if (!INV.code || INV.p !== d.p) { return toast('Ce portrait attend son invité, et son lien personnel'); }   // on ne s'inscrit qu'avec son propre lien
     stopHall();
-    if (t.pris) loginView(d.p); else { R.prenom = d.p; R.pin = ''; R.selfie = ''; R.selfieS = ''; R.answers = {}; R.change = false; crop.img = null; pinView(); }
+    { R.prenom = d.p; R.pin = ''; R.selfie = ''; R.selfieS = ''; R.answers = {}; R.change = false; crop.img = null; pinView(); }
   },
   login: async d => {
     if (loginBusy || !$('#pin')) return; loginBusy = true;
@@ -1468,7 +1470,7 @@ const ACT = {
     const a = R.answers; if (a.q1 == null || a.q3 == null || TXT.some(k => !(a[k] || '').trim())) return toast('Réponds aux 6 questions');
     el.disabled = true;
     try {
-      const r = await rpc('register', { p_prenom: R.prenom, p_pin: R.pin, p_answers: a, p_selfie: R.selfie }, 30000);
+      const r = await rpc('register2', { p_code: INV.code, p_pin: R.pin, p_answers: a, p_selfie: R.selfie }, 30000);
       S.smallSent = true; await enter(r.token); reveal(r.house, r.depart);
       call('set_selfie', { p_selfie: null, p_selfie_s: R.selfieS }).catch(() => {});
     } catch (e) {
@@ -1697,6 +1699,7 @@ const ACT = {
   admlinks: () => { const l = ((AD && AD.invites) || []).filter(v => !v.pris); if (!l.length) return toast('Tout le monde est inscrit'); copyText(l.map(v => INVITE_MSG(v.p, inviteLink(v.code))).join('\n\n')); },
   admadd: () => { const v = ($('#addname').value || '').trim(); if (v) return ACT.adm({ a: 'roster_add', arg: JSON.stringify({ prenom: v }) }); },
   admreset: () => { if (prompt('Remettre TOUS les scores à zéro et supprimer photos, défis et quiz ? C\'est irréversible. Tape RESET pour confirmer :') === 'RESET') return ACT.adm({ a: 'reset_scores' }); },
+  admnot: d => { if (!confirm(`Supprimer le compte de ${d.p} et changer son lien personnel ? Il faudra lui renvoyer le nouveau lien.`)) return; return ACT.adm({ a: 'not_him', arg: JSON.stringify({ player: d.id }) }); },
   admpin: d => { const pin = prompt('Nouveau code à 4 chiffres pour ce joueur :'); if (pin) return ACT.adm({ a: 'reset_pin', arg: JSON.stringify({ player: d.id, pin }) }); },
   admdel: d => { if (confirm(`Supprimer ${d.p} et tous ses points ?`)) return ACT.adm({ a: 'delete_player', arg: JSON.stringify({ player: d.id }) }); },
   admphotos: async (d, el) => {   // toutes les photos validées, en taille réelle, dans un seul fichier zip
@@ -1722,7 +1725,7 @@ Object.assign(ACT, BTACT);
 // Verrou anti double clic : tant qu'une action est en route vers le château, et un court instant après le réaffichage,
 // les autres actions qui changent quelque chose sont ignorées (un second toucher ne tombe plus sur le bouton apparu sous le doigt). La navigation reste libre.
 const LOCKED = new Set(['betpick', 'betnew', 'betclose', 'betwin', 'betvoid', 'login', 'register', 'selfok', 'resume', 'anssave', 'msguess', 'gfsend', 'photoyes', 'photono', 'phsend', 'qzans', 'dfsend', 'duelyes', 'duelno', 'votego', 'vph',
-  'adm', 'admhp', 'hpgive', 'gosadd', 'rumvote', 'rumadm', 'askadd', 'askwa', 'asktel', 'askkeep', 'gmsgsave', 'admrdel', 'admpts', 'admadd', 'admreset', 'admpin', 'admdel', 'cri', 'criwa', 'anngo', 'pilgo', 'pilfree', 'qron', 'cerset', 'cerstart']);
+  'adm', 'admhp', 'hpgive', 'gosadd', 'rumvote', 'rumadm', 'askadd', 'askwa', 'asktel', 'askkeep', 'gmsgsave', 'admrdel', 'admpts', 'admnot', 'admadd', 'admreset', 'admpin', 'admdel', 'cri', 'criwa', 'anngo', 'pilgo', 'pilfree', 'qron', 'cerset', 'cerstart']);
 const LK = { n: 0, until: 0, timer: 0 };
 function unlock(quick) { LK.n = 0; LK.until = quick ? 0 : performance.now() + 450; clearTimeout(LK.timer); document.body.classList.remove('busy'); document.querySelectorAll('.wait').forEach(x => x.classList.remove('wait')); }
 document.addEventListener('click', e => {

@@ -73,8 +73,17 @@ try {
     await attach(p, db, { admin: false }, errs); await p.goto(URL0); await p.waitForSelector('.pcard', { timeout: 20000 });
     ok('accueil : un portrait par invité', await p.locator('.pcard').count() === N, (await p.locator('.pcard').count()) + ' sur ' + N);
     ok('accueil : les inscrits sont marqués', await p.locator('.pcard small').count() === 5);
-    await p.locator('.pcard:not(:has(small))').first().click(); await p.waitForSelector('#pin', { timeout: 5000 }).catch(() => {});
-    ok('accueil : toucher un portrait libre demande un code', await p.locator('#pin').count() === 1);
+    await p.locator('.pcard:not(:has(small))').first().click(); await p.waitForTimeout(600);
+    ok('accueil : sans lien personnel, un portrait libre ne permet pas de s\'inscrire', await p.locator('#pin').count() === 0 && /lien personnel/.test(await p.locator('#toast').innerText().catch(() => '')));
+    await p.locator('.pcard:has(small)').first().click(); await p.waitForSelector('#pin', { timeout: 5000 }).catch(() => {});
+    ok('accueil : le portrait d\'un inscrit demande son code', await p.locator('#pin').count() === 1 && /Re-bonjour/.test(await p.locator('#app').innerText()));
+    { const dbk = makeDb(N); dbk.inv = dbk.players[6]; const ck = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce' }), k = await ck.newPage(), ek = [];
+      await ck.addInitScript(() => { localStorage.setItem('evp_intro', '1'); });
+      await attach(k, dbk, { admin: false }, ek); await k.goto(URL0 + '#k=abcdef0123'); await k.waitForSelector('#invite .btn', { timeout: 20000 }).catch(() => {});
+      ok('lien personnel : l\'invité est salué par son prénom', new RegExp('Bonjour ' + dbk.players[6].p).test(await k.locator('#invite').innerText().catch(() => '')));
+      await k.evaluate(() => [...document.querySelectorAll('.pcard')].filter(b => !b.querySelector('small'))[3].click()); await k.waitForTimeout(500); const other = await k.locator('#pin').count();
+      await k.evaluate(() => document.querySelector('#invite .btn').click()); await k.waitForSelector('#pin', { timeout: 5000 }).catch(() => {});
+      ok('lien personnel : il n\'ouvre que son propre portrait', other === 0 && /Bienvenue/.test(await k.locator('#app').innerText()) && !ek.length, ek.join(' | ')); await ck.close(); }
     ok('accueil : aucune erreur, aucun appel inconnu', !errs.length && !db.unknown.length, errs.concat(db.unknown).join(' | '));
     await ctx.close();
   }
