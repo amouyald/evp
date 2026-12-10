@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '50';
+const V = '51';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -820,6 +820,15 @@ const dayName = x => {   // rien pour aujourd'hui, « Hier », sinon le jour de 
   const d = ts(x); if (isNaN(d)) return ''; const n = new Date(), k = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
   if (k <= 0) return ''; const w = d.toLocaleDateString('fr-FR', { weekday: 'long' }); return k === 1 ? 'Hier' : w.charAt(0).toUpperCase() + w.slice(1);
 };
+// Une seule suggestion à la fois : ce qui rapporte le plus, là, tout de suite.
+function nextMove(st) {
+  const me = st.me; if (!me || me.role !== 'joueur' || me.in === false || st.frozen || st.cer) return null;
+  const left = st.players.filter(p => p.in !== false).length - 1 - (+me.heads || 0);
+  if (+me.quiz_left > 0) return [`${+me.quiz_left} écu${me.quiz_left > 1 ? 's' : ''} à jouer au quiz.`, 'quiz', 'Tourner la roue'];
+  if (left > 0) return [`${left} visage${left > 1 ? 's' : ''} avec qui tu n'as pas encore posé.`, 'photo', 'Prendre une photo'];
+  if (+me.duels_left > 0 && P(me.id).s >= 10) return ['Personne ne t\'a encore défié ? Lance-toi.', 'defi', 'Lancer un défi'];
+  return null;
+}
 function feedLine(f) {
   const A = f.a ? esc(P(f.a).p) : 'Quelqu\'un';
   if (f.k === 'house') { const hh = HOUSES[f.h] || HOUSES[0]; return `Les <b>${esc(hh.n)}</b> ${f.d < 0 ? 'perdent' : 'reçoivent'} ${pts(Math.abs(f.d))} : « ${esc(f.t)} »`; }
@@ -839,6 +848,7 @@ function feedLine(f) {
   if (f.k === 'pil') return `<b>${A}</b> est mis au pilori : « ${esc(f.t)} »${f.d < 0 ? `, amende de ${pts(Math.abs(f.d))}` : ''}`;
   if (f.k === 'bet') return `Les paris sont ouverts : « ${esc(f.t)} »`;
   if (f.k === 'betwin') return `Pari réglé. ${esc(f.t)}${f.d > 0 ? ` : ${pts(f.d)} pour chacun de ceux qui avaient vu juste` : ' : personne n\'avait vu juste, les mises sont rendues'}`;
+  if (f.k === 'gold') return `Heure dorée jusqu'à ${h2m(f.t)} : photos, quiz, missions et secrets comptent double`;
   if (f.k === 'trib') return `<b>${A}</b> accuse <b>${esc(P(f.b).p)}</b> devant le tribunal : « ${esc(f.t)} »`;
   if (f.k === 'pk_crown') return `<b>${A}</b> porte la couronne et gracie <b>${esc(P(f.b).p)}</b>`;
   if (f.k === 'pk_sword') return `<b>${A}</b> dégaine l'épée : son défi perdu contre <b>${esc(P(f.b).p)}</b> devient une victoire`;
@@ -903,6 +913,9 @@ function gazette(st, o = {}) {
   const sec = (title, arr) => arr.length ? `<h3 class="gzs"><span>${title}</span></h3>${arr.join('')}` : '';
   const A = [], annNew = !tv && st.ann && String(store.get('evp_ann')) !== String(st.ann.id);
   if (!tv) {
+    if (st.golden && ts(st.golden) > Date.now()) A.push(`<div class="avis gold">${gzRow('Heure dorée', `jusqu'à ${h2m(st.golden)}`)}<p class="big">Photos, quiz, missions et secrets comptent double.</p></div>`);
+    if (st.fog) A.push(`<div class="avis">${gzRow('Brouillard', '')}<p class="big">Le classement est figé jusqu'à la cérémonie. Les points, eux, continuent de tomber.</p></div>`);
+    const nx = nextMove(st); if (nx) A.push(`<div class="avis next">${gzRow('À toi de jouer', '')}<p class="big">${nx[0]}</p>${gzBtn(`data-act="tab" data-t="${nx[1]}"`, nx[2])}</div>`);
     if (st.cer && CER.hidden) A.push(`<div class="avis">${gzRow('Cérémonie', 'en cours')}${gzBtn('data-act="cershow"', 'Y retourner')}</div>`);
     if (annNew) A.push(`<div class="avis">${gzRow('Le Crieur', h2m(st.ann.at))}${CRIER}<p class="big">Oyez, oyez ! ${nb(esc(st.ann.t))}</p>${gzBtn(`data-act="annok" data-id="${esc(st.ann.id)}"`, 'Vu')}</div>`);
     if (st.bt) A.push(`<div class="avis">${gzRow('Blind test', 'en cours')}<p class="big">${nb(esc(st.bt.name))}</p>${gzBtn('data-act="tab" data-t="bt"', 'Venir jouer')}</div>`);
@@ -988,8 +1001,8 @@ function playerCard(id) {
     ${me && (S.st.me.fans || []).length ? `<p class="mut">${S.st.me.fans.length} soutien${S.st.me.fans.length > 1 ? 's' : ''} au village</p><div class="faces">${S.st.me.fans.map(f => face(f)).join('')}</div>` : ''}
     ${jail && jail.tomv ? `<p class="mut">${+jail.tomv} tomate${jail.tomv > 1 ? 's' : ''} venue${jail.tomv > 1 ? 's' : ''} du village</p>` : ''}
     ${(p.it || []).length ? `<p style="max-width:420px;text-align:center">Porte ${p.it.map(lootName).join(', ')}.</p>${p.it.map(n => LOOT_PERK[+n] ? `<p class="perk">${esc(LOOT_PERK[+n])}${me && LOOT_DO[+n] ? `<b>${esc(LOOT_DO[+n])}</b>` : ''}</p>` : '').join('')}${me ? perkBtns() : ''}` : ''}
-    ${me ? `<p class="mut">Secrets : ${myEggs(S.st).length} sur 6${q ? ` · Parchemins : ${+q.n} sur ${+q.tot}` : ''}</p><button class="btn sm" data-act="ranks">Le classement</button> <button class="btn sm sec" data-act="rules">Les règles</button>
-      <div class="row" id="account"><button class="btn sec sm" data-act="chgselfie">Refaire mon selfie</button><button class="btn sec sm" data-act="answers">Mes réponses</button><button class="btn sec sm" data-act="cfopen">Confessionnal</button><button class="btn sec sm" data-act="contract">Mon contrat</button><button class="btn sec sm" data-act="logout">Me déconnecter</button></div>${S.st.me.role === 'joueur' && S.st.me.in === true ? '<button class="btn sec sm hold" data-hold="leave"><i></i>Quitter le château</button>' : ''}` : ''}`);
+    ${me ? `<p class="mut">Secrets : ${myEggs(S.st).length} sur 6${q ? ` · Parchemins : ${+q.n} sur ${+q.tot}` : ''}</p><button class="btn sm" data-act="ranks">Le classement</button>
+      <div class="row" id="account"><button class="btn sec sm" data-act="cfopen">Confessionnal</button><button class="btn sec sm" data-act="contract">Mon contrat</button><button class="btn sm" data-act="acctmore">Plus</button></div><div class="row" id="account2" hidden><button class="btn sec sm" data-act="rules">Les règles</button><button class="btn sec sm" data-act="chgselfie">Refaire mon selfie</button><button class="btn sec sm" data-act="answers">Mes réponses</button><button class="btn sec sm" data-act="logout">Me déconnecter</button></div>${S.st.me.role === 'joueur' && S.st.me.in === true ? '<button class="btn sec sm hold" data-hold="leave"><i></i>Quitter le château</button>' : ''}` : ''}`);
 }
 // Les règles du château : six sceaux, une règle sous chacun. Montré une fois, après l'entrée dans le jeu ; on le retrouve dans sa fiche.
 function rulesShow(force) {
@@ -1257,7 +1270,8 @@ function paintAdmin() {
   let auto = 'désactivé'; if (a.freeze_at) { const d = ts(a.freeze_at); if (!isNaN(d)) auto = d.toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }); }
   const idOf = new Map(a.players.map(p => [p.p, p.id])), pilBtn = (id, name, why) => pilOf(P(id)) ? `<button class="btn sm" data-act="pilfree" data-id="${esc(id)}">Libérer du pilori</button>` : `<button class="btn sm sec" data-act="pilopen" data-id="${esc(id)}" data-p="${esc(name)}" data-why="${esc(why || '')}">⛓️ Pilori</button>`;
   const SEC = {
-    direct: () => `${crierCard(CR)}
+    direct: () => `${(a.falcons || []).length ? `<div class="card alert" id="fqueue"><h3>Faucons à relire (${a.falcons.length})</h3>${a.falcons.map(f => `<div class="log"><b>${esc(f.p)}</b> : ${esc(f.t)}<p></p><button class="btn sm" data-act="adm" data-a="falcon_ok" data-arg="${arg({ id: f.id })}">Lâcher</button> <button class="btn sm sec" data-act="adm" data-a="falcon_no" data-arg="${arg({ id: f.id })}">Refuser</button></div>`).join('')}</div>` : ''}
+      <div class="card"><b>Heure dorée</b> · ${a.golden ? `jusqu'à ${esc(h2m(a.golden))}` : 'éteinte'}<p></p>${a.golden ? `<button class="btn sm sec" data-act="adm" data-a="golden" data-arg="${arg({ minutes: '0' })}">Éteindre</button>` : ['30', '60', '90'].map(m => `<button class="btn sm" data-act="adm" data-a="golden" data-arg="${arg({ minutes: m })}">${m} min</button>`).join(' ')}</div>${crierCard(CR)}
     <div class="card"><h3>Points de corporation</h3><p class="mut">Une bonne action, une punition : de −3 à +3, avec un motif que tout le monde lira dans la gazette. Écart actuel entre la première et la dernière corporation : ${gap} points.</p>
       <input type="text" id="hpreason" maxlength="80" placeholder="Motif (ex. : a fait la vaisselle de tout le monde)">
       ${ht.map((h, i) => `<div class="log"><b>${h.e} ${esc(h.n)}</b> · ${h.tot} (moyenne ${h.avg}${h.b ? `, corporation ${h.b > 0 ? '+' : ''}${h.b}` : ''})<br>${[-3, -2, -1, 1, 2, 3].map(d => `<button class="btn sm ${d < 0 ? 'sec' : ''}" data-act="admhp" data-h="${i}" data-d="${d}">${d > 0 ? '+' : '−'}${Math.abs(d)}</button>`).join(' ')}</div>`).join('')}</div>
@@ -1284,10 +1298,11 @@ function paintAdmin() {
     ${healthCard(HL)}
     <div class="card"><h3>Journal des tricheurs (${a.cheats.length})</h3>${a.cheats.map(c => `<div class="log"><b>${esc(c.p || (c.suspects && c.suspects.length ? 'anonyme, même réseau que ' + c.suspects.join(', ') : 'anonyme'))}</b> · ${esc(c.what)} · ${esc(new Date(c.at).toLocaleString('fr-FR'))}<br><span class="mut">${esc(JSON.stringify(c.detail))} · ${esc(c.ip || '')} · ${esc((c.ua || '').slice(0, 90))}</span>${c.p && idOf.has(c.p) ? '<br>' + pilBtn(idOf.get(c.p), c.p, 'Pris la main dans le sac : a tenté de tricher') : ''}</div>`).join('') || '<p class="mut">Personne n\'a mordu.</p>'}</div>
     <div class="card"><h3>Paires qui se défient souvent</h3>${a.pairs.map(x => `<div class="log">${nm(x.a)} et ${nm(x.b)} : ${+x.n} défis</div>`).join('') || '<p class="mut">Rien de suspect.</p>'}</div>`,
-    final: () => `<div class="card"><b>Scores ${a.frozen ? 'figés' : 'ouverts'}</b> · figeage automatique : ${esc(auto)}<p></p>
-      <button class="btn sm" data-act="adm" data-a="freeze" data-arg="${arg({ on: !a.frozen })}">${a.frozen ? 'Rouvrir le jeu' : 'Figer les scores maintenant'}</button>
+    final: () => `${S.st.me.super ? `<div class="card"><h3>Régie</h3>${(a.admins || []).map(x => `<div class="log"><b>${esc(x.p)}</b>${x.super ? ' · super admin' : ` <button class="btn sm sec" data-act="adm" data-a="unmake_admin" data-arg="${arg({ player: x.id })}">Retirer</button>`}</div>`).join('')}
+      <select id="admnew">${a.players.filter(p => p.role !== 'plebe' && !(a.admins || []).some(x => x.id === p.id)).map(p => `<option value="${esc(p.id)}">${esc(p.p)}</option>`).join('')}</select> <button class="btn sm" data-act="admmake">Nommer admin</button></div>` : ''}<div class="card"><b>Scores ${a.frozen ? 'figés' : 'ouverts'}</b> · figeage automatique : ${esc(auto)}<p></p>
+      ${S.st.me.super ? `<button class="btn sm" data-act="adm" data-a="freeze" data-arg="${arg({ on: !a.frozen })}">${a.frozen ? 'Rouvrir le jeu' : 'Figer les scores maintenant'}</button>` : ''}
       <button class="btn sm sec" data-act="admphotos">Télécharger toutes les photos (un fichier zip)</button><p></p>
-      <span class="mut">Base : ${+a.db_mb} Mo utilisés sur 500.</span> <button class="btn sm ko" data-act="admreset">Remise à zéro</button></div>
+      <span class="mut">Base : ${+a.db_mb} Mo utilisés sur 500.</span> ${S.st.me.super ? '<button class="btn sm ko" data-act="admreset">Remise à zéro</button>' : ''}</div>
     ${cerAdminCard(CE)}`,
   };
   if (ADS !== 'all' && !SEC[ADS]) ADS = 'direct';   // « all » : tout sur une page, pour les essais automatiques
@@ -1710,12 +1725,13 @@ const ACT = {
   tribask: d => { sheet(`<h2>Dénoncer ${esc(P(d.id).p)}</h2><input type="text" id="trr" maxlength="80" placeholder="Le motif"><p></p><button class="btn" data-act="tribgo" data-id="${esc(d.id)}">Dénoncer</button>`); },
   tribgo: async d => { const r = await act('tribunal', { p_action: 'accuse', p_arg: { player: d.id, reason: ($('#trr') || {}).value || '' } }, 'Accusation portée. Cinq signatures et c\'est le pilori.'); if (r) closeModal(); },
   tribsign: d => act('tribunal', { p_action: 'sign', p_arg: { id: +d.id } }, 'Signé.'),
+  acctmore: () => { const x = $('#account2'); if (x) x.hidden = !x.hidden; },
   dflance: () => { DF.lance = !DF.lance; viewDefi(); },
   pkhorse: async () => { await act('perk', { p_action: 'horse', p_arg: {} }, 'Au galop : un écu.'); if (S.tab === 'quiz') viewQuiz(); },
   pksword: async d => { await act('perk', { p_action: 'sword', p_arg: { duel: d.id } }, 'L\'épée a parlé : le défi est à toi.'); if (S.tab === 'defi') viewDefi(); },
   pkcrown: async d => { const r = await act('perk', { p_action: 'crown', p_arg: { player: d.id } }, 'Grâce accordée.'); if (r) closeModal(); },
   pkfalcon: () => { sheet('<h2>Le faucon</h2><input type="text" id="pkf" maxlength="140" placeholder="Ton message à tout le château"><p></p><button class="btn" data-act="pkfalcongo">Lâcher le faucon</button>'); },
-  pkfalcongo: async () => { const t = ($('#pkf') || {}).value || ''; const r = await act('perk', { p_action: 'falcon', p_arg: { txt: t } }, 'Le faucon est parti.'); if (r) closeModal(); },
+  pkfalcongo: async () => { const t = ($('#pkf') || {}).value || ''; const r = await act('perk', { p_action: 'falcon', p_arg: { txt: t } }, 'Le faucon attend le sceau du château.'); if (r) closeModal(); },
   pkmug: () => { PKM.to = null; mugSheet(); },
   pkmugto: d => { PKM.to = d.id; PKM.drink = ($('#pkd') || {}).value || ''; mugSheet(); },
   pkmuggo: async () => { const r = await act('perk', { p_action: 'mug', p_arg: { player: PKM.to, drink: ($('#pkd') || {}).value || '' } }, 'C\'est demandé.'); if (r) closeModal(); },
@@ -1865,6 +1881,7 @@ const ACT = {
   admcopy: d => copyText(INVITE_MSG(d.p, inviteLink(d.c))),
   admlinks: () => { const l = ((AD && AD.invites) || []).filter(v => !v.pris); if (!l.length) return toast('Tout le monde est inscrit'); copyText(l.map(v => INVITE_MSG(v.p, inviteLink(v.code))).join('\n\n')); },
   admadd: () => { const v = ($('#addname').value || '').trim(); if (v) return ACT.adm({ a: 'roster_add', arg: JSON.stringify({ prenom: v, role: ($('#addrole') || {}).value || 'plebe' }) }); },
+  admmake: () => { const v = ($('#admnew') || {}).value; if (v) return ACT.adm({ a: 'make_admin', arg: JSON.stringify({ player: v }) }); },
   admreset: () => { if (prompt('Remettre TOUS les scores à zéro et supprimer photos, défis et quiz ? C\'est irréversible. Tape RESET pour confirmer :') === 'RESET') return ACT.adm({ a: 'reset_scores' }); },
   admnot: d => { if (!confirm(`Supprimer le compte de ${d.p} et changer son lien personnel ? Il faudra lui renvoyer le nouveau lien.`)) return; return ACT.adm({ a: 'not_him', arg: JSON.stringify({ player: d.id }) }); },
   admpin: d => { const pin = prompt('Nouveau code à 4 chiffres pour ce joueur :'); if (pin) return ACT.adm({ a: 'reset_pin', arg: JSON.stringify({ player: d.id, pin }) }); },
@@ -2003,6 +2020,7 @@ async function claimQr() {
     const what = lootName(r.num);
     modal(r.already ? `<h2>${esc(what.charAt(0).toUpperCase() + what.slice(1))}</h2><p style="max-width:420px;text-align:center">Tu avais déjà trouvé ce parchemin. Il t'en reste ${left} à dénicher.</p>`
       : r.rank === 1 ? `<h2>À toi ${esc(what)} !</h2><p style="max-width:420px;text-align:center">Tu es le premier à trouver ce parchemin : ${esc(what)} t'appartient, tout le château le voit sur toi dans la cour. ${pts(r.pts)} en prime.</p>${LOOT_PERK[+r.num] ? `<p class="perk">${esc(LOOT_PERK[+r.num])}${LOOT_DO[+r.num] ? `<b>${esc(LOOT_DO[+r.num])}</b>` : ''}</p>` : ''}<p class="mut">Parchemins : ${+r.n} sur ${+r.tot}. Laisse-le en place.</p>`
+      : r.held ? `<h2>${esc(what.charAt(0).toUpperCase() + what.slice(1))}</h2><p style="max-width:420px;text-align:center">Tu portes déjà un objet : celui-ci attend un autre. Tu gagnes quand même ${pts(r.pts)}.</p><p class="mut">Parchemins : ${+r.n} sur ${+r.tot}.</p>`
       : `<h2>Trop tard pour ${esc(what)}</h2><p style="max-width:420px;text-align:center">Quelqu'un l'a trouvé avant toi et le porte déjà. Tu gagnes quand même ${pts(r.pts)}.</p><p class="mut">Parchemins : ${+r.n} sur ${+r.tot}.</p>`);
   } catch (e) { if (!/réseau|château ne répond|Session expirée/.test(e.message)) { store.set('evp_q', null); toast(e.message); } }
   qrBusy = false;
@@ -2023,7 +2041,7 @@ function cerPaint() {
   const k = c.card, adm = S.st.me.admin; let h = '', hc = '#16203a', conf = false;
   const fc = (id, big) => { const p = P(id); return `<div class="cface ${big ? 'big' : ''}" style="--hc:${HOUSES[p.h].c}">${img(id)}<b>${esc(p.p)}</b></div>`; };
   if (k.t === 'intro') h = `<div class="em">🏰</div><h1>La cérémonie du château</h1><p>Place aux trophées, à la photo du week-end, aux corporations, puis à l'héritier.</p>`;
-  else if (k.t === 'trophy') { const ids = k.ids || []; h = `<p class="mut">Trophée</p><div class="em">${esc(k.icon)}</div><h1>${esc(k.title)}</h1><p>${esc(k.sub)}</p><div class="cfaces">${ids.map(id => fc(id, ids.length === 1)).join('')}</div>${k.more ? `<p class="mut">et ${+k.more} autres à égalité</p>` : ''}<p class="val">${esc(k.val)}</p>`; }
+  else if (k.t === 'trophy') { const ids = k.ids || []; h = `<p class="mut">Trophée</p><div class="em">${esc(k.icon)}</div><h1>${esc(k.title)}</h1><p>${esc(k.sub)}</p><div class="cfaces">${ids.map(id => fc(id, ids.length === 1)).join('')}</div>${k.more ? `<p class="mut">et ${+k.more} autres à égalité</p>` : ''}<p class="val">${esc(k.val)}</p>${k.bonus ? `<p class="mut">+${+k.bonus} pour sa corporation</p>` : ''}`; }
   else if (k.t === 'photo') { const src = okImg(k.thumb); conf = true; h = `<p class="mut">Vous avez voté</p><h1>⭐ La photo du week-end</h1>${src ? `<img class="cphoto" src="${src}" alt="">` : ''}<p>${names(k.ids || [])}</p><p class="val">${esc(k.val)}</p>`; }
   else if (k.t === 'house') {
     const H = HOUSES[k.h] || HOUSES[0], first = k.rank === 1; hc = H.c; conf = first;
