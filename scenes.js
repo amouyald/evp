@@ -631,6 +631,39 @@ export function createCour(canvas, houses, onPick, onEgg) {
     for (const c of capes) if (c) { c.visible = c.count > 0; c.instanceMatrix.needsUpdate = true; }
   }
 
+  // ----- le village : ceux qui sont hors les murs, au bord du gravier, autour d'un feu. Trois passes de dessin, quel que soit leur nombre :
+  // les silhouettes encapuchonnées (un lot, une teinte par personne), les flammes (torches et feu, un lot), les chaumières (une pièce fusionnée).
+  const VG = { n: 0, cap: 64, x: -4.6, z: 8.6, body: null, fire: null, huts: null, pos: [], m: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), v: new THREE.Vector3(), s: new THREE.Vector3(), col: new THREE.Color() };
+  function villageBuild() {
+    const g = fuse([[co(0.42, 1.25, 9), 0xffffff, 0, 0.62, 0], [sp(0.24, 10, 8), 0xffffff, 0, 1.36, 0.02], [co(0.29, 0.5, 9), 0xffffff, 0, 1.52, -0.05, -0.25], [cy(0.035, 0.035, 0.95, 6), 0xffffff, 0.36, 1.1, 0.12]]).geometry; g.deleteAttribute('color');
+    VG.body = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ color: 0xffffff }), VG.cap); VG.body.frustumCulled = false; VG.body.count = 0; VG.body.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(VG.body);
+    VG.fire = new THREE.InstancedMesh(co(0.11, 0.34, 6), new THREE.MeshBasicMaterial({ color: 0xffb347, fog: false }), VG.cap + 6); VG.fire.frustumCulled = false; VG.fire.count = 0; VG.fire.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(VG.fire);
+    const T = 0xc9a35a, W = 0xd8c9a8, B = 0x5a4028, hut = (x, z, r, k) => [[cy(1.05 * k, 1.05 * k, 1.1 * k, 10), W, x, 0.55 * k, z], [co(1.45 * k, 1.3 * k, 10), T, x, 1.75 * k, z], [bx(0.5 * k, 0.8 * k, 0.1), B, x + Math.sin(r) * 1.03 * k, 0.4 * k, z + Math.cos(r) * 1.03 * k, 0, r]];
+    VG.huts = fuse([...hut(-5.6, -1.6, 1.3, 1), ...hut(-6.4, 1.9, 1.6, 1.15), ...hut(-4.0, -4.6, 0.8, 0.9), [cy(0.5, 0.6, 0.16, 8), 0x6f6a62, 0, 0.08, 0], [bx(0.8, 0.12, 0.14), B, 0, 0.2, 0, 0, 0.6], [bx(0.8, 0.12, 0.14), B, 0, 0.2, 0, 0, -0.7]]);
+    VG.huts.position.set(VG.x, 0, VG.z); scene.add(VG.huts);
+    for (let i = 0, row = 0, k = 0; i < VG.cap; i++) {   // des arcs de cercle autour du feu, ouverts vers la cour
+      const n = 7 + row * 4, a = -1.25 + 2.5 * (k + 0.5) / n - 1.2, r = 1.5 + row * 0.72; VG.pos.push([VG.x + Math.sin(a) * r, VG.z + Math.cos(a) * r, a + Math.PI, (i * 7919 % 100) / 100]);
+      if (++k >= n) { k = 0; row++; }
+    }
+  }
+  function villageSet(list) {
+    if (!VG.body) { if (!list || !list.length) return; villageBuild(); }
+    VG.n = Math.min(VG.cap, (list || []).length); VG.body.count = VG.n;
+    for (let i = 0; i < VG.n; i++) { const v = list[i], h = v.r !== 'plebe' && houses[v.h]; VG.col.set(h ? h.c : 0x7a6248); if (!h) VG.col.offsetHSL(0, 0, (VG.pos[i][3] - 0.5) * 0.12); VG.body.setColorAt(i, VG.col); }
+    if (VG.body.instanceColor) VG.body.instanceColor.needsUpdate = true; VG.huts.visible = VG.body.visible = VG.fire.visible = true; wake(60);
+  }
+  function villageFrame(t) {
+    if (!VG.body || !VG.body.visible) return;
+    for (let i = 0; i < VG.n; i++) { const [x, z, a, k] = VG.pos[i], sw = Math.sin(t * (0.7 + k * 0.5) + k * 9) * 0.045, sc = 0.74 + k * 0.14;
+      VG.body.setMatrixAt(i, VG.m.compose(VG.v.set(x, 0, z), VG.q.setFromEuler(VG.e.set(0, a, sw)), VG.s.set(sc, sc, sc)));
+      const f = 0.8 + 0.35 * Math.sin(t * 9 + k * 40) * Math.sin(t * 5.3 + k * 17);
+      VG.fire.setMatrixAt(i, VG.m.compose(VG.v.set(x + Math.cos(a) * 0.36 * sc + Math.sin(a) * 0.12 * sc, 1.72 * sc, z - Math.sin(a) * 0.36 * sc + Math.cos(a) * 0.12 * sc), VG.q.identity(), VG.s.set(f, f, f)));
+    }
+    for (let j = 0; j < 6; j++) { const f = 2.2 + 1.2 * Math.sin(t * 7 + j * 2.1) * Math.sin(t * 4.1 + j), a = j * 1.05;
+      VG.fire.setMatrixAt(VG.n + j, VG.m.compose(VG.v.set(VG.x + Math.sin(a) * 0.17, 0.3 + f * 0.11, VG.z + Math.cos(a) * 0.17), VG.q.identity(), VG.s.set(f * 0.8, f, f * 0.8))); }
+    VG.fire.count = VG.n + 6; VG.body.instanceMatrix.needsUpdate = VG.fire.instanceMatrix.needsUpdate = true;
+  }
+
   function makePuppet(p) {
     const hc = new THREE.MeshLambertMaterial({ color: houses[p.h].c });   // ne sert plus qu'aux pièces de tenue aux couleurs de la maison (l'écu du chevalier)
     const root = new THREE.Group();
@@ -983,6 +1016,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
     }
     lootFrame(t, dt);
     capeFrame();
+    villageFrame(t);
     // carcans : ils suivent leur condamné ; une tomate part de la foule, s'écrase, la tête part en arrière
     for (const sk of stocks) {
       const u = sk.u; if (!sk.g.visible || !u) continue;
@@ -1038,6 +1072,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
     setFree(on) { freeTouch = !!on; applyTA(); wake(30); },   // exploration en grand : un doigt tourne et incline, la page ne défile plus dessous
     // pour les essais : où se trouve un secret du ciel à l'écran, faire passer une étoile filante tout de suite, où en est le fantôme
     secretAt(k) { const r = canvas.getBoundingClientRect(); starW(k === 'polaire' ? POL : NEB).project(cam); return { x: r.left + (v3.x + 1) / 2 * r.width, y: r.top + (1 - v3.y) / 2 * r.height, front: v3.z < 1, lit: !!found[k] }; },
+    village(list) { villageSet(list); },
     tomato(id) { const u = puppets.get(id); for (const sk of stocks) if (sk.u === u && sk.g.visible) { sk.q = Math.min(8, sk.q + 1); sk.tm++; wake(120); return true; } return false; },
     meteor() { met.next = 0; met.t = 0; }, ghost() { return { on: gh.t > 0, knock: gh.knock }; },
     litWindow() { const r = canvas.getBoundingClientRect(); for (let j = 4; j < 20; j++) for (let i = 2; i < 22; i++) { v2.set(i / 12 - 1, 1 - j / 12); ray.setFromCamera(v2, cam); if (ray.intersectObjects([...puppets.values()].map(u => u.hit)).length) continue; const w = ray.intersectObject(chateau, true)[0]; if (w && w.object.material === litM) return { x: r.left + (v2.x + 1) / 2 * r.width, y: r.top + (1 - v2.y) / 2 * r.height }; } return null; },

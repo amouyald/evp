@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '38';
+const V = '39';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -586,7 +586,9 @@ const P = id => S.st.players.find(p => p.id === id) || (S.st.village || []).find
 const inCourt = l => l.filter(p => p.in !== false);   // la cour ne montre que ceux qui sont dans les murs
 // Répétition générale : …/?foule=29 complète la cour 3D de ce téléphone avec des pantins inventés (rien n'est envoyé au château,
 // le classement ne change pas), pour voir avant le week-end si l'image reste fluide quand tout le monde est là. Un bandeau donne la mesure.
-const FOULE = { n: Math.min(60, Math.max(0, Math.round(+new URLSearchParams(location.search).get('foule')) || 0)), fake: [], prev: null };
+const FOULE = { n: Math.min(60, Math.max(0, Math.round(+new URLSearchParams(location.search).get('foule')) || 0)), v: Math.min(64, Math.max(0, Math.round(+new URLSearchParams(location.search).get('village')) || 0)), fake: [], prev: null };
+// Le village dans la cour : ceux qui sont hors les murs (et, en répétition, …/?foule=29&village=60 en ajoute des inventés).
+const hamlet = st => { const l = (st.village || []).slice(); for (let i = l.length; i < FOULE.v; i++) l.push({ id: 'v' + i, r: i % 3 ? 'plebe' : 'joueur', h: i % 4 }); return l; };
 const FOULE_NOMS = ['Sable', 'Brume', 'Écume', 'Mousse', 'Lierre', 'Givre', 'Braise', 'Roseau', 'Galet', 'Ortie', 'Fougère', 'Silex', 'Tilleul', 'Orage', 'Lichen', 'Grêle', 'Tourbe', 'Cèdre', 'Chardon', 'Genêt', 'Houx', 'Jonc', 'Noyer', 'Pluie', 'Quartz', 'Rosée', 'Torrent', 'Verglas', 'Zéphyr'];
 function crowd(list) {
   const miss = FOULE.n - list.length; if (miss <= 0) return list;
@@ -750,7 +752,7 @@ async function mountCour() {
   if (!cour || !S.st) return;
   if (slot && courCanvas.parentNode !== slot) slot.appendChild(courCanvas);
   if (FOULE.n && slot && !$('#foule')) slot.insertAdjacentHTML('beforeend', '<div id="foule" style="position:absolute;left:8px;top:8px;z-index:2;max-width:64%;font:12px/1.35 system-ui,sans-serif;background:rgba(8,12,24,.8);color:#fff;padding:5px 9px;border-radius:9px;pointer-events:none">Répétition : mesure en cours…</div>');
-  cour.update(crowd(inCourt(S.st.players)), pics(), S.st.me.id, S.st.hb, { egg: !!S.st.me.egg, eggs: S.st.me.eggs || [] }); cour.setActive(S.tab === 'cour' && !!slot && !document.hidden);
+  cour.update(crowd(inCourt(S.st.players)), pics(), S.st.me.id, S.st.hb, { egg: !!S.st.me.egg, eggs: S.st.me.eggs || [] }); if (cour.village) cour.village(hamlet(S.st)); cour.setActive(S.tab === 'cour' && !!slot && !document.hidden);
 }
 const houseTotals = st => HOUSES.map((h, i) => { const l = st.players.filter(p => p.h === i), avg = l.length ? Math.round(l.reduce((a, p) => a + p.s, 0) / l.length) : 0, b = (st.hb && +st.hb[i]) || 0; return { ...h, cnt: l.length, avg, b, tot: avg + b }; });
 const ts = x => new Date(typeof x === 'string' ? x.replace(/(\.\d{3})\d+/, '$1') : x);   // le château envoie 6 décimales de secondes, certains navigateurs n'en lisent que 3
@@ -1867,7 +1869,7 @@ function repaint() {
   const st = S.st; if (!st || !$('#top')) return; paintWait();
   cerSync();
   paintChrome();
-  if (cour) cour.update(crowd(inCourt(st.players)), pics(), st.me.id, st.hb, { egg: !!st.me.egg, eggs: st.me.eggs || [] });
+  if (cour) { cour.update(crowd(inCourt(st.players)), pics(), st.me.id, st.hb, { egg: !!st.me.egg, eggs: st.me.eggs || [] }); if (cour.village) cour.village(hamlet(st)); }
   if (S.tv) paintTv();
   else if (S.tab === 'cour') { if (!GF.open && !MS.open) paintCourList(); }
   else if (S.tab === 'defi') { const a = document.activeElement; if (!(a && a.id === 'dfdetail')) viewDefi(); }   // on ne coupe pas quelqu'un qui écrit le sujet de son défi

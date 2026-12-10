@@ -154,6 +154,9 @@ try {
     // les tenues des quatre premiers et le décor. La version 19 demandait 1 100 passes pour 29 joueurs.
     const budget = 150 + 2 * N;
     if (st) ok(`cour 3D : passes de dessin sous le budget (${budget} pour ${N} joueurs)`, st.calls <= budget, `${st.calls} passes, ${st.tris} triangles`);
+    if (st) { const v0 = await p.evaluate(() => { const c = window.__evp.cour; c.village(Array.from({ length: 60 }, (x, i) => ({ id: 'v' + i, r: i % 3 ? 'plebe' : 'joueur', h: i % 4 }))); return 1; }); await p.waitForTimeout(900);
+      const s2 = await p.evaluate(() => window.__evp.cour.stats());
+      ok('village 3D : 60 villageois ne coûtent que 3 passes de dessin', v0 === 1 && s2.calls - st.calls <= 3 && s2.calls - st.calls >= 1 && s2.calls <= budget, `${st.calls} puis ${s2.calls} passes, ${s2.tris} triangles`); }
     // Toucher un pantin ouvre sa carte : on balaie le bas de l'image jusqu'à en trouver un.
     const box = await p.locator('#cour').boundingBox(); let hit = false;
     for (const fy of [0.62, 0.7, 0.78, 0.86]) { for (const fx of [0.5, 0.35, 0.65, 0.2, 0.8]) {
