@@ -129,7 +129,7 @@ header.top{cursor:pointer}
 .courbtn .skyz{display:none;font-size:1.5rem;font-weight:700;color:var(--gold)}
 .courbtn.sky .skyz{display:block}
 a.btn{text-decoration:none}
-.modal{overflow-y:auto}
+.modal{overflow-y:auto;justify-content:flex-start}.modal:not(.tall):not(.peek)>:first-child{margin-top:auto}.modal:not(.tall):not(.peek)>:last-child{margin-bottom:auto}/* centré quand ça tient, et tout le haut reste atteignable quand la fiche dépasse l'écran (centrer par justify-content coupait le haut) */
 .modal.tall{justify-content:flex-start;align-items:stretch;padding-top:24px}.modal.tall>h2,.modal.tall>p{text-align:center}.modal.tall>.chip,.modal.tall>.btn{align-self:center}
 .hpbox{width:100%;max-width:520px;margin:0 auto 8px}.hpbox>div{display:flex;gap:6px;margin-top:8px}.hpbox .btn{flex:1;padding:8px 0}
 .ranks{width:100%;max-width:520px;margin:0 auto}.ranks .rank{cursor:pointer}
@@ -431,6 +431,6 @@ html.intro .hero.stage canvas{touch-action:none}
 })();
 </script>
 <script nomodule>window.__evpFail && window.__evpFail('navigateur trop ancien (pas de modules)');</script>
-<script type="module" src="app.js?v=71"></script>
+<script type="module" src="app.js?v=72"></script>
 </body>
 </html>
