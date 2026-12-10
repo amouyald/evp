@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '44';
+const V = '45';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -17,6 +17,11 @@ const HOUSES = [   // les quatre corporations : une par étape de la vie pro de 
 // Les objets des parchemins : le parchemin n° k porte l'objet k. Le premier qui le scanne le porte dans la cour.
 const LOOT = { 1: 'le destrier', 2: 'le faucon', 3: 'la couronne', 4: 'l\'épée', 5: 'la lance de joute', 6: 'le luth du ménestrel', 7: 'le bouclier', 8: 'la chope géante' };
 const lootName = n => LOOT[+n] || `le trésor n° ${+n}`;
+// Ce que chaque objet vaut dans la vie de bureau : dit à celui qui le trouve, et rappelé sur sa fiche.
+const LOOT_PERK = { 1: 'Voyages d\'affaires validés en classe destrier : tu arrives avant tout le monde, et reposé.', 2: 'Messagerie instantanée déployée. Fini le crieur : tes messages arrivent avant la réunion.',
+  3: 'Promotion au comité de direction. Tu ne décides toujours de rien, mais de plus haut.', 4: 'Te voilà chargé des restructurations. On t\'écoute soudain beaucoup mieux en réunion.',
+  5: 'Tu prends la tête des négociations. Les entretiens annuels se règlent désormais en lice.', 6: 'Tu animes le séminaire d\'équipe. Personne n\'a rien demandé, tout le monde applaudit.',
+  7: 'Tu rejoins le comité d\'entreprise. Te voilà indélogeable.', 8: 'Tu obtiens la clé du pot de départ. Open bar à vie, notes de frais comprises.' };
 const Q = {
   q1: { t: 'Samedi, 3h du matin, tu es…', o: ['en train de défier quelqu\'un au billard', 'sur la piste', 'couché', 'devant le four à pizzas'] },
   q3: { t: 'Si tu enterrais ta vie pro demain, tu ferais quoi ?', o: ['un Ironman', 'six mois de fêtes et voyages', 'je (re)monte une boîte', 'aucune idée...'] },
@@ -958,7 +963,7 @@ function playerCard(id) {
     ${jail ? `<p style="color:var(--ko);max-width:420px;text-align:center">Au pilori jusqu'à ${h2m(jail.u)} : « ${esc(jail.r)} »${jail.f ? ` · amende de ${pts(jail.f)}` : ''}</p>${me ? '' : `<button class="btn" style="max-width:300px;flex:0 0 auto" data-act="tomato" data-id="${esc(id)}">Lancer une tomate</button><p class="mut" id="tomn">${jail.tom ? `${+jail.tom} tomate${jail.tom > 1 ? 's' : ''} reçue${jail.tom > 1 ? 's' : ''}` : ''}</p>`}${S.st.me.admin ? `<button class="btn sm" style="width:auto;flex:0 0 auto" data-act="pilfree" data-id="${esc(id)}">Libérer</button>` : ''}` : ''}
     ${me && (S.st.me.fans || []).length ? `<p class="mut">${S.st.me.fans.length} soutien${S.st.me.fans.length > 1 ? 's' : ''} au village</p><div class="faces">${S.st.me.fans.map(f => face(f)).join('')}</div>` : ''}
     ${jail && jail.tomv ? `<p class="mut">${+jail.tomv} tomate${jail.tomv > 1 ? 's' : ''} venue${jail.tomv > 1 ? 's' : ''} du village</p>` : ''}
-    ${(p.it || []).length ? `<p style="max-width:420px;text-align:center">Porte ${p.it.map(lootName).join(', ')}.</p>` : ''}
+    ${(p.it || []).length ? `<p style="max-width:420px;text-align:center">Porte ${p.it.map(lootName).join(', ')}.</p>${p.it.map(n => LOOT_PERK[+n] ? `<p class="perk">${esc(LOOT_PERK[+n])}</p>` : '').join('')}` : ''}
     ${me ? `<p class="mut">Secrets : ${myEggs(S.st).length} sur 6${q ? ` · Parchemins : ${+q.n} sur ${+q.tot}` : ''}</p><button class="btn sm" data-act="ranks">Le classement</button> <button class="btn sm sec" data-act="rules">Les règles</button>
       <div class="row" id="account"><button class="btn sec sm" data-act="chgselfie">Refaire mon selfie</button><button class="btn sec sm" data-act="answers">Mes réponses</button><button class="btn sec sm" data-act="cfopen">Confessionnal</button><button class="btn sec sm" data-act="contract">Mon contrat</button><button class="btn sec sm" data-act="logout">Me déconnecter</button></div>${S.st.me.role === 'joueur' && S.st.me.in === true ? '<button class="btn sec sm hold" data-hold="leave"><i></i>Quitter le château</button>' : ''}` : ''}`);
 }
@@ -1954,7 +1959,7 @@ async function claimQr() {
     const left = Math.max(0, (+r.tot || 0) - (+r.n || 0));
     const what = lootName(r.num);
     modal(r.already ? `<h2>${esc(what.charAt(0).toUpperCase() + what.slice(1))}</h2><p style="max-width:420px;text-align:center">Tu avais déjà trouvé ce parchemin. Il t'en reste ${left} à dénicher.</p>`
-      : r.rank === 1 ? `<h2>À toi ${esc(what)} !</h2><p style="max-width:420px;text-align:center">Tu es le premier à trouver ce parchemin : ${esc(what)} t'appartient, tout le château le voit sur toi dans la cour. ${pts(r.pts)} en prime.</p><p class="mut">Parchemins : ${+r.n} sur ${+r.tot}. Laisse-le en place.</p>`
+      : r.rank === 1 ? `<h2>À toi ${esc(what)} !</h2><p style="max-width:420px;text-align:center">Tu es le premier à trouver ce parchemin : ${esc(what)} t'appartient, tout le château le voit sur toi dans la cour. ${pts(r.pts)} en prime.</p>${LOOT_PERK[+r.num] ? `<p class="perk">${esc(LOOT_PERK[+r.num])}</p>` : ''}<p class="mut">Parchemins : ${+r.n} sur ${+r.tot}. Laisse-le en place.</p>`
       : `<h2>Trop tard pour ${esc(what)}</h2><p style="max-width:420px;text-align:center">Quelqu'un l'a trouvé avant toi et le porte déjà. Tu gagnes quand même ${pts(r.pts)}.</p><p class="mut">Parchemins : ${+r.n} sur ${+r.tot}.</p>`);
   } catch (e) { if (!/réseau|château ne répond|Session expirée/.test(e.message)) { store.set('evp_q', null); toast(e.message); } }
   qrBusy = false;
