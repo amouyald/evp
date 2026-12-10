@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '42';
+const V = '43';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -970,10 +970,11 @@ function rulesShow(force) {
     ['Les devinettes', 'Quiz : trois écus en bourse, puis un par heure. Juste, tu gagnes. Faux, tu perds 2 points. Et quand une rumeur court, vote.'], ['Les défis', 'Défie qui tu veux, à ce que tu veux. Chacun mise, le gagnant rafle la cagnotte.'],
     ['Les trésors', 'Le château cache des choses. Il ne dira pas où, ni quoi.'], ['Le verdict', `Les scores se figent ${fz}. Les coups bas sont permis, le pilori aussi.`]];
   const el = document.createElement('div'); el.id = 'rules'; el.className = 'gz open';
-  el.innerHTML = `<div class="gzin"><header class="gzh"><h2>Les règles du château</h2><p>six sceaux à rompre</p></header>
-    ${R.map((r, i) => `<div class="rule" data-i="${i}"><button class="wax" data-act="rule" aria-label="Rompre le sceau ${ROM[i] || i + 1}">${['I', 'II', 'III', 'IV', 'V', 'VI'][i]}</button><div><span class="rub">${r[0]}</span><p>${nb(r[1])}</p></div></div>`).join('')}
+  el.innerHTML = `<div class="gzin"><header class="gzh"><h2>Les règles du château</h2><p>six plis cachetés</p></header><p class="rhint">Touche un sceau pour le rompre</p>
+    ${R.map((r, i) => `<div class="rule" data-i="${i}"><button class="rpli" data-act="rule" aria-label="Rompre le sceau ${ROM[i] || i + 1}"><span class="rwax"><i></i><b>${['I', 'II', 'III', 'IV', 'V', 'VI'][i]}</b></span></button><div class="rtxt"><span class="rub">${r[0]}</span><p>${nb(r[1])}</p></div></div>`).join('')}
     <button class="gzb" data-act="rulesok" id="rulesok" disabled>Entrer dans la cour</button></div>`;
   document.body.appendChild(el);
+  setTimeout(() => { if (el.isConnected && !el.querySelector('.rule.open')) el.classList.add('hint'); }, 4000);   // rien ne s'est passé : on dit quoi faire
 }
 function closeModal() { document.querySelectorAll('.modal').forEach(m => { const b = m.querySelector(':scope > button.btn.sec'); if (b) b.click(); else m.remove(); }); }
 const MODAL_X = `<button class="btn sec" style="max-width:240px;flex:0 0 auto">Fermer</button>`;
@@ -1569,7 +1570,7 @@ const ACT = {
     if (cour && cour.tomato) cour.tomato(d.id); const m = document.querySelector('.modal'); if (m) m.classList.add('peek');
     try { const r = await call('tomato', { p_player: d.id }); const e = $('#tomn'); if (e && r.tom) e.textContent = `${+r.tom} tomate${r.tom > 1 ? 's' : ''} reçue${r.tom > 1 ? 's' : ''}`; } catch (e) { toast(e.message); }
   },
-  rule: (d, el) => { const r = el.closest('.rule'); if (r) r.classList.add('open'); if (!document.querySelector('#rules .rule:not(.open)')) { const b = $('#rulesok'); if (b) b.disabled = false; } },
+  rule: (d, el) => { const r = el.closest('.rule'); if (r) { r.classList.add('open'); const R0 = $('#rules'); if (R0) R0.classList.remove('hint'); if (navigator.vibrate) navigator.vibrate(15); } if (!document.querySelector('#rules .rule:not(.open)')) { const b = $('#rulesok'); if (b) b.disabled = false; } },
   rules: () => { document.querySelectorAll('.modal').forEach(m => m.remove()); rulesShow(true); },
   rulesok: () => { store.set('evp_rules', '1'); const r = $('#rules'); if (r) r.remove(); },
   gzroll: () => { GZ.user = true; gzSet(!GZ.open); },

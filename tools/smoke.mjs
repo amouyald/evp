@@ -179,8 +179,9 @@ try {
     const errs = [], db = makeDb(8), ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), p = await ctx.newPage();
     await ctx.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111112'); });
     await attach(p, db, { admin: true }, errs); await p.goto(URL0); await p.waitForSelector('#rules', { timeout: 20000 }).catch(() => {});
-    ok('règles : à la première entrée, six sceaux et un bouton qui attend', await p.locator('#rules .rule .wax').count() === 6 && await p.locator('#rulesok:disabled').count() === 1);
-    for (let i = 0; i < 6; i++) await p.locator('#rules .rule:not(.open) .wax').first().click();
+    ok('règles : à la première entrée, six sceaux et un bouton qui attend', await p.locator('#rules .rule .rpli .rwax').count() === 6 && await p.locator('#rulesok:disabled').count() === 1 && await p.locator('#rules.hint').count() === 0);
+    await p.waitForTimeout(4300); ok('règles : sans geste pendant 4 secondes, une indication apparaît', await p.locator('#rules.hint').count() === 1 && /Touche un sceau/.test(await p.locator('.rhint').innerText()));
+    for (let i = 0; i < 6; i++) { await p.locator('#rules .rule:not(.open) .rpli').first().click(); await p.waitForTimeout(120); }
     ok('règles : tous les sceaux rompus, on peut entrer', await p.locator('#rules .rule.open').count() === 6 && await p.locator('#rulesok:disabled').count() === 0);
     await p.click('#rulesok'); ok('règles : montrées une seule fois', await p.locator('#rules').count() === 0 && await p.evaluate(() => localStorage.getItem('evp_rules') === '1'));
     await p.click('#tabs button[data-t="admin"]'); await p.waitForSelector('#admroot textarea[id^="cri"]', { timeout: 8000 }).catch(() => {});
