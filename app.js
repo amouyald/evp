@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '47';
+const V = '48';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -433,7 +433,16 @@ function gateOpen(next) {   // « Si vous voulez bien me suivre » : la porte s'
 }
 function gateArrive(my) {   // en haut de l'escalier : un temps devant le grand cadre, fondu, et la suite
   if (my !== wSeq || !GT.next) return; const f = GT.next; GT.next = null; const h = $('#hero');
+  if (h && hall && GT.banq && mod3d) { GT.banq = false; h.classList.add('fadeout'); return banquet(f); }
   if (h && hall) { h.classList.add('fadeout'); setTimeout(f, 750); } else f();
+}
+// Ceux qui reviennent : un coup d'œil du balcon sur la salle des fêtes, puis le jeu. Un toucher abrège.
+async function banquet(next) {
+  const m = await mod3d.catch(() => null), cv = document.createElement('canvas'); cv.id = 'banq'; document.body.appendChild(cv);
+  const b = m && m.createBanquet ? m.createBanquet(cv, HOUSES.map(x => x.c)) : null; if (!b) { cv.remove(); return next(); }
+  let gone = false; const end = () => { if (gone) return; gone = true; cv.classList.remove('on'); setTimeout(() => { b.dispose(); cv.remove(); }, 800); };
+  requestAnimationFrame(() => cv.classList.add('on')); cv.addEventListener('pointerdown', end);
+  setTimeout(next, 2600); setTimeout(end, 4300);
 }
 async function welcome() {
   stopHall(); const my = ++wSeq;
@@ -830,6 +839,7 @@ function feedLine(f) {
   if (f.k === 'pil') return `<b>${A}</b> est mis au pilori : « ${esc(f.t)} »${f.d < 0 ? `, amende de ${pts(Math.abs(f.d))}` : ''}`;
   if (f.k === 'bet') return `Les paris sont ouverts : « ${esc(f.t)} »`;
   if (f.k === 'betwin') return `Pari réglé. ${esc(f.t)}${f.d > 0 ? ` : ${pts(f.d)} pour chacun de ceux qui avaient vu juste` : ' : personne n\'avait vu juste, les mises sont rendues'}`;
+  if (f.k === 'trib') return `<b>${A}</b> accuse <b>${esc(P(f.b).p)}</b> devant le tribunal : « ${esc(f.t)} »`;
   if (f.k === 'pk_crown') return `<b>${A}</b> porte la couronne et gracie <b>${esc(P(f.b).p)}</b>`;
   if (f.k === 'pk_sword') return `<b>${A}</b> dégaine l'épée : son défi perdu contre <b>${esc(P(f.b).p)}</b> devient une victoire`;
   if (f.k === 'pk_shield') return `<b>${A}</b> lève son bouclier : le pilori lui rapporte ${pts(f.d)}`;
@@ -897,6 +907,7 @@ function gazette(st, o = {}) {
     if (annNew) A.push(`<div class="avis">${gzRow('Le Crieur', h2m(st.ann.at))}${CRIER}<p class="big">Oyez, oyez ! ${nb(esc(st.ann.t))}</p>${gzBtn(`data-act="annok" data-id="${esc(st.ann.id)}"`, 'Vu')}</div>`);
     if (st.bt) A.push(`<div class="avis">${gzRow('Blind test', 'en cours')}<p class="big">${nb(esc(st.bt.name))}</p>${gzBtn('data-act="tab" data-t="bt"', 'Venir jouer')}</div>`);
     for (const k of ((st.me.perks || {}).asks || [])) A.push(`<div class="avis">${gzRow('La Chope', '')}<p class="big"><b>${esc(P(k.by).p)}</b> exige d'être servi : ${nb(esc(k.drink))}</p></div>`);
+    for (const t of (Array.isArray(st.trib) ? st.trib : [])) A.push(`<div class="avis">${gzRow('Tribunal', `${+t.n} sur ${+t.need}`)}<p class="big"><b>${esc(P(t.by).p)}</b> accuse <b>${esc(P(t.t).p)}</b> : « ${nb(esc(t.r))} »</p>${!t.me && t.t !== st.me.id && inWalls() ? gzBtn(`data-act="tribsign" data-id="${esc(t.id)}"`, 'Signer') : ''}</div>`);
     if (st.rumor) A.push(rumorBox(st.rumor));
     for (const b of (st.bets || [])) if ((b.st === 'open' && !st.frozen) || b.st === 'closed') A.push(betBox(b));
   }
@@ -973,6 +984,7 @@ function playerCard(id) {
   const p = P(id), h = HOUSES[p.h] || VILLAGE, rank = S.st.players.findIndex(x => x.id === id) + 1, jail = pilOf(p), me = id === S.st.me.id, q = S.st.me.qr;
   sheet(`<div class="face big" style="--hc:${h.c}">${img(id)}</div><h2>${esc(p.p)}</h2><span class="chip" style="--hc:${h.c}">${esc(h.n)}</span><p>${rank <= 4 && p.s > 0 ? COUR[rank - 1].replace(/^\S+\s/, '') + ' · ' : ''}${pts(p.s)} · ${rank}ᵉ sur ${S.st.players.length}</p>
     ${jail ? `<p style="color:var(--ko);max-width:420px;text-align:center">Au pilori jusqu'à ${h2m(jail.u)} : « ${esc(jail.r)} »${jail.f ? ` · amende de ${pts(jail.f)}` : ''}</p>${me ? '' : `<button class="btn" style="max-width:300px;flex:0 0 auto" data-act="tomato" data-id="${esc(id)}">Lancer une tomate</button><p class="mut" id="tomn">${jail.tom ? `${+jail.tom} tomate${jail.tom > 1 ? 's' : ''} reçue${jail.tom > 1 ? 's' : ''}` : ''}</p>`}${perkN(3) ? `<button class="btn sm" style="width:auto;flex:0 0 auto" data-act="pkcrown" data-id="${esc(id)}">Gracier</button>` : ''}${S.st.me.admin ? `<button class="btn sm" style="width:auto;flex:0 0 auto" data-act="pilfree" data-id="${esc(id)}">Libérer</button>` : ''}` : ''}
+    ${!me && !jail && p.in !== false && HOUSES[p.h] && inWalls() && Array.isArray(S.st.trib) && !S.st.trib.some(t => t.t === id) ? `<button class="btn sm" style="width:auto;flex:0 0 auto" data-act="tribask" data-id="${esc(id)}">Dénoncer</button>` : ''}
     ${me && (S.st.me.fans || []).length ? `<p class="mut">${S.st.me.fans.length} soutien${S.st.me.fans.length > 1 ? 's' : ''} au village</p><div class="faces">${S.st.me.fans.map(f => face(f)).join('')}</div>` : ''}
     ${jail && jail.tomv ? `<p class="mut">${+jail.tomv} tomate${jail.tomv > 1 ? 's' : ''} venue${jail.tomv > 1 ? 's' : ''} du village</p>` : ''}
     ${(p.it || []).length ? `<p style="max-width:420px;text-align:center">Porte ${p.it.map(lootName).join(', ')}.</p>${p.it.map(n => LOOT_PERK[+n] ? `<p class="perk">${esc(LOOT_PERK[+n])}${me && LOOT_DO[+n] ? `<b>${esc(LOOT_DO[+n])}</b>` : ''}</p>` : '').join('')}${me ? perkBtns() : ''}` : ''}
@@ -1695,6 +1707,9 @@ const ACT = {
     const [r] = await Promise.all([call('quiz_next').catch(e => ({ done: true, why: e.message })), new Promise(ok => setTimeout(ok, 1700))]);
     QZ.spin = false; QZ.q = r; QZ.res = null; await refresh(true).catch(() => {}); if (S.tab === 'quiz') viewQuiz(); },
   dfsel: d => { DF.sel.has(d.id) ? DF.sel.delete(d.id) : (DF.sel.size < 7 && DF.sel.add(d.id)); viewDefi(); },
+  tribask: d => { sheet(`<h2>Dénoncer ${esc(P(d.id).p)}</h2><input type="text" id="trr" maxlength="80" placeholder="Le motif"><p></p><button class="btn" data-act="tribgo" data-id="${esc(d.id)}">Dénoncer</button>`); },
+  tribgo: async d => { const r = await act('tribunal', { p_action: 'accuse', p_arg: { player: d.id, reason: ($('#trr') || {}).value || '' } }, 'Accusation portée. Cinq signatures et c\'est le pilori.'); if (r) closeModal(); },
+  tribsign: d => act('tribunal', { p_action: 'sign', p_arg: { id: +d.id } }, 'Signé.'),
   dflance: () => { DF.lance = !DF.lance; viewDefi(); },
   pkhorse: async () => { await act('perk', { p_action: 'horse', p_arg: {} }, 'Au galop : un écu.'); if (S.tab === 'quiz') viewQuiz(); },
   pksword: async d => { await act('perk', { p_action: 'sword', p_arg: { duel: d.id } }, 'L\'épée a parlé : le défi est à toi.'); if (S.tab === 'defi') viewDefi(); },
@@ -1789,7 +1804,7 @@ const ACT = {
   gateback: () => { GT.step = ''; GT.name = ''; gateShow(wSeq); },
   gatewho: d => { GT.name = d.p; GT.step = 'pin'; GT.say = `${d.p}, bien sûr. Votre badge, je vous prie ?`; gatePaint(); },
   gatepin: async () => { const i = $('#gpin'); if (!i || GT.busy) return; GT.busy = true;
-    try { const r = await rpc('login', { p_prenom: GT.name, p_pin: i.value }); GT.busy = false; gateOpen(() => enter(r.token).catch(e => { toast(e.message); welcome(); })); }
+    try { const r = await rpc('login', { p_prenom: GT.name, p_pin: i.value }); GT.busy = false; GT.banq = true; gateOpen(() => enter(r.token).catch(e => { toast(e.message); welcome(); })); }
     catch (e) { GT.busy = false; GT.say = /Code faux/.test(e.message) ? 'Ce n\'est pas le bon badge.' : e.message; gatePaint(); } },
   gateyes: () => gateOpen(() => ACT.who({ p: INV.p })),
   gatenotme: () => { GT.step = 'no'; GT.say = 'Alors ce pli n\'est pas pour vous. Veuillez contacter votre hôte.'; gatePaint(); },

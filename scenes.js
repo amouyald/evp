@@ -1498,3 +1498,79 @@ export function createHall(canvas, portraits, big, onPick, opt = {}) {
     dispose() { alive = false; cancelAnimationFrame(raf); window.removeEventListener('pointermove', onMouse); ro.disconnect(); veil.remove(); if (envT) envT.dispose(); renderer.dispose(); if (renderer.forceContextLoss) renderer.forceContextLoss(); },
   };
 }
+
+// La salle des fêtes vue du balcon : quatre tablées aux couleurs des corporations, jongleur, ménestrel, montreur d'ours. Une courte plongée, pour ceux qui reviennent.
+export function createBanquet(canvas, colors = [0xc0392b, 0x2e86c1, 0x27ae60, 0xe08a1e]) {
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch (e) { return null; }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.25;
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x120a08); scene.fog = new THREE.Fog(0x1a0e0a, 26, 60);
+  const cam = new THREE.PerspectiveCamera(58, 1, 0.1, 120), std = o => new THREE.MeshStandardMaterial(o);
+  const add = (geo, m, x, y, z, p = scene) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); p.add(o); return o; };
+  const W = 22, D = 40, H = 13;
+  // la salle : dallage, boiseries, tentures, plafond à caissons
+  const fl = add(new THREE.PlaneGeometry(W, D), std({ map: canvasTex(256, 256, marbleDraw, 7, 13), roughness: 0.42, metalness: 0.08 }), 0, 0, -D / 2 + 6); fl.rotation.x = -Math.PI / 2;
+  const cl2 = add(new THREE.PlaneGeometry(W, D), std({ map: canvasTex(256, 256, cofferDraw, 5, 9), roughness: 0.9 }), 0, H, -D / 2 + 6); cl2.rotation.x = Math.PI / 2;
+  const wallM = std({ map: canvasTex(256, 256, damaskDraw, 10, 2), roughness: 0.95 }), woodM = std({ map: canvasTex(256, 256, woodDraw, 14, 1), roughness: 0.7 });
+  for (const s of [-1, 1]) { const w = add(new THREE.PlaneGeometry(D, H), wallM, s * W / 2, H / 2, -D / 2 + 6); w.rotation.y = -s * Math.PI / 2; const b = add(new THREE.PlaneGeometry(D, 3), woodM, s * (W / 2 - 0.02), 1.5, -D / 2 + 6); b.rotation.y = -s * Math.PI / 2; }
+  add(new THREE.PlaneGeometry(W, H), wallM, 0, H / 2, -D + 6);
+  // la cheminée du fond et son feu
+  const stone = std({ color: 0x8d8375, roughness: 0.9 });
+  add(new THREE.BoxGeometry(7, 5.2, 1), stone, 0, 2.6, -D + 6.5); add(new THREE.BoxGeometry(8, 0.5, 1.4), stone, 0, 5.3, -D + 6.6); add(new THREE.BoxGeometry(5, 3.6, 0.6), std({ color: 0x0c0706 }), 0, 1.8, -D + 6.9);
+  const fireM = new THREE.MeshBasicMaterial({ map: glowTex(), color: 0xff8a2a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  const fire = add(new THREE.PlaneGeometry(4.6, 3.4), fireM, 0, 1.6, -D + 7.3);
+  const fireL = new THREE.PointLight(0xff8a3a, 90, 30, 1.6); fireL.position.set(0, 2.2, -D + 9); scene.add(fireL);
+  scene.add(new THREE.AmbientLight(0xffd9a8, 0.5));
+  // les lustres : une couronne de fer, des flammes, une lumière chaude
+  const flames = [], iron = std({ color: 0x23211f, metalness: 0.7, roughness: 0.5 });
+  for (const z of [-4, -15, -26]) { add(new THREE.TorusGeometry(1.7, 0.07, 6, 24), iron, 0, 8.6, z).rotation.x = Math.PI / 2; add(new THREE.CylinderGeometry(0.03, 0.03, H - 8.6, 5), iron, 0, (H + 8.6) / 2, z);
+    for (let i = 0; i < 10; i++) flames.push(Math.cos(i / 10 * 6.283) * 1.7, 8.85, z + Math.sin(i / 10 * 6.283) * 1.7);
+    const l = new THREE.PointLight(0xffc27a, 70, 26, 1.7); l.position.set(0, 8.2, z); scene.add(l); }
+  // les tablées : nappe à la couleur de la corporation, convives, chandelles, plats
+  const TX = [-7.2, -2.4, 2.4, 7.2], TZ = -15, TL = 20, seats = [];
+  const body = new THREE.CylinderGeometry(0.2, 0.3, 0.75, 8), head = new THREE.SphereGeometry(0.19, 10, 8), nG = 4 * 2 * 9;
+  const bodies = new THREE.InstancedMesh(body, new THREE.MeshLambertMaterial(), nG), heads = new THREE.InstancedMesh(head, new THREE.MeshLambertMaterial({ color: 0xe8c9a6 }), nG);
+  const nP = 4 * 8, plate = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.3, 0.26, 0.06, 12), std({ color: 0xd9b45a, metalness: 0.75, roughness: 0.35 }), nP), food = new THREE.InstancedMesh(new THREE.SphereGeometry(0.2, 8, 6), new THREE.MeshLambertMaterial(), nP);
+  const nC = 4 * 5, cand = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.035, 0.035, 0.5, 6), new THREE.MeshLambertMaterial({ color: 0xf3ead6 }), nC);
+  const m4 = new THREE.Matrix4(), col = new THREE.Color(), FOOD = [0xb5521e, 0x7a9a2e, 0xc9302c, 0xe0b03c]; let gi = 0, pi = 0, ci = 0, sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  TX.forEach((x, h) => {
+    add(new THREE.BoxGeometry(1.5, 0.1, TL), std({ color: colors[h], roughness: 0.85 }), x, 0.95, TZ); add(new THREE.BoxGeometry(1.3, 0.9, TL - 0.4), std({ color: 0x3a2516, roughness: 0.8 }), x, 0.45, TZ);
+    for (const s of [-1, 1]) { add(new THREE.BoxGeometry(0.4, 0.08, TL), std({ color: 0x4a301c, roughness: 0.8 }), x + s * 1.15, 0.5, TZ);
+      for (let i = 0; i < 9; i++) { const z = TZ - TL / 2 + 1.2 + i * (TL - 2.4) / 8 + (rnd() - 0.5) * 0.3; seats.push({ x: x + s * 1.15, z, ph: rnd() * 6.283, sp: 1.2 + rnd() * 1.6 });
+        col.set(colors[h]).offsetHSL((rnd() - 0.5) * 0.04, 0, (rnd() - 0.5) * 0.18); bodies.setColorAt(gi, col); gi++; } }
+    for (let i = 0; i < 8; i++) { const z = TZ - TL / 2 + 1.6 + i * (TL - 3.2) / 7; m4.makeTranslation(x, 1.03, z); plate.setMatrixAt(pi, m4); m4.makeTranslation(x, 1.14, z); food.setMatrixAt(pi, m4); col.set(FOOD[(i + h) % 4]); food.setColorAt(pi, col); pi++; }
+    for (let i = 0; i < 5; i++) { const z = TZ - TL / 2 + 2.6 + i * (TL - 5.2) / 4; m4.makeTranslation(x, 1.25, z); cand.setMatrixAt(ci, m4); ci++; flames.push(x, 1.56, z); }
+  });
+  scene.add(bodies, heads, plate, food, cand);
+  const fl2 = new THREE.BufferGeometry(); fl2.setAttribute('position', new THREE.Float32BufferAttribute(flames, 3));
+  const flM = new THREE.PointsMaterial({ map: glowTex(), color: 0xffc46a, size: 0.75, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }); scene.add(new THREE.Points(fl2, flM));
+  // l'estrade du fond : jongleur, ménestrel, ours et son montreur
+  add(new THREE.BoxGeometry(12, 0.35, 4), std({ color: 0x5a3a22, roughness: 0.8 }), 0, 0.17, -29);
+  const fig = (x, z, c, s = 1) => { const g = new THREE.Group(); g.position.set(x, 0.35, z); g.scale.setScalar(s); scene.add(g); add(new THREE.CylinderGeometry(0.22, 0.34, 1.1, 8), L(c), 0, 0.75, 0, g); add(new THREE.SphereGeometry(0.21, 10, 8), L(0xe8c9a6), 0, 1.5, 0, g); return g; };
+  const jug = fig(-3.2, -28.6, 0x7b2d8e), balls = [0xe74c3c, 0xf1c40f, 0x3498db].map(c => add(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshBasicMaterial({ color: c }), 0, 0, 0, jug));
+  add(new THREE.ConeGeometry(0.2, 0.4, 8), L(0xf1c40f), 0, 1.86, 0, jug);
+  const min = fig(0, -29.4, 0x1f6f5c); add(new THREE.SphereGeometry(0.24, 10, 8), L(0x9a5a22), 0.22, 1.0, 0.26, min).scale.set(1, 1.3, 0.5); add(new THREE.BoxGeometry(0.06, 0.6, 0.05), L(0x5a3a22), 0.42, 1.38, 0.26, min).rotation.z = -0.7; add(new THREE.ConeGeometry(0.24, 0.3, 8), L(0x8e2d2d), 0, 1.8, 0, min);
+  const bear = new THREE.Group(); bear.position.set(3.4, 0.35, -28.8); scene.add(bear); const fur = L(0x5b3a22);
+  add(new THREE.SphereGeometry(0.62, 12, 10), fur, 0, 1.0, 0, bear).scale.set(1, 1.35, 0.9); add(new THREE.SphereGeometry(0.36, 12, 10), fur, 0, 2.05, 0.08, bear); add(new THREE.SphereGeometry(0.15, 8, 6), L(0x7a5232), 0, 1.98, 0.4, bear);
+  for (const s of [-1, 1]) { add(new THREE.SphereGeometry(0.12, 8, 6), fur, s * 0.27, 2.36, 0, bear); add(new THREE.CylinderGeometry(0.15, 0.13, 0.75, 8), fur, s * 0.6, 1.5, 0.22, bear).rotation.set(-0.9, 0, s * 0.5); add(new THREE.CylinderGeometry(0.2, 0.2, 0.5, 8), fur, s * 0.3, 0.25, 0, bear); }
+  fig(5.3, -28.3, 0x8e5a1f); 
+  // le balcon d'où l'on regarde : balustres et main courante au premier plan
+  const bal = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09, 0.13, 0.95, 8), std({ color: 0xcfc4ad, roughness: 0.6 }), 24);
+  for (let i = 0; i < 24; i++) { m4.makeTranslation(-W / 2 + 0.5 + i * (W - 1) / 23, 5.5, 3.0); bal.setMatrixAt(i, m4); } scene.add(bal);
+  add(new THREE.BoxGeometry(W, 0.16, 0.36), std({ color: 0xd9cfb8, roughness: 0.55 }), 0, 6.05, 3.0); add(new THREE.BoxGeometry(W, 0.3, 5.4), std({ color: 0x6b5a48, roughness: 0.8 }), 0, 4.9, 5.6);
+  const resize = () => { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 74 : 58; cam.updateProjectionMatrix(); };
+  resize(); window.addEventListener('resize', resize);
+  let raf = 0, t0 = 0, dead = false; const sm = x => x * x * (3 - 2 * x), look = new THREE.Vector3();
+  function frame(ts) {
+    if (dead) return; raf = requestAnimationFrame(frame); if (!t0) t0 = ts; const t = (ts - t0) / 1000, u = sm(Math.min(1, t / 4.2));
+    cam.position.set(Math.sin(t * 0.35) * 0.5, 9.0 - u * 0.5, 7.4 - u * 1.9); look.set(0, 2.6 - u * 0.6, -17); cam.lookAt(look);
+    seats.forEach((s, i) => { const b = Math.max(0, Math.sin(t * s.sp + s.ph)) * 0.07, lean = Math.sin(t * s.sp * 0.5 + s.ph) * 0.12; m4.makeRotationZ(lean); m4.setPosition(s.x, 0.93 + b, s.z); bodies.setMatrixAt(i, m4); m4.makeTranslation(s.x - lean * 0.5, 1.5 + b, s.z); heads.setMatrixAt(i, m4); });
+    bodies.instanceMatrix.needsUpdate = true; heads.instanceMatrix.needsUpdate = true;
+    balls.forEach((b, i) => { const a = t * 4.2 + i * 2.094; b.position.set(Math.cos(a) * 0.42, 1.75 + Math.abs(Math.sin(a)) * 0.75, 0.3); });
+    bear.rotation.y = Math.sin(t * 1.3) * 0.5; bear.position.y = 0.35 + Math.abs(Math.sin(t * 2.6)) * 0.12; min.rotation.z = Math.sin(t * 2.2) * 0.08; jug.rotation.y = Math.sin(t * 0.9) * 0.3;
+    const fk = 0.85 + Math.sin(t * 11) * 0.08 + Math.sin(t * 23.7) * 0.07; fireL.intensity = 90 * fk; fire.scale.set(1 + (fk - 0.85) * 0.6, fk + 0.1, 1); flM.size = 0.7 + (fk - 0.85) * 0.5;
+    renderer.render(scene, cam);
+  }
+  raf = requestAnimationFrame(frame);
+  return { calls: () => renderer.info.render.calls, dispose() { dead = true; cancelAnimationFrame(raf); window.removeEventListener('resize', resize); scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); renderer.dispose(); } };
+}
