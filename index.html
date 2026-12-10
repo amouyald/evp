@@ -224,6 +224,9 @@ nav.tabs button{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:n
 .wheel{width:210px;height:210px;border-radius:50%;border:9px solid #6b4a22;box-shadow:0 0 0 3px #e7c36a,0 10px 24px rgba(0,0,0,.5);background:radial-gradient(circle,#6b4a22 0 11%,transparent 12%),conic-gradient(#8f2331 0 45deg,#e7c36a 0 90deg,#2c4a6e 0 135deg,#f3ecdc 0 180deg,#8f2331 0 225deg,#e7c36a 0 270deg,#2c4a6e 0 315deg,#f3ecdc 0)}
 .wheel.spin{animation:wheel 1.7s cubic-bezier(.12,.7,.2,1) forwards}@keyframes wheel{to{transform:rotate(1395deg)}}
 .wheelbox{position:relative}.wheelbox b{position:absolute;z-index:1;left:50%;top:-14px;margin-left:-11px;border:11px solid transparent;border-top:22px solid #e7c36a;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))}
+details.pl{border-bottom:1px solid var(--line);font-size:.9rem}details.pl summary{display:flex;align-items:center;gap:8px;padding:11px 0;cursor:pointer;list-style:none}
+details.pl summary::-webkit-details-marker{display:none}details.pl summary::after{content:"›";margin-left:8px;opacity:.6;transition:transform .15s}details.pl[open] summary::after{transform:rotate(90deg)}
+details.pl summary span{margin-left:auto;color:var(--mut);font-size:.84rem}details.pl summary .emb{width:22px;height:22px}details.pl[open]{padding-bottom:10px}
 .askg{border-top:1px solid var(--line);padding:12px 0 4px}
 .askh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}.askh b{font-size:1rem;margin-right:auto}
 .askt{width:100%;border-collapse:collapse;margin-top:8px;font-size:.86rem}
@@ -332,6 +335,6 @@ html.intro .hero.stage canvas{touch-action:none}
 })();
 </script>
 <script nomodule>window.__evpFail && window.__evpFail('navigateur trop ancien (pas de modules)');</script>
-<script type="module" src="app.js?v=32"></script>
+<script type="module" src="app.js?v=33"></script>
 </body>
 </html>

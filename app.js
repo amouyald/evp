@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '32';
+const V = '33';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -896,8 +896,8 @@ function playerCard(id) {
 function rulesShow(force) {
   if (!S.st || (!force && store.get('evp_rules'))) return; if ($('#rules')) return;
   let fz = 'dimanche'; if (S.st.freeze_at) { const d = ts(S.st.freeze_at); if (!isNaN(d)) fz = `${d.toLocaleDateString('fr-FR', { weekday: 'long' })} à ${h2m(d)}`; }
-  const R = [['Les corporations', 'Quatre corporations, une par étape de la carrière de David : les Salmons (le conseil), les Cookies (la pub en ligne), les Kbis (le droit), les Ultrasons (l\'échographie). Le score de la tienne est la moyenne de ses membres.'], ['Les rencontres', 'Une photo à trois ou quatre : 5 points par personne avec qui tu n\'avais jamais posé.'],
-    ['Les devinettes', 'Quiz et missions : devine qui a répondu quoi. Juste, tu gagnes. Faux, tu perds 2 points.'], ['Les défis', 'Défie qui tu veux, à ce que tu veux. Chacun mise, le gagnant rafle la cagnotte.'],
+  const R = [['Les corporations', 'Quatre corporations, une par étape de la carrière de David : les Salmons (le conseil), les Cookies (la pub en ligne), les Kbis (le droit), les Ultrasons (l\'échographie). Le score de la tienne est la moyenne de ses membres.'], ['Les rencontres', 'Une photo, seul ou à plusieurs. Plus vous êtes nombreux à poser ensemble pour la première fois, plus elle rapporte.'],
+    ['Les devinettes', 'Quiz : trois écus en bourse, puis un par heure. Juste, tu gagnes. Faux, tu perds 2 points. Et quand une rumeur court, vote.'], ['Les défis', 'Défie qui tu veux, à ce que tu veux. Chacun mise, le gagnant rafle la cagnotte.'],
     ['Les trésors', 'Le château cache des choses. Il ne dira pas où, ni quoi.'], ['Le verdict', `Les scores se figent ${fz}. Les coups bas sont permis, le pilori aussi.`]];
   const el = document.createElement('div'); el.id = 'rules'; el.className = 'gz open';
   el.innerHTML = `<div class="gzin"><header class="gzh"><h2>Les règles du château</h2><p>six sceaux à rompre</p></header>
@@ -923,7 +923,7 @@ window.addEventListener('popstate', () => { document.querySelectorAll('.modal').
 const PH = { thumb: null, full: null, sel: new Set(), busy: false, orion: false };
 function viewPhoto() {
   const st = S.st, me = st.me.id, mine = st.photos.filter(p => p.creator === me);
-  let h = `<div class="pad"><h2>Photo</h2><p class="mut">Seul, à deux, à dix : plus vous êtes nombreux à poser ensemble pour la première fois, plus ça rapporte.</p>`;
+  let h = `<div class="pad"><h2>Photo</h2>`;
   if (!PH.full) h += `<label class="btn">Prendre la photo<input class="phin" type="file" accept="image/*" capture="environment" hidden></label><p></p>
       <label class="btn sec">Choisir dans mes photos<input class="phin" type="file" accept="image/*" hidden></label>`;
   else h += `<div class="card"><img src="${PH.thumb}" alt="" style="width:100%;border-radius:10px"><h3 style="margin-top:10px">Qui est sur la photo avec toi ?</h3>
@@ -973,7 +973,7 @@ const DTYPES = ['🎯 Fléchettes', '🎮 Switch', '🎲 Jeu de société', '�
 const dfOk = () => DF.sel.size >= 1 && DF.sel.size <= 7 && (!!DF.type || DF.detail.trim().length >= 3);
 function viewDefi() {
   const st = S.st, me = st.me.id, stake = DF.sel.size >= 4 ? 5 : 10;
-  let h = `<div class="pad"><h2>Défi</h2><p class="mut">Fléchettes, Switch, jeu de société, ce que vous voulez, de 2 à 8 joueurs. Chacun mise 10 points (5 à partir de 5 joueurs) et le gagnant rafle tout. La première fois qu'un même groupe s'affronte, le château ajoute des points au pot. Perdre rapporte quand même 3 points de consolation. Il te reste ${+st.me.duels_left} défi${st.me.duels_left > 1 ? 's' : ''} aujourd'hui.</p>`;
+  let h = `<div class="pad"><h2>Défi</h2>`;
   const live = st.duels.filter(d => d.status !== 'invite' || d.creator === me || d.members.some(m => m.id === me && m.a));
   h += live.map(d => {
     const ids = d.members.map(m => m.id), my = d.members.find(m => m.id === me), tp = d.topic ? topicOf(d) + ' · ' : '';
@@ -1168,9 +1168,9 @@ function paintAdmin() {
     ${qrCard(QA)}
     <div class="card"><h3>Questions bonus du quiz</h3>${a.seeds.map(s => `<div class="log">${esc(s.q)} → <b>${esc(s.a)}</b> <button class="btn sm ${s.on ? '' : 'sec'}" data-act="adm" data-a="seed" data-arg="${arg({ id: s.id, on: !s.on })}">${s.on ? 'Active' : 'Inactive'}</button></div>`).join('')}</div>
     <div class="card"><h3>Répartition des réponses</h3><p class="mut">${split('q1')}</p><p class="mut">${split('q3')}</p></div>`,
-    players: () => `<div class="card"><h3>Joueurs (${a.players.length})</h3>${a.players.map(p => `<div class="log"><b>${esc(p.p)}</b> ${HOUSES[p.h].e} · ${+p.s} pts${p.fails ? ` · ${+p.fails} codes faux` : ''}<br>
+    players: () => `<div class="card"><h3>Joueurs (${a.players.length})</h3>${a.players.map(p => `<details class="pl" ${ADS === 'all' ? 'open' : ''}><summary><b>${esc(p.p)}</b> ${HOUSES[p.h].e} <span>${+p.s} pts${p.fails ? ` · ${+p.fails} codes faux` : ''}${p.hp ? ' · donneur' : ''}${pilOf(P(p.id)) ? ' · au pilori' : ''}</span></summary>
       ${TXT.map(k => `${esc(Q[k].t)} « ${esc(p.answers[k] ?? '—')} » <button class="btn sm sec" data-act="adm" data-a="${p.hidden.includes(k) ? 'unhide' : 'hide'}" data-arg="${arg({ player: p.id, qkey: k })}">${p.hidden.includes(k) ? 'Masquée, réafficher' : 'Masquer du quiz'}</button>`).join('<br>')}<br>
-      ${pilBtn(p.id, p.p)} <button class="btn sm sec" data-act="admpin" data-id="${esc(p.id)}">Nouveau code</button> <button class="btn sm ${p.hp ? '' : 'sec'}" data-act="adm" data-a="set_hp" data-arg="${arg({ player: p.id, on: !p.hp })}">${p.hp ? 'Donne des points de corporation ✓' : 'Peut donner des points de corporation'}</button> <button class="btn sm sec" data-act="admpts" data-id="${esc(p.id)}" data-p="${esc(p.p)}">Corriger ses points</button> <button class="btn sm sec" data-act="adm" data-a="make_admin" data-arg="${arg({ player: p.id })}">Rendre admin</button> <button class="btn sm sec" data-act="admdel" data-id="${esc(p.id)}" data-p="${esc(p.p)}">Supprimer</button></div>`).join('')}</div>
+      ${pilBtn(p.id, p.p)} <button class="btn sm sec" data-act="admpin" data-id="${esc(p.id)}">Nouveau code</button> <button class="btn sm ${p.hp ? '' : 'sec'}" data-act="adm" data-a="set_hp" data-arg="${arg({ player: p.id, on: !p.hp })}">${p.hp ? 'Donne des points de corporation ✓' : 'Peut donner des points de corporation'}</button> <button class="btn sm sec" data-act="admpts" data-id="${esc(p.id)}" data-p="${esc(p.p)}">Corriger ses points</button> <button class="btn sm sec" data-act="adm" data-a="make_admin" data-arg="${arg({ player: p.id })}">Rendre admin</button> <button class="btn sm sec" data-act="admdel" data-id="${esc(p.id)}" data-p="${esc(p.p)}">Supprimer</button></details>`).join('')}</div>
     ${healthCard(HL)}
     <div class="card"><h3>Journal des tricheurs (${a.cheats.length})</h3>${a.cheats.map(c => `<div class="log"><b>${esc(c.p || (c.suspects && c.suspects.length ? 'anonyme, même réseau que ' + c.suspects.join(', ') : 'anonyme'))}</b> · ${esc(c.what)} · ${esc(new Date(c.at).toLocaleString('fr-FR'))}<br><span class="mut">${esc(JSON.stringify(c.detail))} · ${esc(c.ip || '')} · ${esc((c.ua || '').slice(0, 90))}</span>${c.p && idOf.has(c.p) ? '<br>' + pilBtn(idOf.get(c.p), c.p, 'Pris la main dans le sac : a tenté de tricher') : ''}</div>`).join('') || '<p class="mut">Personne n\'a mordu.</p>'}</div>
     <div class="card"><h3>Paires qui se défient souvent</h3>${a.pairs.map(x => `<div class="log">${nm(x.a)} et ${nm(x.b)} : ${+x.n} défis</div>`).join('') || '<p class="mut">Rien de suspect.</p>'}</div>`,
@@ -1183,6 +1183,7 @@ function paintAdmin() {
   if (ADS !== 'all' && !SEC[ADS]) ADS = 'direct';   // « all » : tout sur une page, pour les essais automatiques
   const dots = { direct: ((CR && CR.todo) || []).length + a.disputes.length, gossip: (a.asks || []).filter(x => x.st === 'sent').length, setup: a.missing.length, players: a.cheats.length };
   $('#view').innerHTML = `<div class="pad" id="admroot"><h2>Admin</h2><div class="admnav">${ADTABS.map(([k, l]) => `<button class="${k === ADS ? 'on' : ''}" data-act="admtab" data-s="${k}">${l}${dots[k] ? `<i>${dots[k]}</i>` : ''}</button>`).join('')}</div>${ADS === 'all' ? ADTABS.map(([k]) => SEC[k]()).join('') : SEC[ADS]()}</div>`;
+  const nav = $('.admnav'), on = nav && nav.querySelector('.on'); if (on) nav.scrollLeft = on.offsetLeft - 60;
 }
 
 // ----------------------------------------------------------------- blind test
