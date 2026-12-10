@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '30';
+const V = '31';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -925,22 +925,29 @@ function viewPhoto() {
 }
 
 // ----------------------------------------------------------------- quiz
-const QZ = { q: null, res: null, loading: false };
+const QZ = { q: null, res: null, loading: false, spin: false, why: '' };
+// Trois écus au départ : chaque question en coûte un. Une fois la bourse vide, un écu revient une heure après la dernière question, un seul à la fois.
+// La question se tire à la roue de la Fortune.
+const quizIdle = () => { const me = S.st.me, n = Math.max(0, +me.quiz_left || 0);
+  return `<div class="pad qzidle"><h2>Quiz</h2><div class="ecus">${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div>
+    <div class="wheelbox"><b></b><div class="wheel ${QZ.spin ? 'spin' : ''}"></div></div>
+    ${n > 0 ? `<button class="btn" data-act="qzdraw" ${QZ.spin ? 'disabled' : ''}>Tourner la roue</button>` : `<p class="mut">${me.quiz_at ? `Prochain écu à ${esc(h2m(me.quiz_at))}` : (QZ.why ? esc(QZ.why) : '')}</p>`}</div>`; };
 async function viewQuiz() {
   const v = $('#view');
-  if (!QZ.q && !QZ.loading) {
-    QZ.loading = true; v.innerHTML = `<div class="pad"><h2>Quiz</h2><p class="mut">Je cherche une question…</p></div>`;
-    try { QZ.q = await call('quiz_next'); QZ.res = null; } catch (e) { QZ.q = { done: true, why: e.message }; }
+  if (!QZ.q && !QZ.loading && S.st.me.quiz_open && !QZ.spin) {   // une question déjà tirée attend sa réponse
+    QZ.loading = true;
+    try { QZ.q = await call('quiz_next'); QZ.res = null; } catch (e) { QZ.q = null; }
     QZ.loading = false; if (S.tab !== 'quiz' || !$('#view')) return;
   }
-  const q = QZ.q; if (!q) return;
-  let h = `<div class="pad"><h2>Quiz : qui a répondu ça ?</h2><p class="mut">+5 si tu trouves, −2 si tu te trompes, +8 si la bonne réponse est un joueur du dernier tiers du classement. 20 questions par jour, il t'en reste ${+S.st.me.quiz_left}.</p>`;
-  if (q.done) h += `<div class="card">${esc(q.why)}</div><button class="btn sec" data-act="qznext">Réessayer</button>`;
-  else {
+  if (QZ.q && QZ.q.done) { QZ.why = QZ.q.wait ? '' : QZ.q.why; QZ.q = null; }
+  if (!QZ.q) { v.innerHTML = quizIdle(); return; }
+  const q = QZ.q;
+  let h = `<div class="pad"><h2>Quiz</h2>`;
+  {
     const def = Q[q.qkey];
     const text = q.text ? esc(q.text) : def ? `${esc(def.t)}<br><br><b style="font-size:1.25rem;color:var(--gold)">« ${esc(def.o ? def.o[q.answer] : q.answer)} »</b>` : '';
     h += `<div class="card"><p>${text}</p><div class="faces" style="grid-template-columns:repeat(2,1fr)">${q.options.map(id => face(id, 'big ' + (QZ.res ? (id === QZ.res.subject ? 'good' : (id === QZ.res.choice ? 'bad' : '')) : ''), QZ.res ? '' : 'qzans')).join('')}</div></div>`;
-    if (QZ.res) h += `<div class="card" style="border-color:${QZ.res.correct ? 'var(--ok)' : 'var(--ko)'}">${QZ.res.correct ? `Bien vu ! +${+QZ.res.pts} points` : `Raté, c'était ${esc(P(QZ.res.subject).p)}. ${+QZ.res.pts} point${QZ.res.pts < -1 ? 's' : ''}`}</div><button class="btn" data-act="qznext">Question suivante</button>`;
+    if (QZ.res) h += `<div class="card" style="border-color:${QZ.res.correct ? 'var(--ok)' : 'var(--ko)'}">${QZ.res.correct ? `Bien vu ! +${+QZ.res.pts} points` : `Raté, c'était ${esc(P(QZ.res.subject).p)}. ${+QZ.res.pts} point${QZ.res.pts < -1 ? 's' : ''}`}</div><button class="btn" data-act="qznext">Continuer</button>`;
   }
   $('#view').innerHTML = h + `</div>`;
 }
@@ -1565,6 +1572,9 @@ const ACT = {
   },
   qzans: async d => { if (!QZ.q || QZ.res) return; try { const r = await call('quiz_answer', { p_qid: QZ.q.qid, p_choice: d.id }); QZ.res = { ...r, choice: d.id }; await refresh(true).catch(() => {}); } catch (e) { toast(e.message); QZ.q = null; } if (S.tab === 'quiz') viewQuiz(); },
   qznext: () => { QZ.q = null; QZ.res = null; viewQuiz(); },
+  qzdraw: async () => { if (QZ.spin) return; QZ.spin = true; QZ.why = ''; viewQuiz();
+    const [r] = await Promise.all([call('quiz_next').catch(e => ({ done: true, why: e.message })), new Promise(ok => setTimeout(ok, 1700))]);
+    QZ.spin = false; QZ.q = r; QZ.res = null; await refresh(true).catch(() => {}); if (S.tab === 'quiz') viewQuiz(); },
   dfsel: d => { DF.sel.has(d.id) ? DF.sel.delete(d.id) : (DF.sel.size < 7 && DF.sel.add(d.id)); viewDefi(); },
   dftype: d => { const t = DTYPES[+d.i]; DF.type = DF.type === t ? '' : t; viewDefi(); },
   dfsend: async () => {
