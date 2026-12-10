@@ -211,15 +211,17 @@ function flagTex(h) {
   const HF = Math.PI / 2;
   const ITEMS = {
     // 1. le destrier : robe baie, crinière et queue noires, liste blanche, selle rouge. Il regarde vers l'avant (z+).
-    1: { at: [0, 0, 0], make: () => { const R = 0x7b4a28, D = 0x23160e, W = 0xf1e7d2, S = 0x9c1f17, G = 0xd9b45a, P = [
+    1: { at: [0, 0, 0], make: rig => { const R = 0x7b4a28, D = 0x23160e, W = 0xf1e7d2, S = 0x9c1f17, G = 0xd9b45a, P = [
       [sp(0.5, 16, 12), R, 0, 1.3, -0.05, 0, 0, 0, 0.92, 0.95, 1.75], [sp(0.46, 14, 10), R, 0, 1.36, 0.62, 0, 0, 0, 0.9, 1, 0.95], [sp(0.48, 14, 10), R, 0, 1.33, -0.68, 0, 0, 0, 0.95, 1, 0.9],
       [cy(0.2, 0.33, 1.05, 12), R, 0, 1.98, 1.02, 0.62], [bx(0.1, 0.95, 0.22), D, 0, 2.08, 0.84, 0.62], [sp(0.24, 12, 10), R, 0, 2.44, 1.36, 0.5, 0, 0, 0.85, 0.95, 1.25],
       [cy(0.13, 0.2, 0.52, 10), R, 0, 2.3, 1.68, 1.95], [bx(0.1, 0.5, 0.05), W, 0, 2.42, 1.56, 0.52], [sp(0.045, 8, 6), 0x111111, 0.2, 2.5, 1.44], [sp(0.045, 8, 6), 0x111111, -0.2, 2.5, 1.44],
       [co(0.07, 0.2, 6), R, 0.13, 2.74, 1.22], [co(0.07, 0.2, 6), R, -0.13, 2.74, 1.22], [bx(0.14, 0.12, 0.3), D, 0, 2.64, 1.3, 0.4],
       [bx(0.8, 0.07, 0.95), 0x2f4a7a, 0, 1.76, -0.02], [bx(0.5, 0.12, 0.62), S, 0, 1.83, -0.02], [bx(0.5, 0.2, 0.1), S, 0, 1.92, -0.33], [sp(0.07, 8, 6), G, 0, 1.94, 0.3],
       [cy(0.09, 0.03, 0.95, 8), D, 0, 1.25, -1.2, -0.55]];
-      for (const [x, z] of [[0.27, 0.72], [-0.27, 0.72], [0.28, -0.72], [-0.28, -0.72]]) P.push([cy(0.13, 0.1, 0.62, 8), R, x, 0.8, z], [cy(0.085, 0.075, 0.5, 8), R, x, 0.3, z], [cy(0.1, 0.11, 0.12, 8), D, x, 0.06, z]);
-      return fuse(P); } },
+      const LEGS = [[0.27, 0.72], [-0.27, 0.72], [0.28, -0.72], [-0.28, -0.72]], leg = (x, z, up) => [[cy(0.13, 0.1, 0.62, 8), R, x, 0.8 - up, z], [cy(0.085, 0.075, 0.5, 8), R, x, 0.3 - up, z], [cy(0.1, 0.11, 0.12, 8), D, x, 0.06 - up, z]];
+      if (!rig) { for (const [x, z] of LEGS) P.push(...leg(x, z, 0)); return fuse(P); }
+      // articulé (fiche du joueur) : le corps d'un côté, chaque jambe pendue à sa hanche, pour le galop
+      const g = new THREE.Group(); g.add(fuse(P)); g.userData.legs = LEGS.map(([x, z]) => { const m = fuse(leg(0, 0, 1.1)); m.position.set(x, 1.1, z); g.add(m); return m; }); return g; } },
     // 2. le faucon, posé sur l'épaule droite
     2: { at: [0.6, 2.02, 0.02], make: () => fuse([[sp(0.15, 12, 10), 0x6b5440, 0, 0.2, 0, 0.25, 0, 0, 0.95, 1.45, 1], [sp(0.12, 10, 8), 0xe9dcc0, 0, 0.19, 0.07, 0.25, 0, 0, 0.8, 1.2, 0.7], [sp(0.1, 10, 8), 0x5a4634, 0, 0.44, 0.03],
       [co(0.035, 0.1, 6), 0xe2a52a, 0, 0.42, 0.13, HF + 0.5], [sp(0.02, 6, 5), 0x111111, 0.055, 0.47, 0.09], [sp(0.02, 6, 5), 0x111111, -0.055, 0.47, 0.09],
@@ -243,15 +245,79 @@ function flagTex(h) {
       [new THREE.TorusGeometry(0.17, 0.045, 8, 14, Math.PI), 0x8d949c, 0.3, 0.31, 0, 0, 0, -HF], [sp(0.2, 10, 8), 0xfbf6ea, 0.05, 0.66, 0.03], [sp(0.16, 10, 8), 0xfbf6ea, -0.12, 0.64, -0.06], [sp(0.14, 10, 8), 0xfbf6ea, 0.02, 0.72, -0.1], [sp(0.07, 8, 6), 0xfbf6ea, 0.3, 0.52, 0.1]]) },
   };
 // L'image d'un objet, pour la planche des parchemins à imprimer : rendu à part, sur fond transparent.
-export function lootImage(n, px = 512) {
+// show : l'objet est mis en scène comme un trésor qu'on vient de trouver. Il flotte au-dessus d'un socle de pierre cerclé d'or, vu de trois quarts,
+// éclairé de face et à contre-jour, devant un halo et des rayons dorés (pâles : c'est fait pour être imprimé sur du papier blanc).
+export function lootImage(n, px = 512, show = false) {
   const def = ITEMS[n]; if (!def) return '';
   try {
     const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(px, px, false);
-    const sc = new THREE.Scene(), m = def.make(); m.rotation.set(0, n === 1 ? -0.9 : -0.5, def.rz || 0); sc.add(m, new THREE.HemisphereLight(0xffffff, 0x9a8a76, 2.6)); const d = new THREE.DirectionalLight(0xffffff, 2); d.position.set(3, 5, 6); sc.add(d);
+    const sc = new THREE.Scene(), m = def.make(); m.rotation.set(0, n === 1 ? -0.9 : -0.5, def.rz || 0); sc.add(new THREE.HemisphereLight(0xffffff, 0x9a8a76, show ? 2.3 : 2.6)); const d = new THREE.DirectionalLight(0xffffff, show ? 2.3 : 2); d.position.set(3, 5, 6); sc.add(d);
     const box = new THREE.Box3().setFromObject(m), c = box.getCenter(new THREE.Vector3()), z = box.getSize(new THREE.Vector3()), R = Math.max(z.x, z.y, z.z) * 0.6;
-    const cam = new THREE.OrthographicCamera(-R, R, R, -R, 0.1, 200); cam.position.set(c.x, c.y + R * 0.35, c.z + 40); cam.lookAt(c);
-    r.render(sc, cam); const url = r.domElement.toDataURL('image/png'); m.geometry.dispose(); r.dispose(); if (r.forceContextLoss) r.forceContextLoss(); return url;
+    const end = url => { sc.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material !== IM) o.material.dispose(); }); r.dispose(); if (r.forceContextLoss) r.forceContextLoss(); return url; };
+    if (!show) {
+      sc.add(m); const cam = new THREE.OrthographicCamera(-R, R, R, -R, 0.1, 200); cam.position.set(c.x, c.y + R * 0.35, c.z + 40); cam.lookAt(c);
+      r.render(sc, cam); return end(r.domElement.toDataURL('image/png'));
+    }
+    const g = new THREE.Group(); m.position.sub(c); g.add(m); g.rotation.z = n === 1 || n === 8 ? 0 : 0.14; sc.add(g);   // légèrement penché, comme tenu en l'air (pas le destrier ni la chope, qui se renverserait)
+    const rim = new THREE.DirectionalLight(0xffd98a, 1.7); rim.position.set(-4, 3, -6); sc.add(rim);
+    const RR = R * 1.32, py = -z.y / 2 - R * 0.3, pr = Math.min(R * 0.62, Math.max(R * 0.34, Math.max(z.x, z.z) * 0.55));   // le socle : large pour le destrier, étroit sous la lance
+    const stone = new THREE.MeshLambertMaterial({ color: 0xbdb6a8 }), gold = new THREE.MeshLambertMaterial({ color: 0xe3b84e }), dark = new THREE.MeshLambertMaterial({ color: 0x8f887b });
+    const p1 = new THREE.Mesh(new THREE.CylinderGeometry(pr, pr * 1.08, R * 0.16, 28), stone), p2 = new THREE.Mesh(new THREE.CylinderGeometry(pr * 1.2, pr * 1.26, R * 0.1, 28), dark), p3 = new THREE.Mesh(new THREE.TorusGeometry(pr * 0.98, R * 0.022, 8, 40), gold);
+    p1.position.y = py; p2.position.y = py - R * 0.13; p3.rotation.x = Math.PI / 2; p3.position.y = py + R * 0.08; sc.add(p1, p2, p3);
+    const cam = new THREE.OrthographicCamera(-RR, RR, RR, -RR, 0.1, 200); cam.position.set(0, RR * 0.5 - R * 0.14, 40); cam.lookAt(0, -R * 0.14, 0);
+    r.render(sc, cam);
+    // le halo et les rayons, dessinés à plat derrière l'objet
+    const cv = document.createElement('canvas'); cv.width = px; cv.height = px; const k = cv.getContext('2d'), cx = px / 2, cyy = px * 0.44, rad = px * 0.5;
+    const fade = a => { const gr = k.createRadialGradient(cx, cyy, px * 0.06, cx, cyy, rad); gr.addColorStop(0, `rgba(238,196,92,${a})`); gr.addColorStop(0.55, `rgba(240,206,120,${a * 0.5})`); gr.addColorStop(1, 'rgba(240,206,120,0)'); return gr; };
+    for (let i = 0; i < 16; i++) { const a0 = i / 16 * Math.PI * 2 - Math.PI / 2, w = (i % 2 ? 0.07 : 0.115); k.fillStyle = fade(i % 2 ? 0.34 : 0.55); k.beginPath(); k.moveTo(cx, cyy); k.arc(cx, cyy, rad, a0 - w, a0 + w); k.closePath(); k.fill(); }
+    const halo = k.createRadialGradient(cx, cyy, 0, cx, cyy, px * 0.3); halo.addColorStop(0, 'rgba(255,246,214,.95)'); halo.addColorStop(0.6, 'rgba(250,226,160,.45)'); halo.addColorStop(1, 'rgba(250,226,160,0)'); k.fillStyle = halo; k.beginPath(); k.arc(cx, cyy, px * 0.3, 0, Math.PI * 2); k.fill();
+    const star = (x, y, s) => { k.fillStyle = '#e0b04a'; k.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, q = i % 2 ? s * 0.22 : s; k.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } k.closePath(); k.fill(); };
+    [[0.16, 0.2, 0.034], [0.85, 0.14, 0.026], [0.9, 0.52, 0.02], [0.1, 0.56, 0.022], [0.74, 0.3, 0.014], [0.27, 0.36, 0.013]].forEach(([x, y, q2], i) => star(px * x, px * (y + (n % 3) * 0.012 * (i % 2 ? 1 : -1)), px * q2));
+    k.fillStyle = 'rgba(60,45,20,.16)'; k.beginPath(); k.ellipse(cx, px * 0.9, px * 0.26, px * 0.03, 0, 0, Math.PI * 2); k.fill();   // l'ombre du socle
+    k.drawImage(r.domElement, 0, 0, px, px);
+    return end(cv.toDataURL('image/png'));
   } catch (e) { return ''; }
+}
+// Les objets sur la fiche d'un joueur : chacun dans un petit cadre à gauche de sa carte, qui tourne doucement sur lui-même.
+// Le destrier, lui, galope sur place et c'est la caméra qui tourne autour de lui.
+// Un seul moteur de rendu pour tous les cadres (un téléphone n'accepte qu'une poignée de contextes 3D, et la cour en tient déjà un) :
+// il dessine chaque objet à son tour, et l'image est recopiée dans le cadre. L'angle suit l'horloge : une fiche redessinée ne fait pas sauter l'objet.
+// list : [{ canvas, n }]. calm : une seule image, sans mouvement. Renvoie { dispose } ou null (pas de 3D sur cet appareil).
+export function createLootViews(list, calm) {
+  const L0 = (list || []).filter(v => v && v.canvas && ITEMS[v.n]); if (!L0.length) return null;
+  let r; try { r = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return null; }
+  const px = Math.round(84 * Math.min(2, window.devicePixelRatio || 1)); r.setSize(px, px, false); r.setClearColor(0x000000, 0);
+  const views = L0.map(({ canvas, n }) => {
+    const def = ITEMS[n], sc = new THREE.Scene(), m = def.make(n === 1), pivot = new THREE.Group(); m.rotation.z = def.rz || 0;
+    const box = new THREE.Box3().setFromObject(m), c = box.getCenter(new THREE.Vector3()), z = box.getSize(new THREE.Vector3()), R = Math.max(z.x, z.y, z.z) * 0.62;
+    m.position.sub(c); pivot.add(m); sc.add(pivot, new THREE.HemisphereLight(0xffffff, 0x9a8a76, 2.6));
+    const cam = new THREE.OrthographicCamera(-R, R, R, -R, 0.1, 200), d = new THREE.DirectionalLight(0xffffff, 2); cam.add(d); d.position.set(3, 5, 6); sc.add(cam);   // la lumière suit la caméra : l'objet reste éclairé de face
+    canvas.width = px; canvas.height = px;
+    return { n, canvas, g: canvas.getContext('2d'), sc, cam, m, pivot, R, y0: m.position.y };
+  });
+  let raf = 0, dead = false;
+  const frame = now => {
+    const t = now / 1000;
+    for (const v of views) {
+      const a = calm ? -0.6 : t * (v.n === 1 ? 0.5 : 0.7);
+      if (v.n === 1) {   // la caméra tourne autour du destrier, qui galope : antérieurs et postérieurs en opposition, le corps qui se soulève
+        const w = calm ? 0.9 : t * 9, legs = v.m.userData.legs || [];
+        legs.forEach((lg, i) => { lg.rotation.x = Math.sin(w + (i < 2 ? 0 : Math.PI) + (i % 2 ? 0.45 : 0)) * 0.7; });
+        v.m.position.y = v.y0 + Math.abs(Math.sin(w)) * 0.09; v.m.rotation.x = Math.sin(w) * 0.06;
+        v.cam.position.set(Math.sin(a) * 40, v.R * 0.35, Math.cos(a) * 40);
+      } else { v.pivot.rotation.y = a; v.cam.position.set(0, v.R * 0.35, 40); }
+      v.cam.lookAt(0, 0, 0); r.render(v.sc, v.cam);
+      v.g.clearRect(0, 0, px, px); v.g.drawImage(r.domElement, 0, 0, px, px);
+    }
+  };
+  const api = { dispose() { if (dead) return; dead = true; cancelAnimationFrame(raf);
+    for (const v of views) v.sc.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+    r.dispose(); if (r.forceContextLoss) r.forceContextLoss(); } };
+  const loop = now => { if (dead) return; if (!views.some(v => v.canvas.isConnected)) return api.dispose();   // la fiche est fermée : on rend le contexte 3D
+    raf = requestAnimationFrame(loop); if (!document.hidden) frame(now); };
+  try { frame(performance.now()); } catch (e) { api.dispose(); return null; }
+  if (!calm) raf = requestAnimationFrame(loop);
+  return api;
 }
 export function createCour(canvas, houses, onPick, onEgg) {
   const VUE = +new URLSearchParams(location.search).get('vue') || 0, HEADK = VUE ? 1.3 : 1, VILK = VUE === 2 ? 0.86 : 1;   // essai d'échelles, sans effet sans ?vue= : 1 = têtes plus grosses, 2 = têtes plus grosses, cour vue de plus près, foule plus petite

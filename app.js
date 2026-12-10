@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '68';
+const V = '69';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -32,7 +32,8 @@ const perkBtn = n => { const k = (S.st.me.perks || {});
   if (n === 8 && perkN(8)) return '<button class="btn sm" data-act="pkmug">Exiger un verre</button>';
   return ''; };
 // Un objet = une carte : son nom, ce qu'il permet (pour son porteur), la blague, et son bouton.
-const perkCard = (n, me) => `<div class="pk"><b>${esc(lootName(n).replace(/^(le |la |l')/, '').replace(/^./, c => c.toUpperCase()))}</b>${me && LOOT_DO[+n] ? `<span>${esc(LOOT_DO[+n])}</span>` : ''}${LOOT_PERK[+n] ? `<i>${esc(LOOT_PERK[+n])}</i>` : ''}${me ? perkBtn(+n) : ''}</div>`;
+const pk3d = n => `<canvas class="pk3d" data-n="${+n}" width="1" height="1" aria-hidden="true"></canvas>`;   // l'objet en 3D, à gauche de sa carte (dessiné par lootMount)
+const perkCard = (n, me) => `<div class="pk">${pk3d(n)}<div class="pkt"><b>${esc(lootName(n).replace(/^(le |la |l')/, '').replace(/^./, c => c.toUpperCase()))}</b>${me && LOOT_DO[+n] ? `<span>${esc(LOOT_DO[+n])}</span>` : ''}${LOOT_PERK[+n] ? `<i>${esc(LOOT_PERK[+n])}</i>` : ''}${me ? perkBtn(+n) : ''}</div></div>`;
 const off = (no, why) => no ? `aria-disabled="true" data-why="${esc(why)}"` : '';   // bouton pas encore utilisable : il reste touchable et dit pourquoi
 const setOff = (b, no, why) => { if (!b) return; if (no) { b.setAttribute('aria-disabled', 'true'); b.dataset.why = why; } else b.removeAttribute('aria-disabled'); };
 const Q = {
@@ -1076,6 +1077,20 @@ function paintCourList() {
   gzAfter();
 }
 const rankRow = (p, i, me) => `<div class="rank ${p.id === me ? 'me' : ''}" style="--hc:${HOUSES[p.h].c}" data-act="card" data-id="${esc(p.id)}"><i>${S.st.players[i] === p ? rankOf(S.st.players, i) : i + 1}</i>${img(p.id)}<span>${spellOf(p)}${esc(p.p)}${p.bdg ? ' ' + HOUSES[p.h].e : ''}${p.in === false ? ' · hors les murs' : ''}${pilOf(p) ? ' · au pilori' : ''}${i < 4 && p.s > 0 ? `<small>${COUR[i].replace(/^\S+\s/, '')}</small>` : ''}</span><b>${+p.s}</b></div>`;
+// Les objets de la fiche, en 3D : un cadre par carte. Sans 3D (réseau très lent, appareil qui la refuse), les cadres s'effacent et la carte reste telle quelle.
+let lootV = null;
+function lootMount() {
+  if (lootV) { lootV.dispose(); lootV = null; }
+  const cs = [...document.querySelectorAll('.modal .pk3d')]; if (!cs.length) return;
+  if (lowData() && !S.want3d) return cs.forEach(c => c.remove());
+  const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  load3d().then(m => {
+    const live = cs.filter(c => c.isConnected); if (!live.length) return;
+    const v = m && m.createLootViews ? m.createLootViews(live.map(c => ({ canvas: c, n: +c.dataset.n })), calm) : null;
+    if (!v) return live.forEach(c => c.remove());
+    if (lootV) lootV.dispose(); lootV = v;
+  });
+}
 function playerCard(id) {
   const p = P(id), h = HOUSES[p.h] || VILLAGE, rank = S.st.players.findIndex(x => x.id === id) + 1, jail = pilOf(p), me = id === S.st.me.id, q = S.st.me.qr;
   sheet(`<div class="face big" style="--hc:${h.c}">${img(id)}</div><h2>${esc(p.p)}</h2><span class="chip" style="--hc:${h.c}">${esc(h.n)}</span><p>${rank <= 4 && p.s > 0 ? COUR[rank - 1].replace(/^\S+\s/, '') + ' · ' : ''}${pts(p.s)} · ${rankTxt(S.st.players, rank - 1)} sur ${S.st.players.length}</p>${HOUSES[p.h] && rank > 0 ? quote(playerQuote(p, rank, S.st.players.length)) : ''}
@@ -1083,10 +1098,11 @@ function playerCard(id) {
     ${!me && !jail && p.in !== false && HOUSES[p.h] && inWalls() && Array.isArray(S.st.trib) && !S.st.trib.some(t => t.t === id) ? `<button class="btn sm" style="width:auto;flex:0 0 auto" data-act="tribask" data-id="${esc(id)}">Dénoncer</button>` : ''}
     ${me && (S.st.me.fans || []).length ? `<p class="mut">${S.st.me.fans.length} soutien${S.st.me.fans.length > 1 ? 's' : ''} au village</p><div class="faces">${S.st.me.fans.map(f => face(f)).join('')}</div>` : ''}
     ${jail && jail.tomv ? `<p class="mut">${+jail.tomv} tomate${jail.tomv > 1 ? 's' : ''} venue${jail.tomv > 1 ? 's' : ''} du village</p>` : ''}
-    ${(p.it || []).map(n => perkCard(n, me)).join('')}${me ? ((S.st.me.perks || {}).spare || []).map(n => `<div class="pk"><b>${esc(lootName(n).replace(/^(le |la |l')/, '').replace(/^./, c => c.toUpperCase()))}</b><span>Trouvé en plus du tien : offre-le à qui tu veux.</span><button class="btn sm" data-act="pkgive" data-n="${+n}">L'offrir</button></div>`).join('') : ''}
+    ${(p.it || []).map(n => perkCard(n, me)).join('')}${me ? ((S.st.me.perks || {}).spare || []).map(n => `<div class="pk">${pk3d(n)}<div class="pkt"><b>${esc(lootName(n).replace(/^(le |la |l')/, '').replace(/^./, c => c.toUpperCase()))}</b><span>Trouvé en plus du tien : offre-le à qui tu veux.</span><button class="btn sm" data-act="pkgive" data-n="${+n}">L'offrir</button></div></div>`).join('') : ''}
     ${me ? `<p class="mut">Secrets : ${myEggs(S.st).length} sur 6${q ? ` · Parchemins : ${+q.n} sur ${+q.tot}` : ''}</p><div class="acct" id="account"><div class="acth">Le jeu</div><div class="agrid"><button class="btn sm" data-act="ranks">Le classement</button><button class="btn sec sm" data-act="rules">Les règles</button><button class="btn sec sm" data-act="cfopen">Confessionnal</button></div>
       <div class="acth">Mon dossier</div><div class="agrid"><button class="btn sec sm" data-act="contract">Mon contrat</button><button class="btn sec sm" data-act="answers">Mes réponses</button><button class="btn sec sm" data-act="chgselfie">Refaire mon selfie</button></div>
       <div class="acth">Partir</div><div class="agrid two">${S.st.me.role === 'joueur' && S.st.me.in === true ? '<button class="btn sec sm hold" data-hold="leave"><i></i>Quitter le château</button>' : ''}<button class="btn sec sm" data-act="logout">Me déconnecter</button></div></div>` : ''}`);
+  lootMount();
 }
 // Les règles du château : six sceaux, une règle sous chacun. Montré une fois, après l'entrée dans le jeu ; on le retrouve dans sa fiche.
 function rulesShow(force) {
@@ -1919,10 +1935,11 @@ const ACT = {
   qrprint: () => {
     if (!QA) return; const old = $('#sheet'); if (old) old.remove();
     const el = document.createElement('div'); el.id = 'sheet';
-    el.innerHTML = `<div class="noprint"><p><b>La planche des ${QA.items.length} parchemins.</b> Deux pages A4, quatre par page : le dessin de l'objet, son pouvoir, son code au pied. Découpe et cache-les dans le château. Ne la laisse pas traîner : chaque code vaut des points.</p><div class="row"><button class="btn sm" data-act="qrdoprint">Imprimer</button><button class="btn sm sec" data-act="qrclose">Fermer</button></div></div>
-      <div class="qsheet">${QA.items.map(x => `<div class="qcard"><b>${esc(lootName(x.n).replace(/^(le |la |l')/, '').replace(/^./, c => c.toUpperCase()))}</b><img class="qobj" data-n="${+x.n}" alt="">${LOOT_DO[+x.n] ? `<i>${esc(LOOT_DO[+x.n])}</i>` : ''}${qrSvg(x.bits)}<span>Vise ce code avec ton téléphone. Au premier : ${esc(lootName(x.n))} est à lui, tout le château le voit le porter. Un seul objet par joueur : si tu en portes déjà un, tu offres celui-ci à qui tu veux. Laisse le parchemin en place.</span></div>`).join('')}</div>`;
+    const nm = n => esc(lootName(n).replace(/^(le |la |l')/, '').replace(/^./, c => c.toUpperCase()));
+    el.innerHTML = `<div class="noprint"><p><b>La planche des ${QA.items.length} parchemins.</b> Deux pages A4, quatre par page : l'objet, son pouvoir, son code. Imprime en couleur, découpe en suivant les pointillés et cache-les dans le château. Ne la laisse pas traîner : chaque code vaut des points.</p><div class="row"><button class="btn sm" data-act="qrdoprint">Imprimer</button><button class="btn sm sec" data-act="qrclose">Fermer</button></div></div>
+      <div class="qsheet">${QA.items.map(x => `<div class="qcard"><div class="qin"><b>${nm(x.n)}</b><img class="qobj" data-n="${+x.n}" alt="">${LOOT_DO[+x.n] ? `<i>${esc(LOOT_DO[+x.n])}</i>` : ''}<div class="qfoot">${qrSvg(x.bits)}<span>Vise ce code avec ton téléphone. Au premier : ${esc(lootName(x.n))} est à lui, tout le château le voit le porter. Un seul objet par joueur : si tu en portes déjà un, tu offres celui-ci à qui tu veux. Laisse le parchemin en place.</span></div></div></div>`).join('')}</div>`;
     document.body.appendChild(el);
-    load3d().then(m => { if (m && m.lootImage) el.querySelectorAll('.qobj').forEach(im => { const u = m.lootImage(+im.dataset.n, 600); if (u) im.src = u; else im.remove(); }); });   // le dessin de chaque objet, au-dessus de son code
+    load3d().then(m => { if (m && m.lootImage) el.querySelectorAll('.qobj').forEach(im => { const u = m.lootImage(+im.dataset.n, 900, true); if (u) im.src = u; else im.remove(); }); });   // l'objet mis en scène sur son socle, au-dessus de son code
   },
   qrdoprint: () => window.print(),
   qrclose: () => { const el = $('#sheet'); if (el) el.remove(); },
