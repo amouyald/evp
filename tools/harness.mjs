@@ -46,7 +46,7 @@ function rpcFor(db, { admin }) {
   return {
     state, bt_state: btState,
     roster_list: () => P.map((x, i) => ({ p: x.p, pris: i < 5 })),
-    group_list: () => ({ list: [...P.map((x, i) => ({ p: x.p, role: 'joueur', pris: i < 5 })), { p: 'Lichen', role: 'joueur', pris: false }, { p: 'Ronce', role: 'plebe', pris: false }] }), group_claim: a => { db.inv = { p: a.p_prenom }; return { code: 'abcdef0123' }; },
+    group_list: () => ({ list: [{ p: 'Ronce', role: 'plebe', pris: false }, { p: 'Ortie', role: 'plebe', pris: false }, { p: 'Chardon', role: 'plebe', pris: true }] }), group_claim: a => { db.inv = { p: a.p_prenom }; return { code: 'abcdef0123' }; },
     pont_cross: () => { db.out = false; (db.pres = db.pres || []).push({ p_action: 'cross' }); return { ok: true }; },
     portraits: () => P.slice(0, 5).map(x => ({ p: x.p, h: x.h, img: JPEG })),
     selfies: () => P.map(x => ({ id: x.id, v: 1, img: JPEG })),

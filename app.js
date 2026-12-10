@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '58';
+const V = '59';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -415,12 +415,12 @@ function gatePaint() {
   const b = (act, label, sec, extra = '') => `<button class="btn ${sec ? 'sec' : ''}" data-act="${act}" ${extra}>${label}</button>`;
   let body = '';
   if (GT.step === 'ask') body = b('gatein', 'Je suis déjà inscrit') + b('gateno', 'Pas encore', true);
-  else if (GT.step === 'gq') body = b('grpyes', 'Oui, j\'y serai') + b('grpno', 'Hélas non', true) + b('grpback', 'Je suis déjà inscrit', true);
-  else if (GT.step === 'gpick') body = `<div class="gnames">${(GT.gl || []).map(n => `<button class="chip pick" data-act="grpwho" data-p="${esc(n)}">${esc(n)}</button>`).join('')}</div>` + (GT.gk === 'pris' ? '' : b('grpother', 'Mon nom n\'y est pas', true)) + b('gateback', 'Retour', true);
+  else if (GT.step === 'gq') body = b('grpno', 'Oui, hélas') + b('grpyes', 'Non, je viens au château', true) + b('grpback', 'Je suis déjà inscrit', true);
+  else if (GT.step === 'gpick') body = `<div class="gnames">${(GT.gl || []).map(n => `<button class="chip pick" data-act="${GT.gk === 'pris' && GT.list.includes(n) ? 'gatewho' : 'grpwho'}" data-p="${esc(n)}">${esc(n)}</button>`).join('')}</div>` + b('gateback', 'Retour', true);
   else if (GT.step === 'pick') body = `<div class="gnames">${GT.list.map(n => `<button class="chip pick" data-act="gatewho" data-p="${esc(n)}">${esc(n)}</button>`).join('')}</div>` + b('gateback', 'Retour', true);
   else if (GT.step === 'pin') body = `<input class="pin" id="gpin" type="tel" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="Code à 4 chiffres">` + b('gateback', 'Ce n\'est pas moi', true);
   else if (GT.step === 'confirm') body = b('gateyes', 'Oui, c\'est moi') + b('gatenotme', 'Non', true);
-  else if (GT.step === 'no') body = INV.code ? '' : b('gateback', 'Retour', true);
+  else if (GT.step === 'no') body = INV.code && !GRP.code ? '' : b('gateback', 'Retour', true);
   el.innerHTML = GT.step ? `<div class="butler">${BUTLER}<p id="bub">${esc(GT.say)}</p></div><div class="gbody">${body}</div>` : '';
   el.classList.toggle('on', !!GT.step && GT.step !== 'go');
   const i = $('#gpin'); if (i) { i.addEventListener('input', () => { if (/^\d{4}$/.test(i.value)) ACT.gatepin(); }); setTimeout(() => i.focus(), 60); }
@@ -429,7 +429,7 @@ function gateShow(my) {   // la caméra est devant la porte (ou il n'y a pas de 
   if (my !== wSeq || !$('#gate') || GT.step) return;
   const t = $('.introtitle'); if (t) t.classList.add('out');
   if (INV.code && INV.p) { GT.name = INV.p; if (INV.pris) { GT.step = 'pin'; GT.say = `Bon retour, ${INV.p}. Votre badge, je vous prie ?`; } else { GT.step = 'confirm'; GT.say = `Bonsoir. Vous devez être ${INV.p} : la direction vous attendait. C'est bien vous ?`; } }
-  else if (GRP.code) { GT.step = 'gq'; GT.say = 'Bonsoir. La direction a convié du beau monde. Serez-vous des nôtres au château ce week-end ?'; }
+  else if (GRP.code) { GT.step = 'gq'; GT.say = 'Bonsoir. Ce pli est celui du village : il est pour ceux qui ne seront pas au château ce week-end. Est-ce votre cas ?'; }
   else { GT.step = 'ask'; GT.say = 'Bonsoir. Le château ne reçoit que sur invitation. Qui dois-je annoncer ?'; }
   gatePaint();
 }
@@ -480,14 +480,15 @@ async function welcome() {
     if (!hall) noFilm();
   });
 }
-// Lien du groupe (…/#g=code) : un seul lien pour tout le monde. Le majordome demande si l'on vient au château, puis son nom ; le nom choisi donne le lien personnel, et la suite est la même.
+// Lien du groupe (…/#g=code) : le pli du village, pour les invités qui ne viennent pas. Le majordome demande leur nom ; le nom choisi donne le lien personnel, et la suite est la même.
+// Ceux qui viennent au château n'y sont pas : ils s'inscrivent par leur lien personnel, reçu en privé (décision du 10/12 : leur numéro reste la preuve de leur identité).
 const GRP = { code: store.get('evp_g'), list: null };
 (() => { const m = /[#&]g=([a-f0-9]{10})\b/i.exec(location.hash || ''); if (!m) return; GRP.code = m[1].toLowerCase(); store.set('evp_g', GRP.code); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} })();
 async function grpPick(kind) {
   try { if (!GRP.list) GRP.list = (await rpc('group_list', { p_g: GRP.code })).list || []; }
   catch (e) { if (/Lien inconnu/.test(e.message)) { GRP.code = null; store.set('evp_g', null); } GT.step = 'no'; GT.say = /Lien inconnu/.test(e.message) ? 'Ce pli n\'est plus valable. Veuillez contacter votre hôte.' : 'Impossible de joindre le château : ' + e.message; return gatePaint(); }
-  GT.gk = kind; GT.gl = GRP.list.filter(x => kind === 'pris' ? x.pris : (!x.pris && x.role === kind)).map(x => x.p); GT.step = 'gpick';
-  GT.say = !GT.gl.length ? (kind === 'pris' ? 'Personne n\'est encore entré.' : 'Tous ceux de cette liste sont déjà entrés.') : kind === 'pris' ? 'Bon retour. Votre nom, je vous prie ?' : kind === 'plebe' ? 'Quel dommage. Le village, lui, vous tend les bras. Votre nom, je vous prie ?' : 'À la bonne heure. Votre nom, je vous prie ?';
+  GT.gk = kind; GT.gl = kind === 'pris' ? [...GRP.list.filter(x => x.pris).map(x => x.p), ...GT.list].sort((a, b) => a.localeCompare(b, 'fr')) : GRP.list.filter(x => !x.pris).map(x => x.p); GT.step = 'gpick';
+  GT.say = !GT.gl.length ? (kind === 'pris' ? 'Personne n\'est encore entré.' : 'Tout le village est déjà installé.') : kind === 'pris' ? 'Bon retour. Votre nom, je vous prie ?' : 'Quel dommage. Le village, lui, vous tend les bras. Votre nom, je vous prie ?';
   gatePaint();
 }
 const R = { prenom: '', pin: '', selfie: '', selfieS: '', answers: {}, change: false };
@@ -1912,7 +1913,8 @@ const ACT = {
     try { const r = await rpc('login', { p_prenom: GT.name, p_pin: i.value }); GT.busy = false; GT.banq = true; bigShow(GT.name); gateOpen(() => enter(r.token).catch(e => { toast(e.message); welcome(); })); }
     catch (e) { GT.busy = false; GT.say = /Code faux/.test(e.message) ? 'Ce n\'est pas le bon badge.' : e.message; gatePaint(); } },
   gateyes: () => gateOpen(() => ACT.who({ p: INV.p })),
-  grpyes: () => grpPick('joueur'), grpno: () => grpPick('plebe'), grpback: () => grpPick('pris'), grpother: () => grpPick(GT.gk === 'joueur' ? 'plebe' : 'joueur'),
+  grpyes: () => { GT.step = 'no'; GT.say = 'Alors votre invitation personnelle vous attend dans vos messages : c\'est elle qui ouvre le château. Si elle manque, voyez votre hôte.'; gatePaint(); },
+  grpno: () => grpPick('plebe'), grpback: () => grpPick('pris'),
   grpwho: async d => { if (GT.busy) return; GT.busy = true;
     try { const r = await rpc('group_claim', { p_g: GRP.code, p_prenom: d.p }), v = await rpc('invite', { p_code: r.code }); INV.code = r.code; store.set('evp_code', r.code); INV.p = v.p; INV.pris = !!v.pris; INV.role = v.role || 'joueur'; GT.busy = false; GT.step = ''; gateShow(wSeq); }
     catch (e) { GT.busy = false; GT.say = e.message; gatePaint(); } },
