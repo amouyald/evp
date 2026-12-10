@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '51';
+const V = '52';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -22,13 +22,14 @@ const LOOT_PERK = { 1: 'Voyages d\'affaires validés en classe destrier : tu arr
   3: 'Promotion au comité de direction. Tu ne décides toujours de rien, mais de plus haut.', 4: 'Te voilà chargé des restructurations. On t\'écoute soudain beaucoup mieux en réunion.',
   5: 'Tu prends la tête des négociations. Les entretiens annuels se règlent désormais en lice.', 6: 'Tu animes le séminaire d\'équipe. Personne n\'a rien demandé, tout le monde applaudit.',
   7: 'Tu rejoins le comité d\'entreprise. Te voilà indélogeable.', 8: 'Tu obtiens la clé du pot de départ. Open bar à vie, notes de frais comprises.' };
-const LOOT_DO = { 1: '2 relances du quiz sans attendre.', 2: '2 messages à tout le château.', 3: 'Une grâce : sors quelqu\'un du pilori.', 4: 'Un joker : un défi perdu devient gagné. Une seule fois.', 5: 'Triple la mise d\'un défi. Une seule fois.', 7: 'Ton premier pilori te rapporte au lieu de coûter.', 8: 'Exige un verre d\'un joueur. Une seule fois.' };
+const LOOT_DO = { 1: '2 relances du quiz sans attendre.', 2: '2 messages à tout le château.', 3: 'Une grâce : sors quelqu\'un du pilori.', 4: 'Un joker : un défi perdu devient gagné. Une seule fois.', 6: 'Une sérénade : 5 points pour un joueur d\'une autre corporation, et 5 pour toi. Une seule fois.', 5: 'Triple la mise d\'un défi. Une seule fois.', 7: 'Ton premier pilori te rapporte au lieu de coûter.', 8: 'Exige un verre d\'un joueur. Une seule fois.' };
 const perkN = n => +((((S.st && S.st.me.perks) || {}).own || {})[n] || 0);
 const PKM = { to: null };
 const perkBtns = () => { const k = (S.st.me.perks || {}), b = [];
   if (perkN(2)) b.push(`<button class="btn sm" data-act="pkfalcon">Lâcher le faucon · ${perkN(2)}</button>`);
   if (k.mug) b.push(`<p style="max-width:420px;text-align:center">Tu as exigé de <b>${esc(P(k.mug.to).p)}</b> : ${esc(k.mug.drink)}</p><div class="row"><button class="btn sm" data-act="pkmugok">Servi</button><button class="btn sm sec" data-act="pkmugno">Pas servi</button></div>`);
   else if (perkN(8)) b.push('<button class="btn sm" data-act="pkmug">Exiger un verre</button>');
+  if (perkN(6)) b.push('<button class="btn sm" data-act="pklute">Chanter la sérénade</button>');
   return b.join(''); };
 const Q = {
   q1: { t: 'Samedi, 3h du matin, tu es…', o: ['en train de défier quelqu\'un au billard', 'sur la piste', 'couché', 'devant le four à pizzas'] },
@@ -850,6 +851,8 @@ function feedLine(f) {
   if (f.k === 'betwin') return `Pari réglé. ${esc(f.t)}${f.d > 0 ? ` : ${pts(f.d)} pour chacun de ceux qui avaient vu juste` : ' : personne n\'avait vu juste, les mises sont rendues'}`;
   if (f.k === 'gold') return `Heure dorée jusqu'à ${h2m(f.t)} : photos, quiz, missions et secrets comptent double`;
   if (f.k === 'trib') return `<b>${A}</b> accuse <b>${esc(P(f.b).p)}</b> devant le tribunal : « ${esc(f.t)} »`;
+  if (f.k === 'pk_gift') return `<b>${A}</b> offre ${esc(lootName(f.t))} à <b>${esc(P(f.b).p)}</b>`;
+  if (f.k === 'pk_lute') return `<b>${A}</b> chante la sérénade à <b>${esc(P(f.b).p)}</b> : ${pts(f.d)} chacun`;
   if (f.k === 'pk_crown') return `<b>${A}</b> porte la couronne et gracie <b>${esc(P(f.b).p)}</b>`;
   if (f.k === 'pk_sword') return `<b>${A}</b> dégaine l'épée : son défi perdu contre <b>${esc(P(f.b).p)}</b> devient une victoire`;
   if (f.k === 'pk_shield') return `<b>${A}</b> lève son bouclier : le pilori lui rapporte ${pts(f.d)}`;
@@ -1000,7 +1003,7 @@ function playerCard(id) {
     ${!me && !jail && p.in !== false && HOUSES[p.h] && inWalls() && Array.isArray(S.st.trib) && !S.st.trib.some(t => t.t === id) ? `<button class="btn sm" style="width:auto;flex:0 0 auto" data-act="tribask" data-id="${esc(id)}">Dénoncer</button>` : ''}
     ${me && (S.st.me.fans || []).length ? `<p class="mut">${S.st.me.fans.length} soutien${S.st.me.fans.length > 1 ? 's' : ''} au village</p><div class="faces">${S.st.me.fans.map(f => face(f)).join('')}</div>` : ''}
     ${jail && jail.tomv ? `<p class="mut">${+jail.tomv} tomate${jail.tomv > 1 ? 's' : ''} venue${jail.tomv > 1 ? 's' : ''} du village</p>` : ''}
-    ${(p.it || []).length ? `<p style="max-width:420px;text-align:center">Porte ${p.it.map(lootName).join(', ')}.</p>${p.it.map(n => LOOT_PERK[+n] ? `<p class="perk">${esc(LOOT_PERK[+n])}${me && LOOT_DO[+n] ? `<b>${esc(LOOT_DO[+n])}</b>` : ''}</p>` : '').join('')}${me ? perkBtns() : ''}` : ''}
+    ${(p.it || []).length ? `<p style="max-width:420px;text-align:center">Porte ${p.it.map(lootName).join(', ')}.</p>${p.it.map(n => LOOT_PERK[+n] ? `<p class="perk">${esc(LOOT_PERK[+n])}${me && LOOT_DO[+n] ? `<b>${esc(LOOT_DO[+n])}</b>` : ''}</p>` : '').join('')}${me ? perkBtns() : ''}` : ''}${me ? ((S.st.me.perks || {}).spare || []).map(n => `<button class="btn sm" data-act="pkgive" data-n="${+n}">Offrir ${esc(lootName(n))}</button>`).join('') : ''}
     ${me ? `<p class="mut">Secrets : ${myEggs(S.st).length} sur 6${q ? ` · Parchemins : ${+q.n} sur ${+q.tot}` : ''}</p><button class="btn sm" data-act="ranks">Le classement</button>
       <div class="row" id="account"><button class="btn sec sm" data-act="cfopen">Confessionnal</button><button class="btn sec sm" data-act="contract">Mon contrat</button><button class="btn sm" data-act="acctmore">Plus</button></div><div class="row" id="account2" hidden><button class="btn sec sm" data-act="rules">Les règles</button><button class="btn sec sm" data-act="chgselfie">Refaire mon selfie</button><button class="btn sec sm" data-act="answers">Mes réponses</button><button class="btn sec sm" data-act="logout">Me déconnecter</button></div>${S.st.me.role === 'joueur' && S.st.me.in === true ? '<button class="btn sec sm hold" data-hold="leave"><i></i>Quitter le château</button>' : ''}` : ''}`);
 }
@@ -1087,6 +1090,9 @@ async function viewQuiz() {
 const DF = { sel: new Set(), type: '', detail: '' };
 const DTYPES = ['🎯 Fléchettes', '🎮 Switch', '🎲 Jeu de société', '🃏 Cartes', '✊ Pierre-feuille-ciseaux', '💪 Bras de fer', '🧠 Culture générale', '🏃 Épreuve sportive', '✨ Autre'];
 const dfOk = () => DF.sel.size >= 1 && DF.sel.size <= 7 && (!!DF.type || DF.detail.trim().length >= 3);
+const PKP = { act: '', n: 0, to: null };
+function pickSheet(title, ok, label) { const me = S.st.me.id; PKP.to = null;
+  sheet(`<h2>${esc(title)}</h2><div class="faces">${S.st.players.filter(p => p.id !== me && p.in !== false && ok(p)).map(p => face(p.id, '', 'pkpick')).join('')}</div><p></p><button class="btn" data-act="pkpickgo" disabled>${esc(label)}</button>`); }
 function mugSheet() { const me = S.st.me.id;
   sheet(`<h2>La chope</h2><div class="faces">${S.st.players.filter(p => p.id !== me && p.in !== false).map(p => face(p.id, PKM.to === p.id ? 'on' : '', 'pkmugto')).join('')}</div><input type="text" id="pkd" maxlength="40" placeholder="Ce que tu veux boire" value="${esc(PKM.drink || '')}"><p></p><button class="btn" data-act="pkmuggo" ${PKM.to ? '' : 'disabled'}>Exiger ce verre</button>`); }
 function viewDefi() {
@@ -1732,6 +1738,10 @@ const ACT = {
   pkcrown: async d => { const r = await act('perk', { p_action: 'crown', p_arg: { player: d.id } }, 'Grâce accordée.'); if (r) closeModal(); },
   pkfalcon: () => { sheet('<h2>Le faucon</h2><input type="text" id="pkf" maxlength="140" placeholder="Ton message à tout le château"><p></p><button class="btn" data-act="pkfalcongo">Lâcher le faucon</button>'); },
   pkfalcongo: async () => { const t = ($('#pkf') || {}).value || ''; const r = await act('perk', { p_action: 'falcon', p_arg: { txt: t } }, 'Le faucon attend le sceau du château.'); if (r) closeModal(); },
+  pklute: () => { PKP.act = 'lute'; PKP.n = 6; pickSheet('La sérénade', p => p.h !== P(S.st.me.id).h, 'Chanter pour lui'); },
+  pkgive: d => { PKP.act = 'give'; PKP.n = +d.n; pickSheet(`Offrir ${lootName(d.n)}`, p => !(p.it || []).length, 'Offrir'); },
+  pkpick: d => { PKP.to = d.id; document.querySelectorAll('.modal .face[data-act="pkpick"]').forEach(f => f.classList.toggle('on', f.dataset.id === d.id)); const b = $('[data-act="pkpickgo"]'); if (b) b.disabled = false; },
+  pkpickgo: async () => { if (!PKP.to) return; const r = await act('perk', { p_action: PKP.act, p_arg: { player: PKP.to, n: PKP.n } }, PKP.act === 'give' ? 'Offert.' : 'La sérénade est chantée : 5 points chacun.'); if (r) closeModal(); },
   pkmug: () => { PKM.to = null; mugSheet(); },
   pkmugto: d => { PKM.to = d.id; PKM.drink = ($('#pkd') || {}).value || ''; mugSheet(); },
   pkmuggo: async () => { const r = await act('perk', { p_action: 'mug', p_arg: { player: PKM.to, drink: ($('#pkd') || {}).value || '' } }, 'C\'est demandé.'); if (r) closeModal(); },
@@ -1791,8 +1801,8 @@ const ACT = {
   qrprint: () => {
     if (!QA) return; const old = $('#sheet'); if (old) old.remove();
     const el = document.createElement('div'); el.id = 'sheet';
-    el.innerHTML = `<div class="noprint"><p><b>La planche des ${QA.items.length} parchemins.</b> Deux pages A4, quatre par page : le dessin de l'objet, son code au pied. Découpe et cache-les dans le château. Ne la laisse pas traîner : chaque code vaut des points.</p><div class="row"><button class="btn sm" data-act="qrdoprint">Imprimer</button><button class="btn sm sec" data-act="qrclose">Fermer</button></div></div>
-      <div class="qsheet">${QA.items.map(x => `<div class="qcard"><b>${esc(lootName(x.n).replace(/^(le |la |l')/, '').replace(/^./, c => c.toUpperCase()))}</b><img class="qobj" data-n="${+x.n}" alt="">${qrSvg(x.bits)}<span>Au premier qui vise ce code avec son téléphone : ${esc(lootName(x.n))} est à lui. Laisse le parchemin en place.</span></div>`).join('')}</div>`;
+    el.innerHTML = `<div class="noprint"><p><b>La planche des ${QA.items.length} parchemins.</b> Deux pages A4, quatre par page : le dessin de l'objet, son pouvoir, son code au pied. Découpe et cache-les dans le château. Ne la laisse pas traîner : chaque code vaut des points.</p><div class="row"><button class="btn sm" data-act="qrdoprint">Imprimer</button><button class="btn sm sec" data-act="qrclose">Fermer</button></div></div>
+      <div class="qsheet">${QA.items.map(x => `<div class="qcard"><b>${esc(lootName(x.n).replace(/^(le |la |l')/, '').replace(/^./, c => c.toUpperCase()))}</b><img class="qobj" data-n="${+x.n}" alt="">${LOOT_DO[+x.n] ? `<i>${esc(LOOT_DO[+x.n])}</i>` : ''}${qrSvg(x.bits)}<span>Vise ce code avec ton téléphone. Au premier : ${esc(lootName(x.n))} est à lui, tout le château le voit le porter. Un seul objet par joueur : si tu en portes déjà un, tu offres celui-ci à qui tu veux. Laisse le parchemin en place.</span></div>`).join('')}</div>`;
     document.body.appendChild(el);
     load3d().then(m => { if (m && m.lootImage) el.querySelectorAll('.qobj').forEach(im => { const u = m.lootImage(+im.dataset.n, 600); if (u) im.src = u; else im.remove(); }); });   // le dessin de chaque objet, au-dessus de son code
   },
@@ -2020,7 +2030,7 @@ async function claimQr() {
     const what = lootName(r.num);
     modal(r.already ? `<h2>${esc(what.charAt(0).toUpperCase() + what.slice(1))}</h2><p style="max-width:420px;text-align:center">Tu avais déjà trouvé ce parchemin. Il t'en reste ${left} à dénicher.</p>`
       : r.rank === 1 ? `<h2>À toi ${esc(what)} !</h2><p style="max-width:420px;text-align:center">Tu es le premier à trouver ce parchemin : ${esc(what)} t'appartient, tout le château le voit sur toi dans la cour. ${pts(r.pts)} en prime.</p>${LOOT_PERK[+r.num] ? `<p class="perk">${esc(LOOT_PERK[+r.num])}${LOOT_DO[+r.num] ? `<b>${esc(LOOT_DO[+r.num])}</b>` : ''}</p>` : ''}<p class="mut">Parchemins : ${+r.n} sur ${+r.tot}. Laisse-le en place.</p>`
-      : r.held ? `<h2>${esc(what.charAt(0).toUpperCase() + what.slice(1))}</h2><p style="max-width:420px;text-align:center">Tu portes déjà un objet : celui-ci attend un autre. Tu gagnes quand même ${pts(r.pts)}.</p><p class="mut">Parchemins : ${+r.n} sur ${+r.tot}.</p>`
+      : r.held ? `<h2>${esc(what.charAt(0).toUpperCase() + what.slice(1))}</h2><p style="max-width:420px;text-align:center">Tu portes déjà un objet : offre celui-ci à qui tu veux. Tu gagnes quand même ${pts(r.pts)}.</p><button class="btn" style="max-width:300px;flex:0 0 auto" data-act="pkgive" data-n="${+r.num}">L'offrir</button><p class="mut">Parchemins : ${+r.n} sur ${+r.tot}.</p>`
       : `<h2>Trop tard pour ${esc(what)}</h2><p style="max-width:420px;text-align:center">Quelqu'un l'a trouvé avant toi et le porte déjà. Tu gagnes quand même ${pts(r.pts)}.</p><p class="mut">Parchemins : ${+r.n} sur ${+r.tot}.</p>`);
   } catch (e) { if (!/réseau|château ne répond|Session expirée/.test(e.message)) { store.set('evp_q', null); toast(e.message); } }
   qrBusy = false;

@@ -272,7 +272,7 @@ try {
       await c.click('[data-act="cfdone"]'); await c.waitForTimeout(300);
       ok('confessionnal : « Un autre ? » ajoute un sujet au choix, « Continuer » referme', extra === 1 && await c.locator('#confess').count() === 0 && !ec.length, ec.join(' | ')); await cc.close(); }
     { // les compétences des objets : faucon et chope depuis sa fiche, lance au défi
-      const dk = makeDb(8); dk.perks = { 2: 2, 5: 1, 8: 1 }; dk.players[0].it = [2, 5, 8];
+      const dk = makeDb(8); dk.perks = { 2: 2, 5: 1, 8: 1 }; dk.players[0].it = [2, 5, 8]; dk.spare = [3];
       const ck = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), kp = await ck.newPage(), ek = [];
       await ck.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111120'); localStorage.setItem('evp_rules', '1'); });
       await attach(kp, dk, { admin: false }, ek); await kp.goto(URL0); await kp.waitForSelector('#tabs button', { timeout: 20000 });
@@ -280,9 +280,11 @@ try {
       const sk = await spill(kp); await kp.click('[data-act="pkfalcon"]'); await kp.fill('#pkf', 'Apéro au salon'); await kp.click('[data-act="pkfalcongo"]'); await kp.waitForTimeout(500);
       await kp.click('#top'); await kp.click('[data-act="pkmug"]'); await kp.locator('.modal .face[data-act="pkmugto"]').first().click(); await kp.fill('#pkd', 'un spritz'); await kp.click('[data-act="pkmuggo"]'); await kp.waitForTimeout(500);
       await kp.click('#top'); const mugOpen = await kp.locator('[data-act="pkmugok"]').count(); await kp.click('[data-act="pkmugno"]'); await kp.waitForTimeout(400);
+      await kp.click('#top'); await kp.click('[data-act="pkgive"]'); await kp.locator('.modal .face[data-act="pkpick"]').first().click(); await kp.click('[data-act="pkpickgo"]'); await kp.waitForTimeout(400); const gv = (dk.pk || []).find(x => x.p_action === 'give');
+      ok('objets : un objet trouvé en trop s\'offre à un joueur depuis sa fiche', !!gv && gv.p_arg.n === 3 && !!gv.p_arg.player, JSON.stringify(gv || null)); await kp.locator('.modal > button.btn.sec').last().click().catch(() => {});
       await kp.click('#tabs button[data-t="defi"]'); const lanceBtn = await kp.locator('[data-act="dflance"]').count(); await kp.click('[data-act="dflance"]'); const lbl = await kp.locator('[data-act="dfsend"]').innerText();
       const acts = (dk.pk || []).map(x => x.p_action).join(',');
-      ok('objets : faucon, chope (demande puis verdict) depuis sa fiche, lance qui triple la mise affichée', !sk.length && acts === 'falcon,mug,mug_done' && dk.pk[0].p_arg.txt === 'Apéro au salon' && dk.pk[1].p_arg.drink === 'un spritz' && dk.pk[2].p_arg.ok === false && mugOpen === 1 && lanceBtn === 1 && /mise 30/.test(lbl) && !ek.length, JSON.stringify([sk, acts, mugOpen, lanceBtn, lbl, ek])); await ck.close(); }
+      ok('objets : faucon, chope (demande puis verdict) depuis sa fiche, lance qui triple la mise affichée', !sk.length && acts === 'falcon,mug,mug_done,give' && dk.pk[0].p_arg.txt === 'Apéro au salon' && dk.pk[1].p_arg.drink === 'un spritz' && dk.pk[2].p_arg.ok === false && mugOpen === 1 && lanceBtn === 1 && /mise 30/.test(lbl) && !ek.length, JSON.stringify([sk, acts, mugOpen, lanceBtn, lbl, ek])); await ck.close(); }
     { // l'embauche : le contrat, le sceau, la signature
       const dh = makeDb(8), ch = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), hp = await ch.newPage(), eh = [];
       await ch.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111120'); localStorage.setItem('evp_rules', '1'); });
