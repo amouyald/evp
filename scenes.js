@@ -263,7 +263,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0x3a2f55, 34, 95);
   const cam = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
-  const orbit = { theta: 0, phi: 1.14, r: 27, auto: true, tx: 0, ty: 5.4, sky: 0, skyK: 0, intro: 0, dK: 0, thTo: null };
+  const orbit = { theta: 0, phi: 1.14, r: 33, auto: true, tx: 0, ty: 4.2, sky: 0, skyK: 0, intro: 0, dK: 0, thTo: null };
 
   const hemi = new THREE.HemisphereLight(0xb9a8ff, 0x2a3320, 1.25); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xffb86b, 2.3); sun.position.set(-14, 9, 16); scene.add(sun);
@@ -654,37 +654,137 @@ export function createCour(canvas, houses, onPick, onEgg) {
     for (const c of capes) if (c) { c.visible = c.count > 0; c.instanceMatrix.needsUpdate = true; }
   }
 
-  // ----- le village : ceux qui sont hors les murs, au bord du gravier, autour d'un feu. Trois passes de dessin, quel que soit leur nombre :
-  // les silhouettes encapuchonnées (un lot, une teinte par personne), les flammes (torches et feu, un lot), les chaumières (une pièce fusionnée).
-  const VG = { n: 0, cap: 64, x: -4.6, z: 8.6, body: null, fire: null, huts: null, pos: [], m: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), v: new THREE.Vector3(), s: new THREE.Vector3(), col: new THREE.Color() };
-  function villageBuild() {
-    const g = fuse([[co(0.42, 1.25, 9), 0xffffff, 0, 0.62, 0], [sp(0.24, 10, 8), 0xffffff, 0, 1.36, 0.02], [co(0.29, 0.5, 9), 0xffffff, 0, 1.52, -0.05, -0.25], [cy(0.035, 0.035, 0.95, 6), 0xffffff, 0.36, 1.1, 0.12]]).geometry; g.deleteAttribute('color');
-    VG.body = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ color: 0xffffff }), VG.cap); VG.body.frustumCulled = false; VG.body.count = 0; VG.body.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(VG.body);
-    VG.fire = new THREE.InstancedMesh(co(0.11, 0.34, 6), new THREE.MeshBasicMaterial({ color: 0xffb347, fog: false }), VG.cap + 6); VG.fire.frustumCulled = false; VG.fire.count = 0; VG.fire.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(VG.fire);
-    const T = 0xc9a35a, W = 0xd8c9a8, B = 0x5a4028, hut = (x, z, r, k) => [[cy(1.05 * k, 1.05 * k, 1.1 * k, 10), W, x, 0.55 * k, z], [co(1.45 * k, 1.3 * k, 10), T, x, 1.75 * k, z], [bx(0.5 * k, 0.8 * k, 0.1), B, x + Math.sin(r) * 1.03 * k, 0.4 * k, z + Math.cos(r) * 1.03 * k, 0, r]];
-    VG.huts = fuse([...hut(-5.6, -1.6, 1.3, 1), ...hut(-6.4, 1.9, 1.6, 1.15), ...hut(-4.0, -4.6, 0.8, 0.9), [cy(0.5, 0.6, 0.16, 8), 0x6f6a62, 0, 0.08, 0], [bx(0.8, 0.12, 0.14), B, 0, 0.2, 0, 0, 0.6], [bx(0.8, 0.12, 0.14), B, 0, 0.2, 0, 0, -0.7]]);
-    VG.huts.position.set(VG.x, 0, VG.z); scene.add(VG.huts);
-    for (let i = 0, row = 0, k = 0; i < VG.cap; i++) {   // des arcs de cercle autour du feu, ouverts vers la cour
-      const n = 7 + row * 4, a = -1.25 + 2.5 * (k + 0.5) / n - 1.2, r = 1.5 + row * 0.72; VG.pos.push([VG.x + Math.sin(a) * r, VG.z + Math.cos(a) * r, a + Math.PI, (i * 7919 % 100) / 100]);
-      if (++k >= n) { k = 0; row++; }
+  // ----- le village : la plèbe, en foule au bas de la cour, de dos, tournée vers le château. De vrais membres, une torche ou une fourche, un prénom chacun.
+  // Quatre passes de dessin quel que soit leur nombre : les corps (une seule pièce, dont les sommets sont replacés à chaque image d'après un petit squelette
+  // par villageois), les flammes, les halos des torches, les prénoms (un atlas). La place, la tenue et l'outil dépendent du rang d'inscription.
+  const VG = { cap: 28, n: 0, men: [], sig: null, first: true, mesh: null, fire: null, halo: null, tags: null, light: null, cv: null, tex: null, lw: [], st: [], sl: [], cheer: -99, last: 0, tick: 0, zoff: 0,
+    still: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches), v: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), m: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), s: new THREE.Vector3() };
+  const vgK = i => (i * 7919 % 97) / 97, vgTorch = i => i % 2 === 0;
+  function vgSlot(i) {   // des rangs en quinconce : 7, 6, 7, 6… Le premier rang, le plus près du château, est celui des premiers inscrits.
+    let r = 0, j = i; for (;;) { const n = r % 2 ? 6 : 7; if (j < n) break; j -= n; r++; }
+    const n = r % 2 ? 6 : 7; return [(j - (n - 1) / 2) * 2.45 + (vgK(i) - 0.5) * 0.5, 9.7 + r * 1.6 + (((i * 31) % 17) / 17 - 0.5) * 0.4];
+  }
+  function vgInit() {
+    const hang = (a, b, h, n = 6) => { const g = new THREE.CylinderGeometry(a, b, h, n); g.translate(0, -h / 2, 0); return g; }, up = (a, b, h, n = 5) => { const g = new THREE.CylinderGeometry(a, b, h, n); g.translate(0, h / 2, 0); return g; };
+    const cape = new THREE.CylinderGeometry(0.23, 0.38, 0.54, 9, 1, true, -0.62 * Math.PI, 1.24 * Math.PI); cape.translate(0, -0.27, 0);
+    const stick = new THREE.CylinderGeometry(0.03, 0.034, 0.85, 5); stick.translate(0, -0.3, 0);
+    const fl1 = new THREE.ConeGeometry(0.12, 0.4, 6); fl1.translate(0, 0.2, 0); const fl2 = new THREE.ConeGeometry(0.065, 0.25, 5); fl2.translate(0, 0.145, 0);
+    const G = { thigh: hang(0.1, 0.085, 0.42), shin: hang(0.08, 0.066, 0.4), boot: new THREE.BoxGeometry(0.15, 0.1, 0.28), torso: new THREE.CylinderGeometry(0.2, 0.3, 0.72, 8), belt: new THREE.CylinderGeometry(0.278, 0.285, 0.07, 8),
+      mantle: new THREE.CylinderGeometry(0.17, 0.34, 0.21, 9), cape, face: new THREE.SphereGeometry(0.15, 8, 6), hood: new THREE.SphereGeometry(0.192, 9, 7), tip: new THREE.ConeGeometry(0.11, 0.3, 6),
+      uarm: hang(0.076, 0.066, 0.3), farm: hang(0.064, 0.056, 0.28), hand: new THREE.SphereGeometry(0.064, 6, 4), stick, wrap: new THREE.CylinderGeometry(0.062, 0.046, 0.16, 6),
+      shaft: up(0.027, 0.031, 2.02), bar: new THREE.BoxGeometry(0.34, 0.04, 0.04), tine: up(0.012, 0.019, 0.38, 4) };
+    const CAPE = [0x553a30, 0x33483a, 0x652f2d, 0x3a4462, 0x625030, 0x4c3a56], TUNIC = [0x97805a, 0x806c54, 0x727e60, 0x98664a, 0x756e90], SKIN = [0xe8c39c, 0xd9a878, 0xf0cfae, 0xb98660];
+    const LEG = 0x77614a, BOOT = 0x2c2119, WOOD = 0x93703e, PITCH = 0x2a1c12, IRON = 0xc2c8d0, BELT = 0x2c2119;
+    const P = [], N = [], C = [], I = [], R = [], FP = [], FC = [], FI = [], FR = [], m = new THREE.Matrix4(), nm = new THREE.Matrix3(), col = new THREE.Color(), v = new THREE.Vector3();
+    const put = (geo, hex, bone, x = 0, y = 0, z = 0, rx = 0) => {   // une pièce du corps, rangée à la suite, attachée à un os
+      m.makeRotationX(rx).setPosition(x, y, z); nm.getNormalMatrix(m); col.set(hex); const p = geo.attributes.position, n = geo.attributes.normal, o = P.length / 3;
+      for (let j = 0; j < p.count; j++) { v.fromBufferAttribute(p, j).applyMatrix4(m); P.push(v.x, v.y, v.z); v.fromBufferAttribute(n, j).applyMatrix3(nm); N.push(v.x, v.y, v.z); C.push(col.r, col.g, col.b); }
+      for (let j = 0; j < geo.index.count; j++) I.push(o + geo.index.getX(j)); R.push(bone, o, p.count);
+    };
+    const flame = (geo, hex) => { col.set(hex); const p = geo.attributes.position, o = FP.length / 3; for (let j = 0; j < p.count; j++) { FP.push(p.getX(j), p.getY(j), p.getZ(j)); FC.push(col.r, col.g, col.b); } for (let j = 0; j < geo.index.count; j++) FI.push(o + geo.index.getX(j)); FR.push(13, o, p.count); };
+    for (let i = 0; i < VG.cap; i++) {   // os : 0 corps, 1-2 jambe gauche, 3-4 jambe droite, 5 cape, 6 tête, 7-9 bras gauche, 10-12 bras droit, 13 outil (flamme ou fourche)
+      const cm = CAPE[i % CAPE.length], tm = TUNIC[(i * 3) % TUNIC.length], sm = SKIN[(i * 5) % SKIN.length], r0 = R.length, f0 = FR.length;
+      for (const b of [1, 3]) { put(G.thigh, LEG, b); put(G.shin, LEG, b + 1); put(G.boot, BOOT, b + 1, 0, -0.39, -0.06); }
+      put(G.torso, tm, 0, 0, 1.12, 0); put(G.belt, BELT, 0, 0, 0.98, 0); put(G.mantle, cm, 0, 0, 1.44, 0); put(G.cape, cm, 5);
+      put(G.face, sm, 6); put(G.hood, cm, 6, 0, 0.025, 0.05); put(G.tip, cm, 6, 0, 0.1, 0.2, 2.0);
+      for (const b of [7, 10]) { put(G.uarm, tm, b); put(G.farm, tm, b + 1); put(G.hand, sm, b + 2); }
+      if (vgTorch(i)) { put(G.stick, WOOD, 12); put(G.wrap, PITCH, 12, 0, -0.74, 0); flame(fl1, 0xff8a2a); flame(fl2, 0xffe08a); }
+      else { put(G.shaft, WOOD, 13); put(G.bar, IRON, 13, 0, 2.02, 0); for (const x of [-0.15, 0, 0.15]) put(G.tine, IRON, 13, x, 2.02, 0); }
+      VG.sl.push({ r0, r1: R.length, i1: I.length, f0, f1: FR.length, fi1: FI.length });
     }
+    const dyn = (arr, n) => { const a = new THREE.BufferAttribute(new Float32Array(arr), n); a.setUsage(THREE.DynamicDrawUsage); return a; };
+    const bg = new THREE.BufferGeometry(); bg.setAttribute('position', dyn(P, 3)); bg.setAttribute('normal', dyn(N, 3)); bg.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); bg.setIndex(I); bg.setDrawRange(0, 0);
+    VG.mesh = new THREE.Mesh(bg, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); VG.mesh.frustumCulled = false; VG.mesh.userData = { p: new Float32Array(P), n: new Float32Array(N), r: Int32Array.from(R) }; scene.add(VG.mesh);
+    const fg = new THREE.BufferGeometry(); fg.setAttribute('position', dyn(FP, 3)); fg.setAttribute('color', new THREE.Float32BufferAttribute(FC, 3)); fg.setIndex(FI); fg.setDrawRange(0, 0);
+    VG.fire = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })); VG.fire.frustumCulled = false; VG.fire.userData = { p: new Float32Array(FP), r: Int32Array.from(FR) }; scene.add(VG.fire);
+    const hg = new THREE.BufferGeometry(); hg.setAttribute('position', dyn(new Array(VG.cap * 3).fill(0), 3)); hg.setDrawRange(0, 0);
+    VG.halo = new THREE.Points(hg, new THREE.PointsMaterial({ map: glowTex(), color: 0xff9a3c, size: 3.6, sizeAttenuation: true, transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); VG.halo.frustumCulled = false; scene.add(VG.halo);
+    // les prénoms : un atlas de 32 cases (4 × 8), la dernière porte « … » ; un rectangle par villageois, tourné vers l'œil à chaque image
+    VG.cv = document.createElement('canvas'); VG.cv.width = 1024; VG.cv.height = 512; VG.tex = new THREE.CanvasTexture(VG.cv); VG.tex.colorSpace = THREE.SRGBColorSpace;
+    const tg = new THREE.BufferGeometry(), ti = []; for (let i = 0; i < VG.cap; i++) ti.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+    tg.setAttribute('position', dyn(new Array(VG.cap * 12).fill(0), 3)); tg.setAttribute('uv', dyn(new Array(VG.cap * 8).fill(0), 2)); tg.setIndex(ti); tg.setDrawRange(0, 0);
+    VG.tags = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ map: VG.tex, transparent: true, depthWrite: false })); VG.tags.frustumCulled = false; VG.tags.renderOrder = 4; scene.add(VG.tags);
+    VG.light = new THREE.PointLight(0xff9248, 0, 16, 1.6); VG.light.position.set(0, 3.4, 11.2); scene.add(VG.light);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (VG.n) vgNames(); });
+  }
+  function vgRig(i) {   // le squelette d'un villageois : des repères vides, rien n'est dessiné ici
+    const g = () => new THREE.Group(), root = g(), fig = g(); root.add(fig); fig.scale.setScalar(1.36 + vgK(i) * 0.14);
+    const limb = (x, y, d1, d2) => { const a = g(); a.position.set(x, y, 0); fig.add(a); const b = g(); b.position.y = d1; a.add(b); const c = g(); c.position.y = d2; b.add(c); return [a, b, c]; };
+    const [ll, lk] = limb(-0.11, 0.84, -0.42, 0), [rl, rk] = limb(0.11, 0.84, -0.42, 0), [la, le, lh] = limb(-0.27, 1.45, -0.3, -0.28), [ra, re, rh] = limb(0.27, 1.45, -0.3, -0.28);
+    const cape = g(); cape.position.set(0, 1.5, 0); fig.add(cape); const head = g(); head.position.y = 1.66; fig.add(head);
+    const tool = g(); if (!vgTorch(i)) { tool.position.set(0.3, 0, -0.42); fig.add(tool); }   // la flamme, elle, reste droite : on la pose à la main au bout du manche
+    return { root, fig, bones: [fig, ll, lk, rl, rk, cape, head, la, le, lh, ra, re, rh, tool], k: vgK(i), torch: vgTorch(i), x: 0, z: 0, yaw: Math.PI, wa: 0, id: null };
+  }
+  function vgNames() {
+    const c = VG.cv.getContext('2d'); c.clearRect(0, 0, 1024, 512); c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 38px Inter, sans-serif'; c.lineJoin = 'round'; c.lineWidth = 9; c.strokeStyle = 'rgba(10,8,6,.86)';
+    const cell = (j, text) => { const x = (j % 4) * 256 + 128, y = Math.floor(j / 4) * 64 + 33; c.strokeText(text, x, y, 246); c.fillStyle = '#f0dfb4'; c.fillText(text, x, y, 246); return Math.min(1, (c.measureText(text).width + 16) / 256); };
+    for (let i = 0; i < VG.n; i++) VG.lw[i] = cell(i, VG.men[i].name); cell(31, '…'); VG.tex.needsUpdate = true; VG.st.fill(-1);
   }
   function villageSet(list) {
-    if (!VG.body) { if (!list || !list.length) return; villageBuild(); }
-    VG.n = Math.min(VG.cap, (list || []).length); VG.body.count = VG.n;
-    for (let i = 0; i < VG.n; i++) { const v = list[i], h = v.r !== 'plebe' && houses[v.h]; VG.col.set(h ? h.c : 0x7a6248); if (!h) VG.col.offsetHSL(0, 0, (VG.pos[i][3] - 0.5) * 0.12); VG.body.setColorAt(i, VG.col); }
-    if (VG.body.instanceColor) VG.body.instanceColor.needsUpdate = true; VG.huts.visible = VG.body.visible = VG.fire.visible = true; wake(60);
+    list = (list || []).filter(v => v && v.p).slice(0, VG.cap); if (!VG.mesh) { if (!list.length) return; vgInit(); }
+    const sig = list.map(v => v.id + ':' + v.p).join('|'); if (sig === VG.sig) return; VG.sig = sig;
+    const was = new Map(VG.men.slice(0, VG.n).map(u => [u.id, [u.root.position.x, u.root.position.z, u.yaw]])), fresh = list.filter(v => !was.has(v.id)).length, walk = !VG.first && !VG.still && !eco && fresh <= 3;
+    list.forEach((v, i) => {
+      const u = VG.men[i] || (VG.men[i] = vgRig(i)), [x, z] = vgSlot(i), o = was.get(v.id); u.id = v.id; u.name = v.p; u.x = x; u.z = z + VG.zoff;
+      if (o) { u.root.position.set(o[0], 0, o[1]); u.yaw = o[2]; } else if (walk) { u.root.position.set(x + (x < 0 ? -3.5 : 3.5), 0, 18 + (i % 3)); u.yaw = Math.PI; } else { u.root.position.set(x, 0, u.z); u.yaw = Math.atan2(x * 0.55, z + 3) + (u.k - 0.5) * 1.3; }   // un nouveau venu arrive à pied, par le bas de l'image
+    });
+    VG.n = list.length; if (VG.n) VG.first = false; const s = VG.n ? VG.sl[VG.n - 1] : null;
+    VG.mesh.geometry.setDrawRange(0, s ? s.i1 : 0); VG.fire.geometry.setDrawRange(0, s ? s.fi1 : 0); VG.tags.geometry.setDrawRange(0, VG.n * 6); VG.st.length = VG.n; vgNames(); wake(90);
   }
   function villageFrame(t) {
-    if (!VG.body || !VG.body.visible) return;
-    for (let i = 0; i < VG.n; i++) { const [x, z, a, k] = VG.pos[i], sw = Math.sin(t * (0.7 + k * 0.5) + k * 9) * 0.045, sc = 0.74 + k * 0.14;
-      VG.body.setMatrixAt(i, VG.m.compose(VG.v.set(x, 0, z), VG.q.setFromEuler(VG.e.set(0, a, sw)), VG.s.set(sc, sc, sc)));
-      const f = 0.8 + 0.35 * Math.sin(t * 9 + k * 40) * Math.sin(t * 5.3 + k * 17);
-      VG.fire.setMatrixAt(i, VG.m.compose(VG.v.set(x + Math.cos(a) * 0.36 * sc + Math.sin(a) * 0.12 * sc, 1.72 * sc, z - Math.sin(a) * 0.36 * sc + Math.cos(a) * 0.12 * sc), VG.q.identity(), VG.s.set(f, f, f)));
+    if (!VG.mesh) return; if (!VG.n) { VG.light.intensity = 0; VG.halo.geometry.setDrawRange(0, 0); return; }
+    const dt = Math.min(0.05, Math.max(0, t - VG.last)); VG.last = t; if (VG.still) t = 0;
+    VG.light.intensity = Math.min(1, VG.n / 5) * (21 + 5 * Math.sin(t * 9) * Math.sin(t * 5.3));
+    const B = VG.mesh.userData, BP = B.p, BN = B.n, BR = B.r, OP = VG.mesh.geometry.attributes.position.array, ON = VG.mesh.geometry.attributes.normal.array;
+    const F = VG.fire.userData, FP = F.p, FR = F.r, OF = VG.fire.geometry.attributes.position.array, HP = VG.halo.geometry.attributes.position.array; let nh = 0;
+    for (let i = 0; i < VG.n; i++) {
+      const u = VG.men[i], k = u.k, p = u.root.position, dx = u.x - p.x, dz = u.z - p.z, dist = Math.hypot(dx, dz), moving = dist > 0.04 && !VG.still, [fig, ll, lk, rl, rk, cape, head, la, le, , ra, re, rh, tool] = u.bones;
+      if (moving) { const st = Math.min(dist, 2.7 * dt); p.x += dx / dist * st; p.z += dz / dist * st; } else if (dist > 0) { p.x = u.x; p.z = u.z; }
+      u.wa += ((moving ? 1 : 0) - u.wa) * Math.min(1, dt * 6);
+      const yawTo = moving && dist > 0.5 ? Math.atan2(-dx, -dz) : Math.atan2(p.x * 0.55, p.z + 3) + (k - 0.5) * 1.3;
+      let dy = yawTo - u.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); u.yaw += dy * Math.min(1, dt * 5); u.root.rotation.y = u.yaw;
+      const e = t - VG.cheer - (p.x + 8) * 0.07, c = (e > 0 && e < 1.9 && !VG.still) ? Math.sin(Math.PI * e / 1.9) * (1 - u.wa) : 0;   // l'acclamation parcourt la foule comme une vague
+      const wa = u.wa, id = 1 - wa, ph = t * 7.5 + k * 6, s = Math.sin(t * 0.7 + k * 9), hop = Math.abs(Math.sin(t * 10 + k * 3));
+      fig.rotation.z = id * s * 0.035; fig.position.x = id * s * 0.03; fig.position.y = wa * Math.abs(Math.sin(ph)) * 0.05 + c * hop * 0.16;
+      ll.rotation.x = wa * Math.sin(ph) * 0.6 + id * Math.max(0, s) * 0.12; rl.rotation.x = -wa * Math.sin(ph) * 0.6 + id * Math.max(0, -s) * 0.12;
+      lk.rotation.x = -wa * Math.max(0, Math.sin(ph + 1.2)) * 0.8 - id * Math.max(0, s) * 0.22; rk.rotation.x = -wa * Math.max(0, -Math.sin(ph + 1.2)) * 0.8 - id * Math.max(0, -s) * 0.22;
+      head.rotation.y = id * Math.sin(t * 0.33 + k * 20) * 0.6 * (1 - c); head.rotation.x = 0.08 + c * 0.3;
+      cape.rotation.x = -0.05 - Math.sin(t * 1.3 + k * 5) * 0.03 - wa * 0.16 - c * 0.12;
+      const fist = Math.max(c, Math.pow(Math.max(0, Math.sin(t * 0.4 + k * 30)), 10) * (k > 0.45 ? 1 : 0) * id);
+      la.rotation.x = wa * -Math.sin(ph) * 0.5 + id * Math.sin(t * 0.9 + k * 4) * 0.08 + fist * (2.6 + Math.sin(t * 10 + k) * 0.22); la.rotation.z = fist * 0.2; le.rotation.x = 0.25 + fist * 0.5;
+      if (u.torch) { ra.rotation.x = 1.75 + Math.sin(t * 1.6 + k * 7) * 0.07 + c * (0.25 + Math.sin(t * 10 + k) * 0.22); ra.rotation.z = -0.18 + Math.sin(t * 1.1 + k * 3) * 0.05; re.rotation.x = 0.5 - c * 0.3; }
+      else { ra.rotation.x = 0.5 + c * 0.45 + wa * 0.1; ra.rotation.z = -0.05; re.rotation.x = 1.3 - c * 0.3; tool.position.y = wa * Math.abs(Math.sin(ph)) * 0.03 + c * (0.18 + hop * 0.3); tool.rotation.z = id * Math.sin(t * 0.8 + k * 13) * 0.03; tool.rotation.x = -0.04 - wa * 0.12; }
+      u.root.updateMatrixWorld(true);
+      if (u.torch) {   // la flamme : au bout du manche, toujours droite, elle vacille
+        const f = 1 + 0.28 * Math.sin(t * 13 + k * 40) * Math.sin(t * 7.3 + k * 17), sc = fig.scale.x; VG.v.set(0, -0.8, 0).applyMatrix4(rh.matrixWorld);
+        tool.matrixWorld.compose(VG.v, VG.q.setFromEuler(VG.e.set(Math.sin(t * 5 + k * 9) * 0.1, 0, Math.sin(t * 6 + k * 11) * 0.14)), VG.s.set(sc * (0.85 + f * 0.15), sc * f, sc * (0.85 + f * 0.15)));
+        HP[nh * 3] = VG.v.x; HP[nh * 3 + 1] = VG.v.y + 0.24 * sc; HP[nh * 3 + 2] = VG.v.z; nh++;
+      }
+      const sl = VG.sl[i];
+      for (let r = sl.r0; r < sl.r1; r += 3) { const m = u.bones[BR[r]].matrixWorld.elements, a = m[0], b = m[1], cc = m[2], d = m[4], ee = m[5], ff = m[6], g = m[8], h = m[9], ii = m[10], tx = m[12], ty = m[13], tz = m[14];
+        for (let o = BR[r + 1] * 3, end = o + BR[r + 2] * 3; o < end; o += 3) { const x = BP[o], y = BP[o + 1], z = BP[o + 2], nx = BN[o], ny = BN[o + 1], nz = BN[o + 2];
+          OP[o] = a * x + d * y + g * z + tx; OP[o + 1] = b * x + ee * y + h * z + ty; OP[o + 2] = cc * x + ff * y + ii * z + tz; ON[o] = a * nx + d * ny + g * nz; ON[o + 1] = b * nx + ee * ny + h * nz; ON[o + 2] = cc * nx + ff * ny + ii * nz; } }
+      for (let r = sl.f0; r < sl.f1; r += 3) { const m = tool.matrixWorld.elements;
+        for (let o = FR[r + 1] * 3, end = o + FR[r + 2] * 3; o < end; o += 3) { const x = FP[o], y = FP[o + 1], z = FP[o + 2]; OF[o] = m[0] * x + m[4] * y + m[8] * z + m[12]; OF[o + 1] = m[1] * x + m[5] * y + m[9] * z + m[13]; OF[o + 2] = m[2] * x + m[6] * y + m[10] * z + m[14]; } }
     }
-    for (let j = 0; j < 6; j++) { const f = 2.2 + 1.2 * Math.sin(t * 7 + j * 2.1) * Math.sin(t * 4.1 + j), a = j * 1.05;
-      VG.fire.setMatrixAt(VG.n + j, VG.m.compose(VG.v.set(VG.x + Math.sin(a) * 0.17, 0.3 + f * 0.11, VG.z + Math.cos(a) * 0.17), VG.q.identity(), VG.s.set(f * 0.8, f, f * 0.8))); }
-    VG.fire.count = VG.n + 6; VG.body.instanceMatrix.needsUpdate = VG.fire.instanceMatrix.needsUpdate = true;
+    VG.mesh.geometry.attributes.position.needsUpdate = VG.mesh.geometry.attributes.normal.needsUpdate = VG.fire.geometry.attributes.position.needsUpdate = VG.halo.geometry.attributes.position.needsUpdate = true; VG.halo.geometry.setDrawRange(0, nh);
+    // les prénoms : face à l'œil. Toutes les 4 images on les repose : d'abord ceux des joueurs (ils gardent la priorité), puis les villageois dans l'ordre d'inscription ;
+    // celui qui en recouvrirait un autre devient « … »
+    const TP = VG.tags.geometry.attributes.position.array, TU = VG.tags.geometry.attributes.uv.array, right = VG.a.setFromMatrixColumn(cam.matrixWorld, 0), upv = VG.b.setFromMatrixColumn(cam.matrixWorld, 1), again = VG.tick++ % 4 === 0;
+    const W = canvas.clientWidth || 1, H = canvas.clientHeight || 1, placed = [];
+    if (again) for (const pu of puppets.values()) { pu.label.getWorldPosition(VG.v); const wx = VG.v.x, wy = VG.v.y, wz = VG.v.z; VG.v.project(cam); if (VG.v.z > 1) continue; const cx = (VG.v.x + 1) / 2 * W, cyy = (1 - VG.v.y) / 2 * H; VG.v.set(wx, wy, wz).add(right).project(cam); const px = Math.abs((VG.v.x + 1) / 2 * W - cx); placed.push([cx, cyy, px * 1.3, px * 0.62]); }
+    for (let i = 0; i < VG.n; i++) {
+      const u = VG.men[i], cx0 = u.root.position.x, cy0 = 3.9, cz0 = u.root.position.z;
+      if (again) {
+        VG.v.set(cx0, cy0, cz0).project(cam); const z = VG.v.z, cx = (VG.v.x + 1) / 2 * W, cyy = (1 - VG.v.y) / 2 * H; VG.v.set(cx0, cy0, cz0).addScaledVector(right, 1.5).project(cam);
+        const half = Math.abs((VG.v.x + 1) / 2 * W - cx), hw = half * VG.lw[i] + 3, hh = half * 0.17 + 1, hit = placed.some(r => Math.abs(r[0] - cx) < r[2] + hw && Math.abs(r[1] - cyy) < r[3] + hh), st = z > 1 ? 0 : hit ? 2 : 1;
+        if (!hit && z <= 1) placed.push([cx, cyy, hw, hh]);
+        if (st !== VG.st[i]) { VG.st[i] = st; const j = st === 2 ? 31 : i, u0 = (j % 4) / 4, v1 = 1 - Math.floor(j / 4) / 8, o = i * 8; TU[o] = u0; TU[o + 1] = v1 - 0.125; TU[o + 2] = u0 + 0.25; TU[o + 3] = v1 - 0.125; TU[o + 4] = u0 + 0.25; TU[o + 5] = v1; TU[o + 6] = u0; TU[o + 7] = v1; VG.tags.geometry.attributes.uv.needsUpdate = true; }
+      }
+      const hw = VG.st[i] ? 1.5 : 0, hh = VG.st[i] ? 0.375 : 0, o = i * 12, y = VG.st[i] === 2 ? cy0 - 0.2 : cy0;
+      for (let c = 0; c < 4; c++) { const sx = (c === 0 || c === 3) ? -hw : hw, sy = c < 2 ? -hh : hh; TP[o + c * 3] = cx0 + right.x * sx + upv.x * sy; TP[o + c * 3 + 1] = y + right.y * sx + upv.y * sy; TP[o + c * 3 + 2] = cz0 + right.z * sx + upv.z * sy; }
+    }
+    VG.tags.geometry.attributes.position.needsUpdate = true;
   }
 
   function makePuppet(p) {
@@ -830,7 +930,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
         if (!u) { u = makePuppet(p); puppets.set(p.id, u); }
         seen.add(p.id);
         const j = jail.indexOf(p), k = free.indexOf(p);
-        if ((u.pil >= 0) !== (j >= 0)) { u.pil = j; tintLots(u); }   // au pilori, pas de lueur disco
+        if ((u.pil >= 0) !== (j >= 0)) { if (j >= 0 && VG.n) { VG.cheer = performance.now() / 1000; wake(120); } u.pil = j; tintLots(u); }   // au pilori, pas de lueur disco
         u.pil = j;
         if (j >= 0) { u.x = PILX - j * 0.6; u.z = PILZ - j * 3.4; u.hTo = 0.7; const sk = stocks[j], tm = (p.pil && +p.pil.tom) || 0; if (sk.pid === p.id && tm > sk.tm) sk.q = Math.min(8, sk.q + tm - sk.tm); sk.pid = p.id; sk.tm = tm; sk.u = u; }
         else {
@@ -857,6 +957,9 @@ export function createCour(canvas, houses, onPick, onEgg) {
       if (banners[h].text !== text) { banners[h].text = text; drawLabel(banners[h].label, houses[h].n, list.length || bonus ? String(tot) : '', '#fff'); }
     });
     for (const [id, u] of puppets) if (!seen.has(id)) { scene.remove(u.root); unseat(u); puppets.delete(id); }
+    // la foule du village recule d'un rang si une corporation déborde vers elle (plus de six membres)
+    let zm = 0; for (const u of puppets.values()) if (u.pil < 0) zm = Math.max(zm, u.z); const zo = Math.min(1.6, Math.max(0, zm - 5.3));
+    if (zo !== VG.zoff) { for (let i = 0; i < VG.n; i++) VG.men[i].z += zo - VG.zoff; VG.zoff = zo; }
   }
 
   // caméra : glisser pour tourner, pincer pour zoomer
@@ -1096,7 +1199,8 @@ export function createCour(canvas, houses, onPick, onEgg) {
     // pour les essais : où se trouve un secret du ciel à l'écran, faire passer une étoile filante tout de suite, où en est le fantôme
     secretAt(k) { const r = canvas.getBoundingClientRect(); starW(k === 'polaire' ? POL : NEB).project(cam); return { x: r.left + (v3.x + 1) / 2 * r.width, y: r.top + (1 - v3.y) / 2 * r.height, front: v3.z < 1, lit: !!found[k] }; },
     village(list) { villageSet(list); },
-    tomato(id) { const u = puppets.get(id); for (const sk of stocks) if (sk.u === u && sk.g.visible) { sk.q = Math.min(8, sk.q + 1); sk.tm++; wake(120); return true; } return false; },
+    cheer() { if (!VG.n) return false; VG.cheer = performance.now() / 1000; wake(120); return true; },   // la foule acclame : au pilori, à la tomate, ou à la demande
+    tomato(id) { const u = puppets.get(id); for (const sk of stocks) if (sk.u === u && sk.g.visible) { sk.q = Math.min(8, sk.q + 1); sk.tm++; wake(120); if (VG.n && performance.now() / 1000 - VG.cheer > 6) VG.cheer = performance.now() / 1000; return true; } return false; },
     meteor() { met.next = 0; met.t = 0; }, ghost() { return { on: gh.t > 0, knock: gh.knock }; },
     litWindow() { const r = canvas.getBoundingClientRect(); for (let j = 4; j < 20; j++) for (let i = 2; i < 22; i++) { v2.set(i / 12 - 1, 1 - j / 12); ray.setFromCamera(v2, cam); if (ray.intersectObjects([...puppets.values()].map(u => u.hit)).length) continue; const w = ray.intersectObject(chateau, true)[0]; if (w && w.object.material === litM) return { x: r.left + (v2.x + 1) / 2 * r.width, y: r.top + (1 - v2.y) / 2 * r.height }; } return null; },
     look(az, el) { if (orbit.sky) { sk.azT = az; sk.elT = el; wake(120); } },

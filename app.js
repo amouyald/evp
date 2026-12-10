@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '55';
+const V = '56';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -597,12 +597,13 @@ function confessPaint() {
 let cour = null, courCanvas = null, courBusy = false;
 const VILLAGE = { n: 'Village', c: '#8a7a5c', e: '', d: '' };
 const P = id => S.st.players.find(p => p.id === id) || (S.st.village || []).find(p => p.id === id) || { id, p: '?', h: 0, s: 0 };
-const inCourt = l => l.filter(p => p.in !== false).map(p => p.sp && SPELLS[p.sp] ? { ...p, p: SPELLS[p.sp][0] + ' ' + p.p } : p);   // la cour ne montre que ceux qui sont dans les murs
+const inCourt = l => l.filter(p => p.in !== false).map(p => p.sp && SPELLS[p.sp] ? { ...p, p: SPELLS[p.sp][0] + ' ' + p.p } : p);   // ceux qui sont dans les murs (cibles des sorts, pilori…)
+const onCourt = l => l.map(p => p.sp && SPELLS[p.sp] ? { ...p, p: SPELLS[p.sp][0] + ' ' + p.p } : p);   // la cour 3D, elle, montre tout joueur inscrit sur son socle, même avant son arrivée au château (décision du 10/12)
 // Répétition générale : …/?foule=29 complète la cour 3D de ce téléphone avec des pantins inventés (rien n'est envoyé au château,
 // le classement ne change pas), pour voir avant le week-end si l'image reste fluide quand tout le monde est là. Un bandeau donne la mesure.
 const FOULE = { n: Math.min(60, Math.max(0, Math.round(+new URLSearchParams(location.search).get('foule')) || 0)), v: Math.min(64, Math.max(0, Math.round(+new URLSearchParams(location.search).get('village')) || 0)), fake: [], prev: null };
-// Le village dans la cour : ceux qui sont hors les murs (et, en répétition, …/?foule=29&village=60 en ajoute des inventés).
-const hamlet = st => { const l = (st.village || []).slice(); for (let i = l.length; i < FOULE.v; i++) l.push({ id: 'v' + i, r: i % 3 ? 'plebe' : 'joueur', h: i % 4 }); return l; };
+// Le village dans la cour : la plèbe inscrite, en foule au bas de la cour (et, en répétition, …/?foule=29&village=12 en ajoute des inventés).
+const hamlet = st => { const l = ((st && st.village) || []).filter(v => v.r === 'plebe'); for (let i = l.length; i < FOULE.v; i++) l.push({ id: 'v' + i, p: FOULE_NOMS[(i * 11 + 7) % FOULE_NOMS.length], r: 'plebe' }); return l; };
 const FOULE_NOMS = ['Sable', 'Brume', 'Écume', 'Mousse', 'Lierre', 'Givre', 'Braise', 'Roseau', 'Galet', 'Ortie', 'Fougère', 'Silex', 'Tilleul', 'Orage', 'Lichen', 'Grêle', 'Tourbe', 'Cèdre', 'Chardon', 'Genêt', 'Houx', 'Jonc', 'Noyer', 'Pluie', 'Quartz', 'Rosée', 'Torrent', 'Verglas', 'Zéphyr'];
 function crowd(list) {
   const miss = FOULE.n - list.length; if (miss <= 0) return list;
@@ -709,7 +710,7 @@ function viewCour() {
     $('#view').innerHTML = `<div id="courSlot"></div><div id="tvl"></div><div id="tvr"></div><div class="tvx"><button data-act="tvfull" aria-label="Plein écran">⛶</button><button data-act="disco" id="discob" aria-label="Musique">🪩</button><button data-act="tvoff" aria-label="Quitter le grand écran">✕</button></div>`;
     paintTv(); mountCour(); paintCourBtns(); return;
   }
-  $('#view').innerHTML = `<div id="courSlot"><div class="courtop"><button data-act="tvon" class="tvb" aria-label="Affichage pour une télé ou un ordinateur" title="Affichage télé"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v12H3zM8 21h8M12 17v4"/></svg></button><button data-act="xp" id="xpb" aria-label="Explorer la cour en grand" title="Explorer en grand"><svg class="e" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="courbtn"><button data-act="skyin" class="skyz" aria-label="Zoomer dans le ciel">+</button><button data-act="skyout" class="skyz" aria-label="Dézoomer">−</button><button data-act="sky" id="skyb" aria-label="Lever les yeux vers le ciel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l1.9 5.6 5.6 1.9-5.6 1.9L12 18l-1.9-5.6-5.6-1.9 5.6-1.9z"/><path d="M19 16.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg></button><button data-act="disco" id="discob" aria-label="Musique"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></button></div></div><div class="pad" id="courList"></div>`;
+  $('#view').innerHTML = `<div id="courSlot"><div class="courtop"><button data-act="tvon" class="tvb" aria-label="Affichage pour une télé ou un ordinateur" title="Affichage télé"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v12H3zM8 21h8M12 17v4"/></svg></button><button data-act="xp" id="xpb" aria-label="Explorer la cour en grand" title="Explorer en grand"><svg class="e" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="courbtn"><button data-act="skyin" class="skyz" aria-label="Zoomer dans le ciel">+</button><button data-act="skyout" class="skyz" aria-label="Dézoomer">−</button><button data-act="cheer" id="cheerb" class="chb" hidden aria-label="Faire acclamer le village"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5c2.6 3 4.2 4.8 4.2 7.3a4.2 4.2 0 0 1-8.4 0c0-1.7.9-2.8 1.9-3.8.2 1.3.8 1.9 1.5 2.1-.2-2 .2-3.8.8-5.6z"/><path d="M9.8 15h4.4l-1 6.5h-2.4z"/></svg></button><button data-act="sky" id="skyb" aria-label="Lever les yeux vers le ciel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l1.9 5.6 5.6 1.9-5.6 1.9L12 18l-1.9-5.6-5.6-1.9 5.6-1.9z"/><path d="M19 16.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg></button><button data-act="disco" id="discob" aria-label="Musique"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></button></div></div><div class="pad" id="courList"></div>`;
   paintCourList(); mountCour(); paintCourBtns();
 }
 function paintTv() {
@@ -749,7 +750,8 @@ function setXp(on) {
   paintCourBtns();
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && XP.on) setXp(false); });
-function paintCourBtns() { const a = $('#skyb'), b = $('#discob'), cb = $('.courbtn'); if (cb) cb.classList.toggle('sky', SKY.on); if (a) a.classList.toggle('on', SKY.on); if (b) b.classList.toggle('on', DISCO.on); }
+function paintCourBtns() { const a = $('#skyb'), b = $('#discob'), cb = $('.courbtn'), ch = $('#cheerb'); if (ch) ch.hidden = SKY.on || !hamlet(S.st).length;   // le bouton d'acclamation n'existe que s'il y a une foule
+  if (cb) cb.classList.toggle('sky', SKY.on); if (a) a.classList.toggle('on', SKY.on); if (b) b.classList.toggle('on', DISCO.on); }
 function stopDisco() { if (!DISCO.on) return; DISCO.on = false; clearTimeout(DISCO.egg); musicStop(); if (cour) cour.setDisco(false); paintCourBtns(); }
 async function mountCour() {
   if (cour && cour.isLost()) { cour.dispose(); if (courCanvas) courCanvas.remove(); cour = null; courCanvas = null; }
@@ -766,7 +768,7 @@ async function mountCour() {
   if (!cour || !S.st) return;
   if (slot && courCanvas.parentNode !== slot) slot.appendChild(courCanvas);
   if (FOULE.n && slot && !$('#foule')) slot.insertAdjacentHTML('beforeend', '<div id="foule" style="position:absolute;left:8px;top:8px;z-index:2;max-width:64%;font:12px/1.35 system-ui,sans-serif;background:rgba(8,12,24,.8);color:#fff;padding:5px 9px;border-radius:9px;pointer-events:none">Répétition : mesure en cours…</div>');
-  cour.update(crowd(inCourt(S.st.players)), pics(), S.st.me.id, S.st.hb, { egg: !!S.st.me.egg, eggs: S.st.me.eggs || [] }); if (cour.village) cour.village(hamlet(S.st)); cour.setActive(S.tab === 'cour' && !!slot && !document.hidden);
+  cour.update(crowd(onCourt(S.st.players)), pics(), S.st.me.id, S.st.hb, { egg: !!S.st.me.egg, eggs: S.st.me.eggs || [] }); if (cour.village) cour.village(hamlet(S.st)); cour.setActive(S.tab === 'cour' && !!slot && !document.hidden);
 }
 const houseTotals = st => HOUSES.map((h, i) => { const l = st.players.filter(p => p.h === i), avg = l.length ? Math.round(l.reduce((a, p) => a + p.s, 0) / l.length) : 0, b = (st.hb && +st.hb[i]) || 0; return { ...h, cnt: l.length, avg, b, tot: avg + b }; });
 const ts = x => new Date(typeof x === 'string' ? x.replace(/(\.\d{3})\d+/, '$1') : x);   // le château envoie 6 décimales de secondes, certains navigateurs n'en lisent que 3
@@ -1695,6 +1697,7 @@ const ACT = {
     if (!SKY.on && coarse() && !XP.on && !S.tv) { setXp(true); requestAnimationFrame(() => setTimeout(() => { if (XP.on && cour && !SKY.on) flip(); }, 260)); }
     else flip();
   },
+  cheer: () => { if (cour && cour.cheer) cour.cheer(); },
   skyin: () => { if (cour && cour.zoom) cour.zoom(0.7); },
   skyout: () => { if (cour && cour.zoom) cour.zoom(1.43); },
   disco: () => {
@@ -1965,7 +1968,7 @@ function repaint() {
   const st = S.st; if (!st || !$('#top')) return; paintWait();
   cerSync();
   paintChrome();
-  if (cour) { cour.update(crowd(inCourt(st.players)), pics(), st.me.id, st.hb, { egg: !!st.me.egg, eggs: st.me.eggs || [] }); if (cour.village) cour.village(hamlet(st)); }
+  if (cour) { cour.update(crowd(onCourt(st.players)), pics(), st.me.id, st.hb, { egg: !!st.me.egg, eggs: st.me.eggs || [] }); if (cour.village) cour.village(hamlet(st)); paintCourBtns(); }
   if (S.tv) paintTv();
   else if (S.tab === 'cour') { if (!GF.open && !MS.open) paintCourList(); }
   else if (S.tab === 'defi') { const a = document.activeElement; if (!(a && a.id === 'dfdetail')) viewDefi(); }   // on ne coupe pas quelqu'un qui écrit le sujet de son défi
