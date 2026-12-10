@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '43';
+const V = '44';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -966,9 +966,12 @@ function playerCard(id) {
 function rulesShow(force) {
   if (!S.st || (!force && store.get('evp_rules'))) return; if ($('#rules')) return;
   let fz = 'dimanche'; if (S.st.freeze_at) { const d = ts(S.st.freeze_at); if (!isNaN(d)) fz = `${d.toLocaleDateString('fr-FR', { weekday: 'long' })} à ${h2m(d)}`; }
-  const R = [['Les corporations', 'Quatre corporations, une par étape de la carrière de David : les Salmons (le conseil), les Cookies (la pub en ligne), les Kbis (le droit), les Ultrasons (l\'échographie). Le score de la tienne est la moyenne de ses membres.'], ['Les rencontres', 'Une photo, seul ou à plusieurs. Plus vous êtes nombreux à poser ensemble pour la première fois, plus elle rapporte.'],
-    ['Les devinettes', 'Quiz : trois écus en bourse, puis un par heure. Juste, tu gagnes. Faux, tu perds 2 points. Et quand une rumeur court, vote.'], ['Les défis', 'Défie qui tu veux, à ce que tu veux. Chacun mise, le gagnant rafle la cagnotte.'],
-    ['Les trésors', 'Le château cache des choses. Il ne dira pas où, ni quoi.'], ['Le verdict', `Les scores se figent ${fz}. Les coups bas sont permis, le pilori aussi.`]];
+  const R = [['Ta corporation', `Tu fais partie d'une corporation. Chaque point que tu gagnes compte pour elle. La meilleure, ${fz}, hérite du château.`],
+    ['Gagner des points', 'Presque tout rapporte : les photos, les défis, le quiz, les secrets du château. Les onglets du bas te disent où aller.'],
+    ['Les photos', 'Pose avec d\'autres invités. Plus vous êtes nombreux, et nouveaux les uns pour les autres, plus ça rapporte.'],
+    ['Les défis', 'Défie qui tu veux, à ce que tu veux. Chacun mise quelques points, le gagnant rafle tout.'],
+    ['Les devinettes', 'Au quiz et quand une rumeur court, devine de qui on parle. Juste, tu gagnes. Faux, tu perds un peu.'],
+    ['Le reste', 'Le château cache des choses, et ne dira pas où. Les coups bas sont permis. Le pilori aussi.']];
   const el = document.createElement('div'); el.id = 'rules'; el.className = 'gz open';
   el.innerHTML = `<div class="gzin"><header class="gzh"><h2>Les règles du château</h2><p>six plis cachetés</p></header><p class="rhint">Touche un sceau pour le rompre</p>
     ${R.map((r, i) => `<div class="rule" data-i="${i}"><button class="rpli" data-act="rule" aria-label="Rompre le sceau ${ROM[i] || i + 1}"><span class="rwax"><i></i><b>${['I', 'II', 'III', 'IV', 'V', 'VI'][i]}</b></span></button><div class="rtxt"><span class="rub">${r[0]}</span><p>${nb(r[1])}</p></div></div>`).join('')}
@@ -1014,7 +1017,7 @@ const QZ = { q: null, res: null, loading: false, spin: false, why: '' };
 // Trois écus au départ : chaque question en coûte un. Une fois la bourse vide, un écu revient une heure après la dernière question, un seul à la fois.
 // La question se tire à la roue de la Fortune.
 const quizIdle = () => { const me = S.st.me, n = Math.max(0, +me.quiz_left || 0);
-  return `<div class="pad qzidle"><h2>Quiz</h2><div class="ecus">${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div>
+  return `<div class="pad qzidle"><h2>Quiz</h2><p class="mut" style="align-self:flex-start;margin:-10px 0 0">Devine qui a répondu quoi. Une question par écu, un écu revient chaque heure.</p><div class="ecus">${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div>
     <div class="wheelbox"><b></b><div class="wheel ${QZ.spin ? 'spin' : ''}"></div></div>
     ${n > 0 ? `<button class="btn" data-act="qzdraw" ${QZ.spin ? 'disabled' : ''}>Tourner la roue</button>` : `<p class="mut">${me.quiz_at ? `Prochain écu à ${esc(h2m(me.quiz_at))}` : (QZ.why ? esc(QZ.why) : '')}</p>`}
     ${S.st.rumor && S.st.rumor.st === 'open' ? `<div class="gz open qzrum"><div class="gzin">${rumorBox(S.st.rumor)}</div></div>` : ''}</div>`; };
