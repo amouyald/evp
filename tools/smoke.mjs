@@ -259,6 +259,10 @@ try {
       await attach(pp, dp, { admin: false }, ep); await pp.goto(URL0 + '#pont=abcdef0123'); await pp.waitForSelector('#tabs button', { timeout: 20000 }); await pp.waitForTimeout(1500);
       ok('village, écran étroit : aucun bouton ne dépasse', !(await spill(pp)).length, (await spill(pp)).join(' | '));
       ok('plèbe : ses deniers en tête, le choix du champion', /12\s*deniers/.test(await pp.locator('#top').innerText()) && await pp.locator('.vg [data-act="champ"]').count() >= 5);
+      ok('plèbe : l\'enjeu du champion est dit au moment du choix', /te rapporte un denier/.test(await pp.locator('.vg .vgwhy').innerText().catch(() => '')));
+      await pp.evaluate(() => { const b = document.createElement('button'); b.dataset.act = 'egg'; b.dataset.e = 'orion'; b.id = 'eggt'; b.style.cssText = 'position:fixed;left:0;top:0;z-index:99999'; b.textContent = 'x'; document.body.appendChild(b); }); await pp.click('#eggt'); await pp.waitForSelector('.modal', { timeout: 4000 }).catch(() => {});
+      ok('hors les murs : un secret trouvé vaut un bravo et son explication, sans refus', /Bravo, tu as percé un des mystères du château/.test(await pp.locator('.modal').last().innerText().catch(() => '')) && /Orion/.test(await pp.locator('.modal').last().innerText().catch(() => '')) && !/hors les murs|point/i.test(await pp.locator('.modal').last().innerText().catch(() => '')));
+      await pp.evaluate(() => { document.querySelectorAll('.modal').forEach(x => x.remove()); const b = document.getElementById('eggt'); if (b) b.remove(); });
       await pp.locator('.vg [data-act="champ"]').nth(2).click(); await pp.waitForTimeout(700);
       ok('plèbe : le champion est choisi, un seul changement reste proposé', (dp.vil || []).some(a => a.p_action === 'champion' && !!a.p_arg.player) && await pp.locator('.vg [data-act="champmore"]').count() === 1 && await pp.locator('.vg [data-act="champ"]').count() === 0);
       const bx = pp.locator('.avis[data-bet] [data-act="vbet"]'); if (await bx.count()) { await pp.locator('[data-act="vstake"][data-n="5"]').first().click(); await pp.locator('.avis[data-bet] [data-act="vbet"]').first().click(); await pp.waitForTimeout(600); }
@@ -274,8 +278,10 @@ try {
       ok('confessionnal : il s\'ouvre tout seul, avec la commande du château, et « Continuer » attend un billet', await c.locator('#confess .cfcard').count() === 1 && await c.locator('[data-act="cfdone"]').isDisabled() && await c.locator('[data-act="cfmotus"]').count() === 1 && /Quelqu.un, ici,/.test(await c.locator('#confess .cfcard').innerText()));
       await c.fill('#confess textarea', 'a déjà dormi dans une baignoire.'); await c.click('[data-act="cfsend"]'); await c.waitForSelector('#confess .cfcard.done', { timeout: 5000 }).catch(() => {});
       ok('confessionnal : le billet part, la commande est cochée', (dc.cf || []).some(a => a.p_action === 'send' && a.p_arg.subject === dc.players[3].p && /baignoire/.test(a.p_arg.txt)) && await c.locator('#confess .cfcard.done').count() === 1 && !(await c.locator('[data-act="cfdone"]').isDisabled()));
-      ok('confessionnal : sans commande à traiter, des têtes sont proposées', await c.locator('.cfsug .cfp').count() >= 3 && await c.locator('.cfsug .cfp').count() <= 6);
+      ok('confessionnal : à l\'accueil, trois têtes proposées au plus', await c.locator('.cfsug .cfp').count() === 3);
       await c.click('[data-act="cfmore"]'); await c.locator('.cfp').first().click(); const extra = await c.locator('#confess .cfcard:not(.done)').count();
+      await c.fill('#confess .cfcard:not(.done) textarea', 'a raté trois fois son permis.'); await c.click('#confess .cfcard:not(.done) [data-act="cfsend"]'); await c.waitForFunction(() => document.querySelectorAll('#confess .cfcard.done').length === 2, null, { timeout: 5000 }).catch(() => {});
+      ok('confessionnal : à l\'accueil, deux billets au plus, puis seulement « Continuer »', await c.locator('#confess .cfcard.done').count() === 2 && await c.locator('#confess .cfcard:not(.done)').count() === 0 && await c.locator('.cfsug .cfp, [data-act="cfmore"]').count() === 0 && !(await c.locator('[data-act="cfdone"]').isDisabled()));
       await c.click('[data-act="cfdone"]'); await c.waitForTimeout(300);
       ok('confessionnal : « Un autre ? » ajoute un sujet au choix, « Continuer » referme', extra === 1 && await c.locator('#confess').count() === 0 && !ec.length, ec.join(' | ')); await cc.close(); }
     { // les compétences des objets : faucon et chope depuis sa fiche, lance au défi

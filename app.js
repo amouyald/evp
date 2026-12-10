@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '65';
+const V = '66';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -600,22 +600,24 @@ document.addEventListener('input', e => { const t = e.target; if (!t || !t.datas
 function confessPaint() {
   const el = $('#confess'), d = CF.d; if (!el || !d) return;
   const done = new Set(d.done || []), open = (d.orders || []).filter(o => o.st !== 'done' && o.st !== 'none' && !done.has(o.p));
-  const todo = open.map(o => ({ p: o.p, id: o.id })).concat(CF.extra.filter(n => !done.has(n) && !open.some(o => o.p === n)).map(n => ({ p: n })));
+  // À l'accueil : deux billets au plus, pour que « Continuer » reste en vue. Le reste des commandes attend au confessionnal, dans la fiche.
+  const room = CF.first ? Math.max(0, 2 - done.size) : 99;
+  const todo = open.map(o => ({ p: o.p, id: o.id })).concat(CF.extra.filter(n => !done.has(n) && !open.some(o => o.p === n)).map(n => ({ p: n }))).slice(0, room);
   const card = t => `<div class="cfcard" data-p="${esc(t.p)}"><div class="cfwho">${cfFace(t.p)}<b>${esc(t.p)}</b></div><label><span>Quelqu'un, ici,</span><textarea maxlength="140" rows="2" data-cf="1" placeholder="${CF_EX[(t.p.length + (t.p.charCodeAt(0) || 0)) % CF_EX.length]}"></textarea></label>
     <small class="cfn">15 caractères au moins</small><div class="row"><button class="btn sm" data-act="cfsend" data-p="${esc(t.p)}" ${off(true, '15 caractères au moins')}>Glisser le billet</button>${t.id ? `<button class="btn sm sec" style="flex:0 0 auto" data-act="cfmotus" data-id="${+t.id}">Motus</button>` : ''}</div></div>`;
   const left = (d.subjects || []).filter(n => !todo.some(t => t.p === n));
   // Sans commande à traiter : six têtes proposées, tirées parmi ceux sur qui le château en sait le moins (la liste arrive triée ainsi), d'abord ceux qui sont déjà inscrits.
-  const can = +d.free > CF.extra.filter(n => !done.has(n)).length && left.length > 0;
+  const can = room > todo.length && +d.free > CF.extra.filter(n => !done.has(n)).length && left.length > 0, nsug = CF.first ? 3 : 6;
   if (!todo.length && can && !CF.pick) {
     CF.sug = CF.sug.filter(n => left.includes(n));
-    if (CF.sug.length < Math.min(6, left.length)) { const known = n => !!(S.st && S.st.players.some(x => x.p === n)), mix = l => l.map(n => [Math.random(), n]).sort((a, b) => a[0] - b[0]).map(x => x[1]), pool = left.slice(0, 12).filter(n => !CF.sug.includes(n));
-      CF.sug = CF.sug.concat(mix(pool.filter(known)), mix(pool.filter(n => !known(n)))).slice(0, 6); }
+    if (CF.sug.length < Math.min(nsug, left.length)) { const known = n => !!(S.st && S.st.players.some(x => x.p === n)), mix = l => l.map(n => [Math.random(), n]).sort((a, b) => a[0] - b[0]).map(x => x[1]), pool = left.slice(0, 12).filter(n => !CF.sug.includes(n));
+      CF.sug = CF.sug.concat(mix(pool.filter(known)), mix(pool.filter(n => !known(n)))).slice(0, nsug); }
   }
   const sugg = !todo.length && can && !CF.pick && CF.sug.length ? `<div class="cfpick cfsug">${CF.sug.map(n => `<button class="cfp" data-act="cfchoose" data-p="${esc(n)}">${cfFace(n)}<span>${esc(n)}</span></button>`).join('')}</div>` : '';
   el.innerHTML = `<div class="cfgrille"></div><div class="cfin"><h2>Le confessionnal</h2>
     <p class="cfwhy">Ce que tu glisses ici deviendra une rumeur : tout le château votera pour deviner de qui il s'agit. Une anecdote drôle, une habitude inavouable, un exploit oublié… Plus c'est insolite, plus ce sera dur à trouver. Ton nom ne sortira jamais.</p>
     ${[...done].map(n => `<div class="cfcard done"><div class="cfwho">${cfFace(n)}<b>${esc(n)}</b><i>✓</i></div></div>`).join('')}${todo.map(card).join('')}
-    ${sugg}${CF.pick ? `<div class="cfpick">${left.map(n => `<button class="cfp" data-act="cfchoose" data-p="${esc(n)}">${cfFace(n)}<span>${esc(n)}</span></button>`).join('')}</div>` : (+d.free > CF.extra.filter(n => !done.has(n)).length && left.length ? `<button class="btn sec" data-act="cfmore">${sugg ? 'Quelqu\'un d\'autre' : 'Un autre ?'}</button>` : '')}
+    ${sugg}${CF.pick ? `<div class="cfpick">${left.map(n => `<button class="cfp" data-act="cfchoose" data-p="${esc(n)}">${cfFace(n)}<span>${esc(n)}</span></button>`).join('')}</div>` : (can ? `<button class="btn sec" data-act="cfmore">${sugg ? 'Quelqu\'un d\'autre' : 'Un autre ?'}</button>` : '')}
     <button class="btn" data-act="cfdone" ${off(CF.first && !done.size, 'Glisse d\'abord un billet')}>${CF.first ? 'Continuer' : 'Fermer'}</button></div>`;
 }
 
@@ -698,8 +700,6 @@ function paintAlerts() {
   if (st.ann && !bt && String(store.get('evp_ann')) !== String(st.ann.id)) h += `<div class="card alert">📣 <b>${esc(st.ann.t)}</b> <span class="mut">· ${ago(st.ann.at)}</span><p></p><button class="btn sm sec" data-act="annok" data-id="${esc(st.ann.id)}">Vu</button></div>`;
   const jail = pilOf(P(me));
   if (jail && !bt) h += `<div class="card" style="border-color:var(--ko)">⛓️ <b>Tu es au pilori</b> jusqu'à ${hm(jail.u)} : « ${esc(jail.r)} »${jail.f ? `. Amende : ${+jail.f} points` : ''}. Tout le château te voit dans la cour.</div>`;
-  const miss = TXT.filter(k => !((st.me.answers || {})[k] || '').trim()).length;
-  if (miss && !st.frozen && !bt) h += wide('data-act="answers"', `🆕 ${miss} nouvelle${miss > 1 ? 's' : ''} question${miss > 1 ? 's' : ''} pour toi`);
   if (st.bt && !bt) h += wide('data-act="tab" data-t="bt"', `🎵 Blind test en cours (${esc(st.bt.name)}) : viens jouer`);
   if (S.tab !== 'photo' && !bt && n.ph) h += wide('data-act="tab" data-t="photo"', `📸 ${n.ph} photo${n.ph > 1 ? 's' : ''} à confirmer`);
   if (S.tab !== 'defi' && !bt && n.du) h += wide('data-act="tab" data-t="defi"', `⚔️ ${n.du} défi${n.du > 1 ? 's' : ''} t'attend${n.du > 1 ? 'ent' : ''}`);
@@ -813,7 +813,7 @@ function zipStore(files) {
 }
 // Les secrets du château. Orion était le premier ; les autres récompensent ceux qui explorent : parcourir le ciel, zoomer, guetter, frapper aux fenêtres, danser.
 const EGG = { busy: {} }, EGGS = {
-  orion: { ic: '✨', t: 'Tu as trouvé Orion', again: '✨ Orion veille sur le château', d: 'La vraie est dehors, au-dessus du château. De nuit (20h à 4h), une photo de groupe prise sous les étoiles rapporte 5 points de plus à chacun : coche « sous Orion » en l\'envoyant.' },
+  orion: { ic: '✨', t: 'Tu as trouvé Orion', again: '✨ Orion veille sur le château', out: 'Trois étoiles alignées : sa ceinture. La vraie est dehors, au-dessus du château, et elle se voit de chez toi aussi par nuit claire.', d: 'La vraie est dehors, au-dessus du château. De nuit (20h à 4h), une photo de groupe prise sous les étoiles rapporte 5 points de plus à chacun : coche « sous Orion » en l\'envoyant.' },
   polaire: { ic: '🧭', t: 'Tu as trouvé l\'étoile Polaire', again: '🧭 La Polaire indique toujours le nord', d: 'Elle ne bouge pas : tout le ciel tourne autour d\'elle. Dehors, prolonge cinq fois le bord de la casserole de la Grande Ourse et tu tombes dessus.' },
   nebuleuse: { ic: '🌌', t: 'La grande nébuleuse d\'Orion', again: '🌌 La nébuleuse fabrique toujours ses étoiles', d: 'Une pouponnière d\'étoiles à environ 1 300 années-lumière, sous la ceinture. Elle se voit à l\'œil nu par nuit noire : une petite tache floue dans l\'épée d\'Orion.' },
   voeu: { ic: '🌠', t: 'Vœu enregistré', again: '🌠 Un seul vœu par personne, le château est strict', d: 'C\'était une Géminide : elles semblent partir des Gémeaux et leur maximum tombe autour du 13 décembre. Le château garde ton vœu pour lui.' },
@@ -924,8 +924,7 @@ function gzMine(st) {
   const me = st.me, n = todo(st), L = [], jail = pilOf(P(me.id));
   if (jail) L.push(gzPli(`Tu es au pilori jusqu'à ${h2m(jail.u)} : « ${esc(jail.r)} »${jail.f ? `. Amende : ${pts(jail.f)}` : ''}.`));
   if (me.admin && me.crier) L.push(gzPli(`${un(me.crier)} message${me.crier > 1 ? 's' : ''} à crier dans WhatsApp.`, gzBtn('data-act="tab" data-t="admin"', 'Ouvrir')));
-  const miss = TXT.filter(k => !((me.answers || {})[k] || '').trim()).length;
-  if (miss && !st.frozen) L.push(gzPli(`${un(miss, 1)} nouvelle${miss > 1 ? 's' : ''} question${miss > 1 ? 's' : ''} pour toi.`, gzBtn('data-act="answers"', 'Répondre')));
+  // Les trois questions libres en plus (talent caché, à 8 ans, ce que personne ne sait) ne sont plus réclamées : une seule à l'accueil, le confessionnal fait le reste. Elles restent dans la fiche, « Mes réponses ».
   if (n.ph) L.push(gzPli(`${un(n.ph, 1)} photo${n.ph > 1 ? 's' : ''} à confirmer.`, gzBtn('data-act="tab" data-t="photo"', 'Voir')));
   if (n.du) L.push(gzPli(`${un(n.du)} défi${n.du > 1 ? 's t\'attendent' : ' t\'attend'}.`, gzBtn('data-act="tab" data-t="defi"', 'Voir')));
   const m = me.mission;
@@ -1017,7 +1016,7 @@ function pontCard() {
 function villagePanel(st) {
   if (inWalls()) return '';
   const me = st.me, ch = me.champion ? P(me.champion) : null, pleb = isPlebe(), J = st.players;
-  const pick = `<div class="faces">${J.filter(p => p.id !== me.champion).map(p => face(p.id, '', 'champ')).join('')}</div>`;
+  const pick = `<p class="vgwhy">Chaque point que ton champion marque au château te rapporte un denier. Tes deniers se misent sur les paris, et la plus grosse bourse remporte le Prix du village.${ch ? ' Un seul changement possible.' : ''}</p><div class="faces">${J.filter(p => p.id !== me.champion).map(p => face(p.id, '', 'champ')).join('')}</div>`;
   return pontCard() + `<div class="card vg">${pleb ? `<h3>Ton champion</h3>${ch ? `<div class="row vgch">${face(ch.id, 'on', 'card')}<div><b>${pts(ch.s)}</b>${me.champ_left && !VG.pick ? '<br><button class="btn sm sec" data-act="champmore">Changer</button>' : ''}</div></div>${VG.pick ? pick : ''}` : pick}` : ''}
     <button class="btn sm sec" data-act="vgsheet">Le village (${(st.village || []).length})</button>${me.spells !== 'off' && me.spell_ok ? ' <button class="btn sm" data-act="spellopen">Jeter un sort</button>' : ''}</div>`;
 }
@@ -1798,6 +1797,10 @@ const ACT = {
   egg: async d => {
     const k = (d && d.e) || 'orion', E = EGGS[k]; if (!S.st || !S.token || !E) return;
     if (myEggs(S.st).includes(k)) return toast(E.again);
+    if (!inWalls()) {   // hors les murs, pas de points : on le félicite et on lui raconte le mystère, rien de plus
+      const seen = (store.get('evp_eggs_out') || '').split(',').filter(Boolean); if (seen.includes(k)) return toast(E.again);
+      store.set('evp_eggs_out', seen.concat(k).join(',')); await new Promise(z => setTimeout(z, E.wait || 0));
+      return modal(`<div style="font-size:4rem;line-height:1">${E.ic}</div><h2>Bravo, tu as percé un des mystères du château</h2><p style="max-width:420px;text-align:center"><b>${E.t.replace(/^Tu as trouvé /, '').replace(/^./, c => c.toUpperCase())}.</b> ${isPlebe() && E.out ? E.out : E.d}</p>`); }
     if (EGG.busy[k]) return; EGG.busy[k] = true;
     try {
       const r = await call('claim_egg', { p_egg: k }); await refresh(true).catch(() => {});
