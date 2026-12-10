@@ -179,10 +179,11 @@ try {
     const errs = [], db = makeDb(8), ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), p = await ctx.newPage();
     await ctx.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111112'); });
     await attach(p, db, { admin: true }, errs); await p.goto(URL0); await p.waitForSelector('#rules', { timeout: 20000 }).catch(() => {});
-    ok('règles : à la première entrée, six sceaux et un bouton qui attend', await p.locator('#rules .rule .rpli .rwax').count() === 6 && await p.locator('#rulesok:disabled').count() === 1 && await p.locator('#rules.hint').count() === 0);
-    await p.waitForTimeout(4300); ok('règles : sans geste pendant 4 secondes, une indication apparaît', await p.locator('#rules.hint').count() === 1 && /Touche un sceau/.test(await p.locator('.rhint').innerText()));
-    for (let i = 0; i < 6; i++) { await p.locator('#rules .rule:not(.open) .rpli').first().click(); await p.waitForTimeout(120); }
-    ok('règles : tous les sceaux rompus, on peut entrer', await p.locator('#rules .rule.open').count() === 6 && await p.locator('#rulesok:disabled').count() === 0);
+    ok('règles : à la première entrée, une seule lettre cachetée', await p.locator('#rules .env .seal2').count() === 1 && await p.locator('#rules.open').count() === 0 && await p.locator('#rules.hint').count() === 0);
+    await p.waitForTimeout(4300); ok('règles : sans geste pendant 4 secondes, une indication apparaît', await p.locator('#rules.hint').count() === 1 && /Touche le sceau/.test(await p.locator('.rhint').innerText()));
+    await p.click('#rules .env'); await p.waitForSelector('#rules.open', { timeout: 3000 }).catch(() => {}); await p.waitForTimeout(900);
+    const lt = await p.locator('.letter').innerText().catch(() => ''), fits = await p.evaluate(() => { const r = document.querySelector('.letter').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; });
+    ok('règles : le sceau rompu, la lettre se déplie, tient à l\'écran, une ligne par onglet, sans pilori ni secrets ni rumeur', await p.locator('.letter .rl').count() === 5 && await p.locator('.rnav span').count() === 5 && fits && !/pilori|secret|rumeur|écu/i.test(lt) && /corporation/.test(lt), 'tient : ' + fits);
     await p.click('#rulesok'); ok('règles : montrées une seule fois', await p.locator('#rules').count() === 0 && await p.evaluate(() => localStorage.getItem('evp_rules') === '1'));
     await p.click('#tabs button[data-t="admin"]'); await p.waitForSelector('#admroot textarea[id^="cri"]', { timeout: 8000 }).catch(() => {});
     ok('Crieur : ses messages sont écrits dans sa voix', /Oyez, oyez ! À table !/.test(await p.locator('textarea[id^="cri"]').first().inputValue().catch(() => '')) && /Gontran/.test(await p.locator('textarea[id^="cri"]').first().inputValue().catch(() => '')));

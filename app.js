@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '45';
+const V = '46';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -696,7 +696,7 @@ function paintTv() {
   let fz = st.frozen ? 'Les scores sont figés.' : '';
   if (!st.frozen && st.freeze_at) { const d = ts(st.freeze_at); if (!isNaN(d)) fz = `Scores figés ${d.toLocaleDateString('fr-FR', { weekday: 'long' })} à ${hm(d)}.`; }
   L.innerHTML = `<h1>EVP</h1><p class="hook">${esc(HOOK)}</p>${hs.map((h, k) => `<div class="tvh" style="--hc:${h.c}"><i>${k + 1}</i><span>${h.e} ${esc(h.n)}</span><b>${h.tot}</b></div>`).join('')}
-    <p class="mut">${esc(fz)}</p><div class="tvqr"><img src="qr-accueil.svg" alt=""><span>Pour jouer, vise ce code<br><b>${esc(gameLink().replace(/^https?:\/\//, '').replace(/\/$/, ''))}</b></span></div>`;
+    <p class="mut">${esc(fz)}</p><div class="tvqr"><img src="qr-accueil.svg" alt=""><span class="tvs">${esc(gameLink().replace(/^https?:\/\//, '').replace(/\/$/, ''))}</span></div>`;
   R2.innerHTML = `<h3>👑 La cour</h3>${st.players.slice(0, 8).map((p, i) => `<div class="rank" style="--hc:${HOUSES[p.h].c}"><i>${i + 1}</i>${img(p.id)}<span>${esc(p.p)} ${HOUSES[p.h].e}${pilOf(p) ? ' ⛓️' : ''}</span><b>${+p.s}</b></div>`).join('')}
     ${gazette(st, { tv: true })}`;
 }
@@ -971,18 +971,18 @@ function playerCard(id) {
 function rulesShow(force) {
   if (!S.st || (!force && store.get('evp_rules'))) return; if ($('#rules')) return;
   let fz = 'dimanche'; if (S.st.freeze_at) { const d = ts(S.st.freeze_at); if (!isNaN(d)) fz = `${d.toLocaleDateString('fr-FR', { weekday: 'long' })} à ${h2m(d)}`; }
-  const R = [['Ta corporation', `Tu fais partie d'une corporation. Chaque point que tu gagnes compte pour elle. La meilleure, ${fz}, hérite du château.`],
-    ['Gagner des points', 'Presque tout rapporte : les photos, les défis, le quiz, les secrets du château. Les onglets du bas te disent où aller.'],
-    ['Les photos', 'Pose avec d\'autres invités. Plus vous êtes nombreux, et nouveaux les uns pour les autres, plus ça rapporte.'],
-    ['Les défis', 'Défie qui tu veux, à ce que tu veux. Chacun mise quelques points, le gagnant rafle tout.'],
-    ['Les devinettes', 'Au quiz et quand une rumeur court, devine de qui on parle. Juste, tu gagnes. Faux, tu perds un peu.'],
-    ['Le reste', 'Le château cache des choses, et ne dira pas où. Les coups bas sont permis. Le pilori aussi.']];
-  const el = document.createElement('div'); el.id = 'rules'; el.className = 'gz open';
-  el.innerHTML = `<div class="gzin"><header class="gzh"><h2>Les règles du château</h2><p>six plis cachetés</p></header><p class="rhint">Touche un sceau pour le rompre</p>
-    ${R.map((r, i) => `<div class="rule" data-i="${i}"><button class="rpli" data-act="rule" aria-label="Rompre le sceau ${ROM[i] || i + 1}"><span class="rwax"><i></i><b>${['I', 'II', 'III', 'IV', 'V', 'VI'][i]}</b></span></button><div class="rtxt"><span class="rub">${r[0]}</span><p>${nb(r[1])}</p></div></div>`).join('')}
-    <button class="gzb" data-act="rulesok" id="rulesok" disabled>Entrer dans la cour</button></div>`;
+  const R = [['🏰', 'Cour', 'Le classement, la gazette et les nouvelles du château.'], ['📸', 'Photo', 'Pose avec d\'autres invités. Plus vous êtes nombreux, et nouveaux les uns pour les autres, plus ça rapporte.'],
+    ['❓', 'Quiz', 'Devine qui a répondu quoi. Juste, tu gagnes. Faux, tu perds un peu.'], ['⚔️', 'Défi', 'Défie qui tu veux, à ce que tu veux. Le gagnant rafle la mise.'], ['🖼️', 'Galerie', 'Toutes les photos du week-end. Vote pour ta préférée.']];
+  const el = document.createElement('div'); el.id = 'rules';
+  // Une seule lettre cachetée. Le sceau rompu, le rabat se lève et la lettre se déplie : la règle du jeu, puis une ligne par onglet, avec la barre du bas en légende.
+  el.innerHTML = `<p class="rhint">Touche le sceau pour le rompre</p>
+    <button class="env" data-act="rule" aria-label="Rompre le sceau"><span class="envf"></span><span class="seal2"><i class="h1"><b>EVP</b></i><i class="h2"><b>EVP</b></i></span></button>
+    <div class="letter"><h2>Les règles du château</h2><p class="lead">${nb(`Tu fais partie d'une corporation. Chaque point que tu gagnes compte pour elle. La meilleure, ${fz}, hérite du château.`)}</p>
+      ${R.map(r => `<div class="rl"><span class="ric">${r[0]}</span><div><b>${r[1]}</b><p>${nb(r[2])}</p></div></div>`).join('')}
+      <div class="rnav">${R.map(r => `<span><b>${r[0]}</b>${r[1]}</span>`).join('')}</div><p class="rleg">les onglets, en bas de ton écran</p>
+      <button class="gzb" data-act="rulesok" id="rulesok">Entrer dans la cour</button></div>`;
   document.body.appendChild(el);
-  setTimeout(() => { if (el.isConnected && !el.querySelector('.rule.open')) el.classList.add('hint'); }, 4000);   // rien ne s'est passé : on dit quoi faire
+  setTimeout(() => { if (el.isConnected && !el.classList.contains('open')) el.classList.add('hint'); }, 4000);   // rien ne s'est passé : on dit quoi faire
 }
 function closeModal() { document.querySelectorAll('.modal').forEach(m => { const b = m.querySelector(':scope > button.btn.sec'); if (b) b.click(); else m.remove(); }); }
 const MODAL_X = `<button class="btn sec" style="max-width:240px;flex:0 0 auto">Fermer</button>`;
@@ -1578,7 +1578,7 @@ const ACT = {
     if (cour && cour.tomato) cour.tomato(d.id); const m = document.querySelector('.modal'); if (m) m.classList.add('peek');
     try { const r = await call('tomato', { p_player: d.id }); const e = $('#tomn'); if (e && r.tom) e.textContent = `${+r.tom} tomate${r.tom > 1 ? 's' : ''} reçue${r.tom > 1 ? 's' : ''}`; } catch (e) { toast(e.message); }
   },
-  rule: (d, el) => { const r = el.closest('.rule'); if (r) { r.classList.add('open'); const R0 = $('#rules'); if (R0) R0.classList.remove('hint'); if (navigator.vibrate) navigator.vibrate(15); } if (!document.querySelector('#rules .rule:not(.open)')) { const b = $('#rulesok'); if (b) b.disabled = false; } },
+  rule: () => { const R0 = $('#rules'); if (!R0 || R0.classList.contains('crack')) return; R0.classList.remove('hint'); R0.classList.add('crack'); if (navigator.vibrate) navigator.vibrate([12, 30, 25]); setTimeout(() => R0.classList.add('open'), 520); },
   rules: () => { document.querySelectorAll('.modal').forEach(m => m.remove()); rulesShow(true); },
   rulesok: () => { store.set('evp_rules', '1'); const r = $('#rules'); if (r) r.remove(); },
   gzroll: () => { GZ.user = true; gzSet(!GZ.open); },
