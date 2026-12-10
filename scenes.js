@@ -1342,6 +1342,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
       else if (raf) cancelAnimationFrame(raf);
     },
     isLost: () => lost,
+    snap() { renderer.render(scene, cam); return canvas; },   // pour l'affiche : à dessiner ailleurs tout de suite, avant que l'image ne soit rendue à l'écran
     dispose() { active = false; if (raf) cancelAnimationFrame(raf); ro.disconnect(); renderer.dispose(); },
   };
 }

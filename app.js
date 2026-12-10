@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '70';
+const V = '71';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -781,7 +781,7 @@ function stopDisco() { if (!DISCO.on) return; DISCO.on = false; clearTimeout(DIS
 async function mountCour() {
   if (cour && cour.isLost()) { cour.dispose(); if (courCanvas) courCanvas.remove(); cour = null; courCanvas = null; }
   if (!cour && !courBusy) {
-    const slot0 = $('#courSlot');
+    const slot0 = $('#cerCour') || $('#courSlot');
     if (lowData() && !S.want3d) { if (slot0 && !$('#want3d')) slot0.insertAdjacentHTML('beforeend', `<div class="pad" id="want3d"><button class="btn sec" data-act="want3d">🏰 Afficher la cour en 3D (réseau lent détecté)</button></div>`); return; }
     courBusy = true;
     await idle(1500);   // d'abord le classement et les cartes, ensuite la 3D
@@ -789,11 +789,11 @@ async function mountCour() {
     if (m) { const cv = document.createElement('canvas'); cv.id = 'cour'; const c = m.createCour(cv, HOUSES, id => String(id).startsWith('foule-') ? toast('Pantin de répétition : il n\'existe que sur ce téléphone') : playerCard(id), k => ACT.egg({ e: k || 'orion' })); if (c) { cour = c; courCanvas = cv; } }
     courBusy = false;
   }
-  const slot = $('#courSlot');
+  const slot = $('#cerCour') || $('#courSlot');   // la dernière carte de la cérémonie emprunte la cour
   if (!cour || !S.st) return;
   if (slot && courCanvas.parentNode !== slot) slot.appendChild(courCanvas);
   if (FOULE.n && slot && !$('#foule')) slot.insertAdjacentHTML('beforeend', '<div id="foule" style="position:absolute;left:8px;top:8px;z-index:2;max-width:64%;font:12px/1.35 system-ui,sans-serif;background:rgba(8,12,24,.8);color:#fff;padding:5px 9px;border-radius:9px;pointer-events:none">Répétition : mesure en cours…</div>');
-  cour.update(crowd(onCourt(S.st.players)), pics(), S.st.me.id, S.st.hb, { egg: !!S.st.me.egg, eggs: S.st.me.eggs || [] }); if (cour.village) cour.village(hamlet(S.st)); cour.setActive(S.tab === 'cour' && !!slot && !document.hidden);
+  cour.update(crowd(onCourt(S.st.players)), pics(), S.st.me.id, S.st.hb, { egg: !!S.st.me.egg, eggs: S.st.me.eggs || [] }); if (cour.village) cour.village(hamlet(S.st)); cour.setActive(!!slot && (S.tab === 'cour' || slot.id === 'cerCour') && !document.hidden);
 }
 const houseTotals = st => HOUSES.map((h, i) => { const l = st.players.filter(p => p.h === i), avg = l.length ? Math.round(l.reduce((a, p) => a + p.s, 0) / l.length) : 0, b = (st.hb && +st.hb[i]) || 0; return { ...h, cnt: l.length, avg, b, tot: avg + b }; });
 const ts = x => new Date(typeof x === 'string' ? x.replace(/(\.\d{3})\d+/, '$1') : x);   // le château envoie 6 décimales de secondes, certains navigateurs n'en lisent que 3
@@ -2016,7 +2016,7 @@ const ACT = {
   betvoid: async d => { if (!confirm('Annuler ce pari et rendre les mises ?')) return; const r = await act('bet', { p_action: 'void', p_arg: { bet: +d.b } }, 'Pari annulé, mises rendues'); if (r && S.tab === 'admin' && !S.tv) viewAdmin(); },
   cerstart: () => { if (CE && !CE.frozen && !confirm('Les scores ne sont pas encore figés. Lancer quand même ? Tout le monde verra la cérémonie sur son téléphone.')) return; return ACT.cerset({ s: 1 }); },
   cerset: async d => { try { CE = await call('ceremony', { p_action: 'set', p_arg: { step: +d.s } }); await refresh(true).catch(() => {}); if (S.tab === 'admin' && !S.tv) viewAdmin(); } catch (e) { toast(e.message); } },
-  cerhide: () => { CER.hidden = true; const el = $('#cer'); if (el) el.remove(); if ($('#top') && S.st) paintAlerts(); },
+  cerhide: () => { CER.hidden = true; cerCourOut(); const el = $('#cer'); if (el) el.remove(); if ($('#top') && S.st) paintAlerts(); },
   cershow: () => { CER.hidden = false; cerPaint(); if ($('#top') && S.st) paintAlerts(); },
   full: async d => { try { const r = await call('photo_full', { p_photo: d.id }, 45000); const s = okImg(r && r.img); if (s) modal(`<img class="full" src="${s}" alt="">`); } catch (e) { toast(e.message); } },
   gamore: () => viewGalerie(true),
@@ -2188,10 +2188,10 @@ async function claimQr() {
 
 // ----------------------------------------------------------------- cérémonie
 // L'admin dévoile une carte à la fois ; elle s'affiche en grand sur tous les téléphones et sur le grand écran.
-const CER = { step: 0, hidden: false };
+const CER = { step: 0, hidden: false, disco: false };
 function cerSync() {
   const c = S.st && S.st.cer, el = $('#cer');
-  if (!c || !c.card) { CER.step = 0; CER.hidden = false; if (el) el.remove(); return; }
+  if (!c || !c.card) { CER.step = 0; CER.hidden = false; cerCourOut(); if (el) el.remove(); return; }
   if (c.step === CER.step && (el || CER.hidden)) return;
   CER.step = c.step; CER.hidden = false; cerPaint();
 }
@@ -2209,14 +2209,40 @@ function cerPaint() {
   } else if (k.t === 'podium') {
     const p = P(k.id), first = k.rank === 1; hc = HOUSES[p.h].c; conf = first;
     h = `<p class="mut">${first ? 'La vie pro de David est enterrée. Le château revient à' : ord(k.rank) + ' du classement'}</p><div class="em">${first ? '👑' : k.rank === 2 ? '🥈' : '🥉'}</div><div class="cfaces">${fc(k.id, true)}</div>${first ? '<h1>L\'héritier du château</h1>' : ''}<p class="val">${+k.s} points</p>${+k.eq ? `<p class="mut">Ex æquo aux points avec ${+k.eq} autre${k.eq > 1 ? 's' : ''} joueur${k.eq > 1 ? 's' : ''}</p>` : ''}`;
-  } else h = `<div class="em">🥂</div><h1>Merci d'avoir joué</h1><p>La galerie et le classement restent ouverts : ils sont à vous.</p>`;
+  } else { conf = true; h = `<h1 class="cptitle">EVP</h1><p class="cpsub">Château de Tharoiseau · 11 au 13 décembre 2026</p><div id="cerCour"></div><p><button class="btn sm" data-act="cersave">Garder l'affiche</button></p>`; }
   let cf = ''; if (conf) for (let i = 0; i < 70; i++) cf += `<i class="conf" style="left:${Math.random() * 100}%;background:${[hc, '#e7c36a', '#fff'][i % 3]};animation-duration:${2 + Math.random() * 3}s;animation-delay:${Math.random() * 1.5}s"></i>`;
-  el.style.setProperty('--hc', hc);
+  el.style.setProperty('--hc', hc); cerCourOut();
   el.innerHTML = `${cf}<div class="cbody">${h}</div><div class="cnav"><span class="mut">${+c.step} / ${+c.n}</span>${adm ? `<button class="btn sm sec" data-act="cerset" data-s="${Math.max(1, c.step - 1)}">◀</button><button class="btn sm" data-act="cerset" data-s="${Math.min(c.n, c.step + 1)}" ${c.step >= c.n ? 'disabled' : ''}>Suivant ▶</button><button class="btn sm sec" data-act="cerset" data-s="0">Terminer</button>` : ''}<button class="btn sm sec" data-act="cerhide">Revenir au jeu</button></div>`;
+  if (k.t === 'end') cerPoster().catch(() => {});
   if (k.t === 'photo' && k.pid) {   // la vignette d'abord, puis la photo en grand dès qu'elle arrive (grand écran)
     const step = c.step; call('photo_full', { p_photo: k.pid }).then(r => { const im = $('#cer .cphoto'); if (im && CER.step === step && r && okImg(r.img)) im.src = r.img; }).catch(() => {});
   }
 }
+
+// L'affiche du week-end, dernière carte de la cérémonie : la vraie cour 3D (pantins, selfies, objets, montures, village), en fête, sous le titre.
+// « Garder l'affiche » en fait une image : le ciel de la cour, la cour telle qu'elle est à l'instant, le titre par-dessus.
+const cerCourOut = () => { if (courCanvas && courCanvas.closest('#cer')) { courCanvas.remove(); if (cour && CER.disco && !DISCO.on) cour.setDisco(false); CER.disco = false; setTimeout(() => mountCour().catch(() => {}), 0); } };
+async function cerPoster() {
+  S.want3d = true; await mountCour().catch(() => {});
+  const slot = $('#cerCour'); if (!slot) return;
+  if (!cour) { slot.outerHTML = `<div class="cfaces">${S.st.players.map(p => `<div class="cface" style="--hc:${(HOUSES[p.h] || VILLAGE).c}">${img(p.id)}<b>${esc(p.p)}</b></div>`).join('')}</div>`; const b = $('#cer [data-act="cersave"]'); if (b) b.remove(); return; }
+  if (!DISCO.on) { cour.lookUp(false); cour.setDisco(true); CER.disco = true; }
+}
+ACT.cersave = async () => {
+  const src = $('#cer #cour'); if (!src || !cour || !cour.snap) return;
+  try {
+    const W = src.width, H = src.height, cv = document.createElement('canvas'), g = cv.getContext('2d'); cv.width = W; cv.height = H;
+    const bg = g.createLinearGradient(0, 0, 0, H); [[0, '#05030f'], [.6, '#1a0b33'], [1, '#0b0716']].forEach(([o, c]) => bg.addColorStop(o, c)); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    g.drawImage(cour.snap(), 0, 0, W, H);   // l'image doit être prise dans le même geste que le rendu
+    const top = g.createLinearGradient(0, 0, 0, H * .3); top.addColorStop(0, 'rgba(5,3,15,.85)'); top.addColorStop(1, 'rgba(5,3,15,0)'); g.fillStyle = top; g.fillRect(0, 0, W, H * .3);
+    const u = Math.min(W, H * 1.4) / 100; g.textAlign = 'center'; g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = u * 2;
+    g.fillStyle = '#e7c36a'; g.font = `800 ${u * 13}px Fraunces, Georgia, serif`; g.fillText('EVP', W / 2, u * 14);
+    g.fillStyle = '#f3ecdc'; g.font = `600 ${u * 3.6}px Fraunces, Georgia, serif`; g.fillText('Château de Tharoiseau · 11 au 13 décembre 2026', W / 2, u * 19.5);
+    const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', .92)), f = new File([blob], 'EVP-affiche.jpg', { type: 'image/jpeg' });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) return void await navigator.share({ files: [f] }).catch(() => {});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  } catch (e) { toast('Impossible d\'enregistrer l\'affiche sur ce téléphone'); }
+};
 
 // Console de debug (voir en-tête du fichier)
 function debugPanel() {
