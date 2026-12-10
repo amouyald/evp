@@ -9,6 +9,7 @@ const G = 12, W_SPIN = 3.2;                      // pesanteur et vitesse du glob
 const PAL = [0xa51f30, 0xe0ac32, 0x24497a, 0xf1e7d2];
 const PW = 0.66, PH = 0.7;                       // un quart du billet
 const FOLD = Math.PI * 0.985;
+const READ_Z = -2.78;                             // distance de lecture : le billet ouvert couvre 89 % de la largeur du dessin et 94 % de sa hauteur
 const GUT = z => -1.22 - 0.12 * ((z + 0.12) / 1.14) - 0.035;   // hauteur du centre d'une boule posée dans la rigole
 const REST = new THREE.Vector3(0, GUT(1.02), 1.02);
 const ease = u => u * u * (3 - 2 * u), eout = u => 1 - (1 - u) * (1 - u), ein = u => u * u, sat = u => Math.min(1, Math.max(0, u));
@@ -64,20 +65,20 @@ function drawSheet(c, slip) {
   for (const s of [-1, 1]) { g.beginPath(); g.moveTo(W / 2 + s * tw, 114); g.lineTo(W / 2 + s * (W * 0.40), 114); g.stroke(); g.beginPath(); g.arc(W / 2 + s * (tw + 2), 114, 4, 0, 6.3); g.fillStyle = '#7a1c29'; g.fill(); }
   const wrap = (txt, px, fam, st, maxW) => { g.font = F(px, fam, st); const out = []; let line = ''; for (const w of String(txt).trim().split(/ +/)) { const t = line ? line + ' ' + w : w; if (g.measureText(t).width > maxW && line) { out.push(line); line = w; } else line = t; } if (line) out.push(line); return out; };
   const maxW = W * 0.78, ans = slip.a ? `«\u00a0${slip.a}\u00a0»` : '';
-  let qp = ans ? 64 : 80, ap = 96, ql, al, total;
+  let qp = ans ? 60 : 74, ap = 88, ql, al, total;
   for (let k = 0; k < 14; k++) {   // on réduit le corps jusqu'à ce que tout tienne
     ql = wrap(slip.t || '', qp, SER, 'italic 600', maxW); al = ans ? wrap(ans, ap, SER, 'italic 600', maxW) : [];
-    total = ql.length * qp * 1.18 + (al.length ? 44 + al.length * ap * 1.12 : 0); if (total <= H * 0.56) break; qp *= 0.92; ap *= 0.92;
+    total = ql.length * qp * 1.18 + (al.length ? 44 + al.length * ap * 1.12 : 0); if (total <= H * 0.36) break; qp *= 0.92; ap *= 0.92;
   }
-  let y = H * 0.49 - total / 2 + qp * 0.59;
+  let y = H * 0.355 - total / 2 + qp * 0.59;   // le bas du billet reste libre : les quatre visages s'y posent (app.js, .qzvote)
   g.fillStyle = ink; g.font = F(qp, SER, 'italic 600'); for (const l of ql) { g.fillText(l, W / 2, y); y += qp * 1.18; }
   if (al.length) { y += 44 - qp * 0.59 + ap * 0.56; g.fillStyle = '#8f2331'; g.font = F(ap, SER, 'italic 600'); for (const l of al) { g.fillText(l, W / 2, y); y += ap * 1.12; } }
   // le cachet de cire
-  const sx = W / 2, sy = H - 118, sr = 52; g.save(); g.shadowColor = 'rgba(40,10,5,.45)'; g.shadowBlur = 12; g.shadowOffsetY = 5;
+  const sx = W / 2, sy = H - 80, sr = 32; g.save(); g.shadowColor = 'rgba(40,10,5,.45)'; g.shadowBlur = 12; g.shadowOffsetY = 5;
   g.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * 6.2832, rr = sr * (1 + 0.07 * Math.sin(a * 5 + 1) + 0.04 * Math.sin(a * 9)); g[i ? 'lineTo' : 'moveTo'](sx + Math.cos(a) * rr, sy + Math.sin(a) * rr); }
   const wx = g.createRadialGradient(sx - 16, sy - 18, 4, sx, sy, sr * 1.1); wx.addColorStop(0, '#c8404f'); wx.addColorStop(0.6, '#8f2331'); wx.addColorStop(1, '#5c121c'); g.fillStyle = wx; g.fill(); g.restore();
-  g.strokeStyle = 'rgba(60,10,16,.55)'; g.lineWidth = 3; g.beginPath(); g.arc(sx, sy, sr * 0.72, 0, 6.3); g.stroke();
-  g.fillStyle = 'rgba(60,10,16,.7)'; g.font = F(30, TIT, '700'); g.fillText('EVP', sx, sy + 2); g.fillStyle = 'rgba(255,190,190,.25)'; g.fillText('EVP', sx - 1, sy);
+  g.strokeStyle = 'rgba(60,10,16,.55)'; g.lineWidth = 2; g.beginPath(); g.arc(sx, sy, sr * 0.72, 0, 6.3); g.stroke();
+  g.fillStyle = 'rgba(60,10,16,.7)'; g.font = F(18, TIT, '700'); g.fillText('EVP', sx, sy + 2); g.fillStyle = 'rgba(255,190,190,.25)'; g.fillText('EVP', sx - 1, sy);
 }
 
 // Le voile prend exactement la couleur de la page : là où le dessin est transparent, il ne se voit pas, et la machine s'efface dans le fond.
@@ -306,13 +307,13 @@ export function createBoulier() {
       if (u >= 1) { q0.copy(paper.quaternion); v2.copy(paper.position); go('unfold'); }
     } else if (phase === 'unfold') {
       const u = sat(pt / 0.95), e = ease(seg(u, 0, 0.6));
-      camPt(0, 0.0, -3.0, v1); paper.position.lerpVectors(v2, v1, e); paper.position.y += Math.sin(e * Math.PI) * 0.1;
+      camPt(0, 0.0, READ_Z, v1); paper.position.lerpVectors(v2, v1, e); paper.position.y += Math.sin(e * Math.PI) * 0.1;
       qR.copy(cam.quaternion); paper.quaternion.slerpQuaternions(q0, qR, e); paper.scale.setScalar(0.2 + 0.8 * e);
       const b = seg(u, 0.22, 0.66), s = seg(u, 0.52, 1), over = x => x < 0.8 ? ease(x / 0.8) * 1.035 : 1.035 - 0.035 * ease((x - 0.8) / 0.2);
       setFold(Math.max(0.02, 1 - over(b)) , Math.max(0.03, 1 - over(s)));
       camPt(0, -1.25, -3.15, v1); hero.position.lerpVectors(p0, v1, ein(seg(u, 0.05, 0.6))); if (u > 0.6) hero.visible = false;
       if (u >= 1) { setFold(0.02, 0.03); go('hold'); }
-    } else if (phase === 'hold') { if (pt >= 0.85) { go('done'); done(); }
+    } else if (phase === 'hold') { if (pt >= 0.12) { go('done'); done(); }
     } else if (phase === 'idle' && Math.abs(w) > 0.02) { ang += w * dt; w *= Math.exp(-dt * 1.3); lively = Math.abs(w) > 1; }
     globe.rotation.x = ang;
     const n = Math.max(1, Math.min(6, Math.round(dt * 180))); for (let i = 0; i < n; i++) step(dt / n, w, lively);
@@ -348,8 +349,16 @@ export function createBoulier() {
   return {
     el: canvas,
     get phase() { return phase; },
-    // Pose le globe dans la page. Après un tirage, il revient au repos, la boule tirée retombe dans le globe.
-    mount(h) { if (phase === 'done' && !pending) reset(); if (canvas.parentNode !== h) h.appendChild(canvas); host = h; resize(); quiet = 0; wake(); return host; },
+    // Pose le dessin dans la page.
+    mount(h) { if (canvas.parentNode !== h) h.appendChild(canvas); host = h; resize(); quiet = 0; wake(); return host; },
+    // Retour au repos après un tirage : le billet disparaît, la boule tirée retombe dans le globe.
+    rest() { if (phase === 'done' && !pending) { reset(); quiet = 0; wake(); } },
+    // Pose d'emblée le billet ouvert, sans tirage (question déjà tirée qui attend sa réponse, ou tirage interrompu).
+    show(slip) {
+      const p = pending; pending = null; if (p) p.ok(); reset(); drawSheet(sheetC, slip || { t: '' }); tSheet.needsUpdate = true; cam.updateMatrixWorld(true);
+      camPt(0, 0, READ_Z, paper.position); paper.quaternion.copy(cam.quaternion); paper.scale.setScalar(1); setFold(0.02, 0.03); paper.visible = veil.visible = true; veil.material.opacity = 0.82;
+      go('done'); quiet = 0; wake();
+    },
     spin() { if (phase !== 'idle' && phase !== 'done') return; reset(); spinT = 0; go('spin'); wake(); },
     // Arrête le globe, sort une boule et déplie le billet. Rend la main quand le billet a pu être lu.
     reveal(slip) { return new Promise(ok => { drawSheet(sheetC, slip || { t: '' }); tSheet.needsUpdate = true; pending = { slip: slip || { t: '' }, ok }; if (phase === 'idle' || phase === 'done') { reset(); go('spin'); } wake(); }); },

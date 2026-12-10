@@ -125,10 +125,12 @@ try {
     await p.waitForTimeout(400); await tab('cour'); await tab('photo'); await p.waitForTimeout(400);
     ok('photo : la vignette n\'est demandée qu\'une fois', db.photoThumbCalls === 1, db.photoThumbCalls + ' appels');
     await tab('quiz'); await p.waitForSelector('#boulier canvas', { timeout: 8000 }).catch(() => {});
-    ok('quiz : la bourse (2 écus sur 3) et le boulier en 3D, aucune question tirée d\'office', await p.locator('#boulier canvas').count() === 1 && await p.locator('.ecus i.on').count() === 2 && await p.locator('.ecus i').count() === 3 && await p.locator('#view .face.big').count() === 0 && !db.calls.quiz_next, String(db.calls.quiz_next || 0) + ' appel');
-    const tq = Date.now(); await p.click('[data-act="qzdraw"]'); await p.waitForSelector('#view .face.big', { timeout: 14000 }).catch(() => {}); const spun = Date.now() - tq;
+    ok('quiz : la bourse (2 écus sur 3) et le boulier en 3D, aucune question tirée d\'office', await p.locator('#boulier canvas').count() === 1 && await p.locator('.ecus i.on').count() === 2 && await p.locator('.ecus i').count() === 3 && await p.locator('#view .qzvote .face').count() === 0 && !db.calls.quiz_next, String(db.calls.quiz_next || 0) + ' appel');
+    const tq = Date.now(); await p.click('[data-act="qzdraw"]'); await p.waitForSelector('#view .qzvote .face', { timeout: 14000 }).catch(() => {}); const spun = Date.now() - tq;
     ok('quiz : le globe tourne, une boule sort, le billet se déplie, puis la question arrive', spun > 4500 && spun < 10000, spun + ' ms');
-    ok('quiz : une question et quatre têtes', await p.locator('#view .face.big').count() === 4);
+    ok('quiz : le billet reste à l\'écran, quatre têtes posées dessus', await p.locator('#view .qzvote .face').count() === 4 && await p.locator('#boulier canvas').count() === 1 && await p.locator('#view .card .faces').count() === 0);
+    await p.click('#view .qzvote .face >> nth=0'); await p.waitForSelector('[data-act="qznext"]', { timeout: 5000 }).catch(() => {});
+    ok('quiz : on vote sur le billet, le verdict s\'affiche dessous et le billet ne bouge pas', await p.locator('#view .qzvote .face.good').count() === 1 && await p.locator('#boulier canvas').count() === 1 && await p.locator('.qzres').count() === 1);
     await tab('defi');
     ok('défi : l\'invitation reçue et le formulaire', /te lance un défi/.test(await p.locator('#alerts').innerText()) && await p.locator('[data-act="dfsend"]').count() === 1);
     await tab('galerie'); await p.waitForSelector('#view figure', { timeout: 5000 }).catch(() => {});
