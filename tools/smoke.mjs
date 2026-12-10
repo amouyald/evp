@@ -116,7 +116,10 @@ try {
     await tab('galerie'); await p.waitForSelector('#view figure', { timeout: 5000 }).catch(() => {});
     ok('galerie : les photos validées', await p.locator('#view figure').count() === 3);
     await tab('admin'); await p.waitForSelector('#admroot', { timeout: 8000 }).catch(() => {});
-    ok('admin : la page se charge avec la liste des joueurs', (await p.locator('#admroot').innerText().catch(() => '')).includes(`Joueurs (${N})`));
+    ok('admin : cinq sous-onglets, « En direct » ouvert d\'abord', await p.locator('.admnav button').count() === 5 && await p.locator('.admnav button.on').innerText().then(t => /En direct/.test(t)) && await p.locator('#hpreason').count() === 1 && await p.locator('#asks').count() === 0);
+    const seen = []; for (const k of ['gossip', 'setup', 'players', 'final']) { await p.click(`.admnav [data-s="${k}"]`); seen.push((await p.locator('#admroot h3').allInnerTexts()).join(' | ')); }
+    ok('admin : chaque sous-onglet a ses cartes (récolte, liens, joueurs, cérémonie)', /Récolte/.test(seen[0]) && /Liens personnels/.test(seen[1]) && /Parchemins/.test(seen[1]) && seen[2].includes(`Joueurs (${N})`) && /Santé/.test(seen[2]) && /Cérémonie/.test(seen[3]), seen.map(x => x.split(' | ').length).join(' + ') + ' cartes');
+    await p.click('.admnav [data-s="players"]'); ok('admin : la page se charge avec la liste des joueurs', (await p.locator('#admroot').innerText().catch(() => '')).includes(`Joueurs (${N})`));
 
     // Blind test, pendant un morceau : le champ de réponse doit être là tout de suite, et le compte à rebours doit descendre.
     await tab('bt'); await p.waitForSelector('#btin', { timeout: 8000 }).catch(() => {});
@@ -156,10 +159,20 @@ try {
     for (let i = 0; i < 6; i++) await p.locator('#rules .rule:not(.open) .wax').first().click();
     ok('règles : tous les sceaux rompus, on peut entrer', await p.locator('#rules .rule.open').count() === 6 && await p.locator('#rulesok:disabled').count() === 0);
     await p.click('#rulesok'); ok('règles : montrées une seule fois', await p.locator('#rules').count() === 0 && await p.evaluate(() => localStorage.getItem('evp_rules') === '1'));
-    await p.click('#tabs button[data-t="admin"]'); await p.waitForSelector('#gossip', { timeout: 8000 }).catch(() => {});
+    await p.click('#tabs button[data-t="admin"]'); await p.waitForSelector('#admroot textarea[id^="cri"]', { timeout: 8000 }).catch(() => {});
     ok('Crieur : ses messages sont écrits dans sa voix', /Oyez, oyez ! À table !/.test(await p.locator('textarea[id^="cri"]').first().inputValue().catch(() => '')) && /Gontran/.test(await p.locator('textarea[id^="cri"]').first().inputValue().catch(() => '')));
+    await p.click('.admnav [data-s="gossip"]'); await p.waitForSelector('#gossip', { timeout: 8000 }).catch(() => {});
+    ok('récolte : un bloc par personne interrogée, une ligne par invité, le compte par état', await p.locator('#asks .askg').count() === 2 && await p.locator('#asks .askt tr').count() === 3 && /À envoyer 1 · En attente 1 · Reçues 1/.test(await p.locator('#asks').innerText()));
+    const wa = await p.evaluate(() => { let u = ''; const o = window.open; window.open = x => { u = x; return null; }; document.querySelector('[data-act="askwa"]').click(); window.open = o; return u; }); await p.waitForTimeout(500);
+    ok('récolte : le lien WhatsApp vise son numéro, avec le message à son prénom et sur le bon invité', wa.startsWith('https://wa.me/33612345678?text=') && decodeURIComponent(wa).includes('Hello Tante') && decodeURIComponent(wa).includes(db.players[2].p) && !decodeURIComponent(wa).includes(db.players[3].p) && (db.adm || []).some(a => a.p_action === 'ask_sent' && a.p_arg.informant === 'Tante Zoé'), decodeURIComponent(wa).slice(0, 90));
+    await p.fill('#ans2', 'a déjà chanté dans le métro.'); await p.click('[data-act="askkeep"][data-id="2"]'); await p.waitForTimeout(500);
+    ok('récolte : la réponse collée est gardée comme indiscrétion', (db.adm || []).some(a => a.p_action === 'ask_keep' && a.p_arg.id === 2 && /métro/.test(a.p_arg.txt)));
+    await p.selectOption('#askwho', { index: 3 }); await p.locator('.chip.pick').nth(0).click(); await p.locator('.chip.pick').nth(1).click(); await p.click('[data-act="askadd"]'); await p.waitForTimeout(500);
+    const add = (db.adm || []).find(a => a.p_action === 'ask_add');
+    ok('récolte : interroger un invité sur deux autres, il est noté comme invité (donc écarté du quiz sur ses réponses)', !!add && add.p_arg.guest === db.players[2].p && add.p_arg.informant === db.players[2].p && add.p_arg.subjects.length === 2, JSON.stringify(add && add.p_arg));
     await p.selectOption('#goswho', { index: 2 }); await p.fill('#gostxt', 'a déjà raté un train pour finir un dessert.'); await p.fill('#gossrc', 'sa sœur'); await p.click('[data-act="gosadd"]'); await p.waitForTimeout(500);
     ok('indiscrétions : la phrase part au château avec sa source, la liste montre celles déjà gardées', (db.adm || []).some(a => a.p_action === 'gossip_add' && a.p_arg.source === 'sa sœur') && /baignoire/.test(await p.locator('#gossip').innerText()));
+
     ok('règles, Crieur, indiscrétions : aucune erreur', !errs.length && !db.unknown.length, errs.concat(db.unknown).join(' | '));
     await ctx.close();
   }

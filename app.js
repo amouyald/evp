@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '29';
+const V = '30';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -990,19 +990,51 @@ async function viewGalerie(append) {
 }
 
 // ----------------------------------------------------------------- admin
-let AD = null, CR = null, QA = null, CE = null;
+let AD = null, CR = null, QA = null, CE = null, ADH = null, ADS = store.get('evp_adm') || 'direct';
 const ANN = ['Blind test dans 10 minutes au salon', 'À table !', 'Photo de groupe dans la cour dans 5 minutes', 'Le brunch est servi'];
 // Indiscrétions : ce que des informateurs (présents ou non) ont confié à l'admin sur un joueur. La source n'est montrée qu'ici.
 // Deux temps : en devinette dans la gazette (« On murmure que quelqu'un, ici, … Qui ? »), puis la révélation avec le prénom.
-function gossipCard(a) {
-  const G = a.gossip || [], name = id => { const p = a.players.find(x => x.id === id); return p ? p.p : '?'; };
-  return `<div class="card" id="gossip"><h3>Indiscrétions (${G.length})</h3><p class="mut">Une phrase qui commence par un verbe, comme « a déjà dormi dans une baignoire. » La source reste ici.</p>
-    <select id="goswho"><option value="">Qui est concerné ?</option>${a.players.map(p => `<option value="${esc(p.id)}">${esc(p.p)}</option>`).join('')}</select>
-    <input type="text" id="gostxt" maxlength="200" placeholder="a déjà…" style="margin:8px 0"><input type="text" id="gossrc" maxlength="60" placeholder="Source (pour toi seul)">
-    <p></p><button class="btn sm" data-act="gosadd">Garder</button>
-    ${G.map(g => `<div class="log"><b>${esc(name(g.who))}</b> ${esc(g.t)}${g.src ? ` <span class="mut">· ${esc(g.src)}</span>` : ''}<p></p>
-      ${g.out ? '<span class="mut">Révélée</span>' : `${g.riddle ? '<span class="mut">Devinette publiée</span> ' : `<button class="btn sm" data-act="adm" data-a="gossip_riddle" data-arg="${esc(JSON.stringify({ id: g.id }))}">En devinette</button> `}<button class="btn sm sec" data-act="adm" data-a="gossip_out" data-arg="${esc(JSON.stringify({ id: g.id }))}">Révéler qui c'est</button>`}
-      <button class="btn sm sec" data-act="adm" data-a="gossip_del" data-arg="${esc(JSON.stringify({ id: g.id }))}">Supprimer</button></div>`).join('')}</div>`;
+const GOSSIP_MSG = 'Hello {prenom} ! Mission top secrète 🤫 Je prépare une surprise pour le week-end du 11 décembre et j\'ai besoin de toi. Aurais-tu un secret ou une anecdote sur {cibles}, qu\'a priori personne d\'autre que toi ne connaît ? Une ou deux phrases suffisent. Et surtout, pas un mot à qui que ce soit !';
+const waNum = t => { let d = String(t || '').replace(/\D/g, ''); if (/^0\d{9}$/.test(d)) d = '33' + d.slice(1); else if (d.startsWith('00')) d = d.slice(2); return d; };
+const orList = L => L.length < 2 ? (L[0] || '') : L.slice(0, -1).join(', ') + ' ou ' + L[L.length - 1];
+const askGroup = inf => ((AD && AD.asks) || []).filter(x => x.inf === inf);
+function askMsg(inf) {   // un seul message par personne interrogée, pour tous les invités qu'on lui a attribués et qui attendent encore
+  const L = askGroup(inf), todo = L.filter(x => x.st === 'todo'), subs = (todo.length ? todo : L.filter(x => x.st !== 'done')).map(x => x.p);
+  return String((AD && AD.gmsg) || GOSSIP_MSG).replace(/\{prenom\}/g, inf.split(' ')[0]).replace(/\{cibles?\}/g, orList(subs.length ? subs : L.map(x => x.p)));
+}
+const askLink = inf => { const tel = waNum((askGroup(inf)[0] || {}).tel); return `https://wa.me/${tel}?text=${encodeURIComponent(askMsg(inf))}`; };
+// La récolte : à qui je demande un secret sur qui, où en est chaque demande, et la réponse gardée.
+// Une réponse gardée devient une indiscrétion ; si elle vient d'un invité, il ne recevra jamais la question correspondante au quiz.
+function gossipTab(a) {
+  const asks = a.asks || [], G = a.gossip || [], guests = (a.invites || []).map(v => v.p), arg = o => esc(JSON.stringify(o));
+  const name = id => { const p = a.players.find(x => x.id === id); return p ? p.p : '?'; };
+  const by = new Map(); asks.forEach(x => { if (!by.has(x.inf)) by.set(x.inf, []); by.get(x.inf).push(x); });
+  const cnt = k => asks.filter(x => x.st === k).length, ST = { todo: 'À envoyer', sent: 'En attente', done: 'Reçue', none: 'Rien' };
+  const has = new Set(G.map(g => String(g.p || name(g.who)).toLowerCase())), bare = guests.filter(n => !has.has(n.toLowerCase()));
+  const cell = x => x.st === 'done' ? `<span>${esc((G.find(g => g.id === x.g) || {}).t || 'gardée')}</span>`
+    : x.st === 'none' ? `<button class="btn sm sec" data-act="adm" data-a="ask_set" data-arg="${arg({ id: x.id, status: 'todo' })}">Rouvrir</button>`
+    : `<input type="text" id="ans${+x.id}" maxlength="200" placeholder="a déjà…"><button class="btn sm" data-act="askkeep" data-id="${+x.id}">Garder</button> <button class="btn sm sec" data-act="adm" data-a="ask_set" data-arg="${arg({ id: x.id, status: 'none' })}">Rien</button> <button class="btn sm sec" data-act="adm" data-a="ask_del" data-arg="${arg({ id: x.id })}">×</button>`;
+  const groups = [...by.entries()].map(([inf, L], i) => { const left = L.filter(x => x.st === 'todo').length;
+    return `<div class="askg"><div class="askh"><b>${esc(inf)}</b>${L[0].guest ? ' <span class="mut">· invité</span>' : ''}
+      <button class="btn sm ${left ? '' : 'sec'}" data-act="askwa" data-inf="${esc(inf)}">WhatsApp${left ? ` (${left})` : ''}</button> <button class="btn sm sec" data-act="askcopy" data-inf="${esc(inf)}">Copier</button></div>
+      <div class="row"><input type="tel" id="tel${i}" value="${esc(L[0].tel || '')}" placeholder="Téléphone"><button class="btn sm sec" style="flex:0 0 auto" data-act="asktel" data-inf="${esc(inf)}" data-i="${i}">OK</button></div>
+      <table class="askt">${L.map(x => `<tr class="st-${esc(x.st)}"><td>sur <b>${esc(x.p)}</b></td><td>${ST[x.st] || ''}</td><td>${cell(x)}</td></tr>`).join('')}</table></div>`; }).join('');
+  return `<div class="card" id="asks"><h3>Récolte (${asks.length})</h3><p class="mut">À envoyer ${cnt('todo')} · En attente ${cnt('sent')} · Reçues ${cnt('done')} · Sans réponse ${cnt('none')}</p>${groups || '<p class="mut">Personne à interroger pour l\'instant.</p>'}</div>
+    <div class="card"><h3>Demander à quelqu'un</h3>
+      <select id="askwho"><option value="">Quelqu'un qui ne vient pas</option>${guests.map(n => `<option value="${esc(n)}">${esc(n)} (invité)</option>`).join('')}</select>
+      <input type="text" id="askname" maxlength="40" placeholder="Son prénom, si elle ne vient pas" style="margin:8px 0"><input type="tel" id="asktel" maxlength="20" placeholder="Téléphone (facultatif)">
+      <p class="mut" style="margin:10px 0 6px">Sur qui ?</p><div class="chips">${guests.map(n => `<button class="chip pick" data-act="askpick" data-p="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+      <button class="btn sm" data-act="askadd">Ajouter</button></div>
+    <div class="card" id="gossip"><h3>Indiscrétions gardées (${G.length})</h3>${bare.length ? `<p class="mut">Rien encore sur ${bare.length} invités : ${bare.map(esc).join(', ')}.</p>` : ''}
+      <select id="goswho"><option value="">Qui est concerné ?</option>${guests.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select>
+      <input type="text" id="gostxt" maxlength="200" placeholder="a déjà…" style="margin:8px 0"><input type="text" id="gossrc" maxlength="60" placeholder="Source (pour toi seul)">
+      <select id="gosguest" style="margin:8px 0"><option value="">La source ne joue pas</option>${guests.map(n => `<option value="${esc(n)}">Source : ${esc(n)} (écarté de la question)</option>`).join('')}</select>
+      <button class="btn sm" data-act="gosadd">Garder</button>
+      ${G.map(g => `<div class="log"><b>${esc(g.p || name(g.who))}</b> ${esc(g.t)}${g.src ? ` <span class="mut">· ${esc(g.src)}${g.sp ? ', écarté du quiz' : ''}</span>` : ''}<p></p>
+      <button class="btn sm ${g.quiz === false ? 'sec' : ''}" data-act="adm" data-a="gossip_quiz" data-arg="${arg({ id: g.id, on: g.quiz === false })}">${g.quiz === false ? 'Hors quiz' : 'Au quiz ✓'}</button>
+      ${g.out ? '<span class="mut">Révélée</span>' : `${g.riddle ? '<span class="mut">Devinette publiée</span> ' : `<button class="btn sm" data-act="adm" data-a="gossip_riddle" data-arg="${arg({ id: g.id })}">En devinette</button> `}<button class="btn sm sec" data-act="adm" data-a="gossip_out" data-arg="${arg({ id: g.id })}">Révéler qui c'est</button>`}
+      <button class="btn sm sec" data-act="adm" data-a="gossip_del" data-arg="${arg({ id: g.id })}">Supprimer</button></div>`).join('')}</div>
+    <div class="card"><h3>Message envoyé</h3><p class="mut">{prenom} : la personne interrogée. {cibles} : le ou les invités.</p><textarea id="gmsg" rows="7" maxlength="900">${esc(a.gmsg || GOSSIP_MSG)}</textarea><p></p><button class="btn sm" data-act="gmsgsave">Enregistrer</button></div>`;
 }
 function crierCard(C) {
   if (!C) return '';
@@ -1078,44 +1110,54 @@ async function viewAdmin() {
   const keep = AD && $('#admroot') ? window.scrollY : -1;   // après une action, on reste au même endroit de la page
   if (keep < 0) $('#view').innerHTML = `<div class="pad"><h2>Admin</h2><p class="mut">Chargement…</p></div>`;
   try { AD = await call('admin_state'); } catch (e) { if ($('#view')) $('#view').innerHTML = `<div class="pad">${esc(e.message)}</div>`; return; }
-  let HL = null;
-  [HL, CR, QA, CE] = await Promise.all([call('admin_health', {}, 8000), call('crier', {}, 8000), call('qr_admin', {}, 8000), call('ceremony', {}, 8000)].map(x => x.catch(() => null)));
+  [ADH, CR, QA, CE] = await Promise.all([call('admin_health', {}, 8000), call('crier', {}, 8000), call('qr_admin', {}, 8000), call('ceremony', {}, 8000)].map(x => x.catch(() => null)));
   if (S.tab !== 'admin' || !$('#view')) return;
+  paintAdmin(); if (keep >= 0) window.scrollTo(0, keep);
+}
+const ADTABS = [['direct', 'En direct'], ['gossip', 'Indiscrétions'], ['setup', 'Préparer'], ['players', 'Joueurs'], ['final', 'Final']];
+function paintAdmin() {
+  if (!AD || S.tab !== 'admin' || !$('#view')) return;
+  const HL = ADH;
   const a = AD, nm = id => esc((a.players.find(p => p.id === id) || {}).p || '?');
   const split = k => Q[k].o.map((o, i) => `${esc(o)} : ${a.players.filter(p => p.answers[k] === i).length}`).join(' · ');
   const arg = o => esc(JSON.stringify(o)), ht = houseTotals(S.st), live = ht.filter(h => h.cnt), gap = live.length ? Math.max(...live.map(h => h.tot)) - Math.min(...live.map(h => h.tot)) : 0;
   let auto = 'désactivé'; if (a.freeze_at) { const d = ts(a.freeze_at); if (!isNaN(d)) auto = d.toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }); }
   const idOf = new Map(a.players.map(p => [p.p, p.id])), pilBtn = (id, name, why) => pilOf(P(id)) ? `<button class="btn sm" data-act="pilfree" data-id="${esc(id)}">Libérer du pilori</button>` : `<button class="btn sm sec" data-act="pilopen" data-id="${esc(id)}" data-p="${esc(name)}" data-why="${esc(why || '')}">⛓️ Pilori</button>`;
-  $('#view').innerHTML = `<div class="pad" id="admroot"><h2>Admin</h2>
-    ${crierCard(CR)}
-    ${gossipCard(a)}
-    <div class="card"><b>Scores ${a.frozen ? 'figés' : 'ouverts'}</b> · figeage automatique : ${esc(auto)}<p></p>
-      <button class="btn sm" data-act="adm" data-a="freeze" data-arg="${arg({ on: !a.frozen })}">${a.frozen ? 'Rouvrir le jeu' : 'Figer les scores maintenant'}</button>
-      <button class="btn sm sec" data-act="admphotos">Télécharger toutes les photos (un fichier zip)</button><p></p>
-      <span class="mut">Base : ${+a.db_mb} Mo utilisés sur 500.</span> <button class="btn sm ko" data-act="admreset">Remise à zéro</button></div>
-    ${betAdminCard(S.st)}${cerAdminCard(CE)}${qrCard(QA)}
-    ${healthCard(HL)}
-    <div class="card"><h3>🎵 Blind test</h3><p class="mut">Préparer une playlist, lancer une partie, passer les morceaux : tout se fait dans la régie.</p><button class="btn sm" data-act="tab" data-t="bt">Ouvrir la régie du blind test</button></div>
-    <div class="card"><h3>Ouverture du jeu</h3><p class="mut">Allumé, le jeu n'ouvre aux joueurs que lorsque chaque corporation a un membre et qu'ils sont au moins cinq. En attendant ils voient la file devant le château. Aujourd'hui : ${S.st.gate ? 'allumé' : 'éteint, le jeu est ouvert à tous'}.</p><button class="btn sm" data-act="adm" data-a="gate" data-arg="${arg({ on: !S.st.gate })}">${S.st.gate ? 'Ouvrir à tous' : 'Attendre cinq joueurs et les quatre corporations'}</button></div>
+  const SEC = {
+    direct: () => `${crierCard(CR)}
     <div class="card"><h3>Points de corporation</h3><p class="mut">Une bonne action, une punition : de −3 à +3, avec un motif que tout le monde lira dans la gazette. Écart actuel entre la première et la dernière corporation : ${gap} points.</p>
       <input type="text" id="hpreason" maxlength="80" placeholder="Motif (ex. : a fait la vaisselle de tout le monde)">
       ${ht.map((h, i) => `<div class="log"><b>${h.e} ${esc(h.n)}</b> · ${h.tot} (moyenne ${h.avg}${h.b ? `, corporation ${h.b > 0 ? '+' : ''}${h.b}` : ''})<br>${[-3, -2, -1, 1, 2, 3].map(d => `<button class="btn sm ${d < 0 ? 'sec' : ''}" data-act="admhp" data-h="${i}" data-d="${d}">${d > 0 ? '+' : '−'}${Math.abs(d)}</button>`).join(' ')}</div>`).join('')}</div>
-    <div class="card"><h3>Liens personnels</h3><p class="mut">Un lien par invité, à envoyer en message privé : il le reconnaît sans prénom à choisir et le reconnecte tout seul. Pour les autres, <a href="affiche.html" target="_blank" rel="noopener" style="color:var(--gold)">l'affiche QR à imprimer</a> mène à l'accueil commun.</p>
-      <button class="btn sm" data-act="admlinks">Copier tous les messages (non inscrits)</button>
-      ${(a.invites || []).map(v => `<div class="log"><b>${esc(v.p)}</b>${v.pris ? ' · ✓ inscrit' : ''}<br><button class="btn sm sec" data-act="admcopy" data-p="${esc(v.p)}" data-c="${esc(v.code)}">Copier le message</button> <a class="btn sm sec" href="https://wa.me/?text=${encodeURIComponent(INVITE_MSG(v.p, inviteLink(v.code)))}" target="_blank" rel="noopener">WhatsApp</a></div>`).join('')}</div>
-    <div class="card"><h3>Gazette (${(a.feed || []).length})</h3><p class="mut">Retirer une ligne l'efface de la gazette, sans changer les points.</p>${(a.feed || []).map(f => `<div class="log"><span class="mut">${NEWS[f.k] || 'Brève'} ·</span> ${feedLine(f)} <button class="btn sm sec" data-act="adm" data-a="feed_hide" data-arg="${arg({ id: f.id })}">Retirer</button></div>`).join('') || '<p class="mut">Rien pour l\'instant.</p>'}</div>
-    <div class="card"><h3>Pas encore inscrits (${a.missing.length})</h3><p>${a.missing.map(esc).join(', ') || 'Tout le monde est là.'}</p>
-      <div class="row"><input type="text" id="addname" maxlength="30" placeholder="Ajouter un invité (prénom)"><button class="btn sm" style="flex:0 0 auto" data-act="admadd">Ajouter</button></div></div>
+    ${betAdminCard(S.st)}
     <div class="card"><h3>Défis à arbitrer (${a.disputes.length})</h3>${a.disputes.map(d => `<div class="log">${d.status === 'dispute' ? 'Désaccord' : 'Sans résultat depuis 3h'} : ${d.members.map(m => `${nm(m.id)} vote ${m.v ? nm(m.v) : 'rien'}`).join(' ; ')}<br>
       ${d.members.map(m => `<button class="btn sm" data-act="adm" data-a="resolve" data-arg="${arg({ duel: d.id, winner: m.id })}">${nm(m.id)} gagne</button>`).join(' ')} <button class="btn sm sec" data-act="adm" data-a="resolve" data-arg="${arg({ duel: d.id, winner: '' })}">Rembourser</button></div>`).join('') || '<p class="mut">Rien.</p>'}</div>
-    <div class="card"><h3>Journal des tricheurs (${a.cheats.length})</h3>${a.cheats.map(c => `<div class="log"><b>${esc(c.p || (c.suspects && c.suspects.length ? 'anonyme, même réseau que ' + c.suspects.join(', ') : 'anonyme'))}</b> · ${esc(c.what)} · ${esc(new Date(c.at).toLocaleString('fr-FR'))}<br><span class="mut">${esc(JSON.stringify(c.detail))} · ${esc(c.ip || '')} · ${esc((c.ua || '').slice(0, 90))}</span>${c.p && idOf.has(c.p) ? '<br>' + pilBtn(idOf.get(c.p), c.p, 'Pris la main dans le sac : a tenté de tricher') : ''}</div>`).join('') || '<p class="mut">Personne n\'a mordu.</p>'}</div>
-    <div class="card"><h3>Paires qui se défient souvent</h3>${a.pairs.map(x => `<div class="log">${nm(x.a)} et ${nm(x.b)} : ${+x.n} défis</div>`).join('') || '<p class="mut">Rien de suspect.</p>'}</div>
-    <div class="card"><h3>Répartition des réponses</h3><p class="mut">${split('q1')}</p><p class="mut">${split('q3')}</p></div>
+    <div class="card"><h3>🎵 Blind test</h3><p class="mut">Préparer une playlist, lancer une partie, passer les morceaux : tout se fait dans la régie.</p><button class="btn sm" data-act="tab" data-t="bt">Ouvrir la régie du blind test</button></div>
+    <div class="card"><h3>Gazette (${(a.feed || []).length})</h3><p class="mut">Retirer une ligne l'efface de la gazette, sans changer les points.</p>${(a.feed || []).map(f => `<div class="log"><span class="mut">${NEWS[f.k] || 'Brève'} ·</span> ${feedLine(f)} <button class="btn sm sec" data-act="adm" data-a="feed_hide" data-arg="${arg({ id: f.id })}">Retirer</button></div>`).join('') || '<p class="mut">Rien pour l\'instant.</p>'}</div>`,
+    gossip: () => gossipTab(a),
+    setup: () => `<div class="card"><h3>Liens personnels</h3><p class="mut">Un lien par invité, à envoyer en message privé : il le reconnaît sans prénom à choisir et le reconnecte tout seul. Pour les autres, <a href="affiche.html" target="_blank" rel="noopener" style="color:var(--gold)">l'affiche QR à imprimer</a> mène à l'accueil commun.</p>
+      <button class="btn sm" data-act="admlinks">Copier tous les messages (non inscrits)</button>
+      ${(a.invites || []).map(v => `<div class="log"><b>${esc(v.p)}</b>${v.pris ? ' · ✓ inscrit' : ''}<br><button class="btn sm sec" data-act="admcopy" data-p="${esc(v.p)}" data-c="${esc(v.code)}">Copier le message</button> <a class="btn sm sec" href="https://wa.me/?text=${encodeURIComponent(INVITE_MSG(v.p, inviteLink(v.code)))}" target="_blank" rel="noopener">WhatsApp</a></div>`).join('')}</div>
+    <div class="card"><h3>Pas encore inscrits (${a.missing.length})</h3><p>${a.missing.map(n => `<span class="tagx">${esc(n)}<button data-act="admrdel" data-p="${esc(n)}" aria-label="Retirer">×</button></span>`).join(' ') || 'Tout le monde est là.'}</p>
+      <div class="row"><input type="text" id="addname" maxlength="30" placeholder="Ajouter un invité (prénom)"><button class="btn sm" style="flex:0 0 auto" data-act="admadd">Ajouter</button></div></div>
+    <div class="card"><h3>Ouverture du jeu</h3><p class="mut">Allumé, le jeu n'ouvre aux joueurs que lorsque chaque corporation a un membre et qu'ils sont au moins cinq. En attendant ils voient la file devant le château. Aujourd'hui : ${S.st.gate ? 'allumé' : 'éteint, le jeu est ouvert à tous'}.</p><button class="btn sm" data-act="adm" data-a="gate" data-arg="${arg({ on: !S.st.gate })}">${S.st.gate ? 'Ouvrir à tous' : 'Attendre cinq joueurs et les quatre corporations'}</button></div>
+    ${qrCard(QA)}
     <div class="card"><h3>Questions bonus du quiz</h3>${a.seeds.map(s => `<div class="log">${esc(s.q)} → <b>${esc(s.a)}</b> <button class="btn sm ${s.on ? '' : 'sec'}" data-act="adm" data-a="seed" data-arg="${arg({ id: s.id, on: !s.on })}">${s.on ? 'Active' : 'Inactive'}</button></div>`).join('')}</div>
-    <div class="card"><h3>Joueurs (${a.players.length})</h3>${a.players.map(p => `<div class="log"><b>${esc(p.p)}</b> ${HOUSES[p.h].e} · ${+p.s} pts${p.fails ? ` · ${+p.fails} codes faux` : ''}<br>
+    <div class="card"><h3>Répartition des réponses</h3><p class="mut">${split('q1')}</p><p class="mut">${split('q3')}</p></div>`,
+    players: () => `<div class="card"><h3>Joueurs (${a.players.length})</h3>${a.players.map(p => `<div class="log"><b>${esc(p.p)}</b> ${HOUSES[p.h].e} · ${+p.s} pts${p.fails ? ` · ${+p.fails} codes faux` : ''}<br>
       ${TXT.map(k => `${esc(Q[k].t)} « ${esc(p.answers[k] ?? '—')} » <button class="btn sm sec" data-act="adm" data-a="${p.hidden.includes(k) ? 'unhide' : 'hide'}" data-arg="${arg({ player: p.id, qkey: k })}">${p.hidden.includes(k) ? 'Masquée, réafficher' : 'Masquer du quiz'}</button>`).join('<br>')}<br>
-      ${pilBtn(p.id, p.p)} <button class="btn sm sec" data-act="admpin" data-id="${esc(p.id)}">Nouveau code</button> <button class="btn sm ${p.hp ? '' : 'sec'}" data-act="adm" data-a="set_hp" data-arg="${arg({ player: p.id, on: !p.hp })}">${p.hp ? 'Donne des points de corporation ✓' : 'Peut donner des points de corporation'}</button> <button class="btn sm sec" data-act="adm" data-a="make_admin" data-arg="${arg({ player: p.id })}">Rendre admin</button> <button class="btn sm sec" data-act="admdel" data-id="${esc(p.id)}" data-p="${esc(p.p)}">Supprimer</button></div>`).join('')}</div></div>`;
-  if (keep >= 0) window.scrollTo(0, keep);
+      ${pilBtn(p.id, p.p)} <button class="btn sm sec" data-act="admpin" data-id="${esc(p.id)}">Nouveau code</button> <button class="btn sm ${p.hp ? '' : 'sec'}" data-act="adm" data-a="set_hp" data-arg="${arg({ player: p.id, on: !p.hp })}">${p.hp ? 'Donne des points de corporation ✓' : 'Peut donner des points de corporation'}</button> <button class="btn sm sec" data-act="admpts" data-id="${esc(p.id)}" data-p="${esc(p.p)}">Corriger ses points</button> <button class="btn sm sec" data-act="adm" data-a="make_admin" data-arg="${arg({ player: p.id })}">Rendre admin</button> <button class="btn sm sec" data-act="admdel" data-id="${esc(p.id)}" data-p="${esc(p.p)}">Supprimer</button></div>`).join('')}</div>
+    ${healthCard(HL)}
+    <div class="card"><h3>Journal des tricheurs (${a.cheats.length})</h3>${a.cheats.map(c => `<div class="log"><b>${esc(c.p || (c.suspects && c.suspects.length ? 'anonyme, même réseau que ' + c.suspects.join(', ') : 'anonyme'))}</b> · ${esc(c.what)} · ${esc(new Date(c.at).toLocaleString('fr-FR'))}<br><span class="mut">${esc(JSON.stringify(c.detail))} · ${esc(c.ip || '')} · ${esc((c.ua || '').slice(0, 90))}</span>${c.p && idOf.has(c.p) ? '<br>' + pilBtn(idOf.get(c.p), c.p, 'Pris la main dans le sac : a tenté de tricher') : ''}</div>`).join('') || '<p class="mut">Personne n\'a mordu.</p>'}</div>
+    <div class="card"><h3>Paires qui se défient souvent</h3>${a.pairs.map(x => `<div class="log">${nm(x.a)} et ${nm(x.b)} : ${+x.n} défis</div>`).join('') || '<p class="mut">Rien de suspect.</p>'}</div>`,
+    final: () => `<div class="card"><b>Scores ${a.frozen ? 'figés' : 'ouverts'}</b> · figeage automatique : ${esc(auto)}<p></p>
+      <button class="btn sm" data-act="adm" data-a="freeze" data-arg="${arg({ on: !a.frozen })}">${a.frozen ? 'Rouvrir le jeu' : 'Figer les scores maintenant'}</button>
+      <button class="btn sm sec" data-act="admphotos">Télécharger toutes les photos (un fichier zip)</button><p></p>
+      <span class="mut">Base : ${+a.db_mb} Mo utilisés sur 500.</span> <button class="btn sm ko" data-act="admreset">Remise à zéro</button></div>
+    ${cerAdminCard(CE)}`,
+  };
+  if (ADS !== 'all' && !SEC[ADS]) ADS = 'direct';   // « all » : tout sur une page, pour les essais automatiques
+  const dots = { direct: ((CR && CR.todo) || []).length + a.disputes.length, gossip: (a.asks || []).filter(x => x.st === 'sent').length, setup: a.missing.length, players: a.cheats.length };
+  $('#view').innerHTML = `<div class="pad" id="admroot"><h2>Admin</h2><div class="admnav">${ADTABS.map(([k, l]) => `<button class="${k === ADS ? 'on' : ''}" data-act="admtab" data-s="${k}">${l}${dots[k] ? `<i>${dots[k]}</i>` : ''}</button>`).join('')}</div>${ADS === 'all' ? ADTABS.map(([k]) => SEC[k]()).join('') : SEC[ADS]()}</div>`;
 }
 
 // ----------------------------------------------------------------- blind test
@@ -1604,7 +1646,19 @@ const ACT = {
   full: async d => { try { const r = await call('photo_full', { p_photo: d.id }, 45000); const s = okImg(r && r.img); if (s) modal(`<img class="full" src="${s}" alt="">`); } catch (e) { toast(e.message); } },
   gamore: () => viewGalerie(true),
   garefresh: () => { GA.loaded = false; viewGalerie(); },
-  gosadd: () => { const who = ($('#goswho') || {}).value, t = (($('#gostxt') || {}).value || '').trim(); if (!who || t.length < 3) return toast('Choisis la personne et écris la phrase'); return ACT.adm({ a: 'gossip_add', arg: JSON.stringify({ player: who, txt: t, source: ($('#gossrc') || {}).value || '' }) }); },
+  gosadd: () => { const who = ($('#goswho') || {}).value, t = (($('#gostxt') || {}).value || '').trim(); if (!who || t.length < 3) return toast('Choisis la personne et écris la phrase'); return ACT.adm({ a: 'gossip_add', arg: JSON.stringify({ prenom: who, txt: t, source: (($('#gossrc') || {}).value || '').trim(), guest: ($('#gosguest') || {}).value || '' }) }); },
+  admtab: d => { ADS = d.s; store.set('evp_adm', ADS); paintAdmin(); window.scrollTo(0, 0); },
+  askpick: (d, el) => { const b = el || document.querySelector(`.chip.pick[data-p="${CSS.escape(d.p)}"]`); if (b) b.classList.toggle('on'); },
+  askadd: () => { const guest = ($('#askwho') || {}).value || '', inf = guest || (($('#askname') || {}).value || '').trim(), subs = [...document.querySelectorAll('.chip.pick.on')].map(b => b.dataset.p);
+    if (inf.length < 2) return toast('Qui veux-tu interroger ?'); if (!subs.length) return toast('Coche au moins un invité');
+    return ACT.adm({ a: 'ask_add', arg: JSON.stringify({ informant: inf, guest, phone: (($('#asktel') || {}).value || '').trim(), subjects: subs }) }); },
+  askwa: d => { window.open(askLink(d.inf), '_blank', 'noopener'); return ACT.adm({ a: 'ask_sent', arg: JSON.stringify({ informant: d.inf }) }); },
+  askcopy: d => copyText(askMsg(d.inf)),
+  asktel: d => ACT.adm({ a: 'ask_phone', arg: JSON.stringify({ informant: d.inf, phone: (($('#tel' + d.i) || {}).value || '').trim() }) }),
+  askkeep: d => { const t = (($('#ans' + d.id) || {}).value || '').trim(); if (t.length < 3) return toast('Écris la phrase à garder'); return ACT.adm({ a: 'ask_keep', arg: JSON.stringify({ id: +d.id, txt: t }) }); },
+  gmsgsave: () => ACT.adm({ a: 'gossip_msg', arg: JSON.stringify({ txt: (($('#gmsg') || {}).value || '').trim() }) }),
+  admrdel: d => { if (!confirm(`Retirer ${d.p} de la liste des invités ?`)) return; return ACT.adm({ a: 'roster_del', arg: JSON.stringify({ prenom: d.p }) }); },
+  admpts: d => { const n = parseInt(prompt(`Points à ajouter ou retirer à ${d.p} (de −50 à 50) :`, ''), 10); if (!n) return; const why = prompt('Motif (pour toi seul) :', '') || ''; return ACT.adm({ a: 'player_points', arg: JSON.stringify({ player: d.id, delta: n, reason: why }) }); },
   adm: async d => { try { await call('admin_action', { p_action: d.a, p_arg: JSON.parse(d.arg || '{}') }); toast('Fait'); await refresh(true).catch(() => {}); if (S.tab === 'admin') viewAdmin(); } catch (e) { toast(e.message); } },
   admhp: d => { const why = (($('#hpreason') || {}).value || '').trim(); if (why.length < 3) return toast('Donne un motif (3 caractères au moins)'); return ACT.adm({ a: 'house_points', arg: JSON.stringify({ house: +d.h, delta: +d.d, reason: why }) }); },
   admhealthclear: async () => { if (!confirm('Effacer le journal des erreurs des téléphones ?')) return; try { await call('admin_health', { p_clear: true }); viewAdmin(); } catch (e) { toast(e.message); } },
@@ -1637,7 +1691,7 @@ Object.assign(ACT, BTACT);
 // Verrou anti double clic : tant qu'une action est en route vers le château, et un court instant après le réaffichage,
 // les autres actions qui changent quelque chose sont ignorées (un second toucher ne tombe plus sur le bouton apparu sous le doigt). La navigation reste libre.
 const LOCKED = new Set(['betpick', 'betnew', 'betclose', 'betwin', 'betvoid', 'login', 'register', 'selfok', 'resume', 'anssave', 'msguess', 'gfsend', 'photoyes', 'photono', 'phsend', 'qzans', 'dfsend', 'duelyes', 'duelno', 'votego', 'vph',
-  'adm', 'admhp', 'hpgive', 'gosadd', 'admadd', 'admreset', 'admpin', 'admdel', 'cri', 'criwa', 'anngo', 'pilgo', 'pilfree', 'qron', 'cerset', 'cerstart']);
+  'adm', 'admhp', 'hpgive', 'gosadd', 'askadd', 'askwa', 'asktel', 'askkeep', 'gmsgsave', 'admrdel', 'admpts', 'admadd', 'admreset', 'admpin', 'admdel', 'cri', 'criwa', 'anngo', 'pilgo', 'pilfree', 'qron', 'cerset', 'cerstart']);
 const LK = { n: 0, until: 0, timer: 0 };
 function unlock(quick) { LK.n = 0; LK.until = quick ? 0 : performance.now() + 450; clearTimeout(LK.timer); document.body.classList.remove('busy'); document.querySelectorAll('.wait').forEach(x => x.classList.remove('wait')); }
 document.addEventListener('click', e => {
