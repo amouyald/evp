@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '39';
+const V = '40';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -583,7 +583,7 @@ function confessPaint() {
 let cour = null, courCanvas = null, courBusy = false;
 const VILLAGE = { n: 'Village', c: '#8a7a5c', e: '', d: '' };
 const P = id => S.st.players.find(p => p.id === id) || (S.st.village || []).find(p => p.id === id) || { id, p: '?', h: 0, s: 0 };
-const inCourt = l => l.filter(p => p.in !== false);   // la cour ne montre que ceux qui sont dans les murs
+const inCourt = l => l.filter(p => p.in !== false).map(p => p.sp && SPELLS[p.sp] ? { ...p, p: SPELLS[p.sp][0] + ' ' + p.p } : p);   // la cour ne montre que ceux qui sont dans les murs
 // Répétition générale : …/?foule=29 complète la cour 3D de ce téléphone avec des pantins inventés (rien n'est envoyé au château,
 // le classement ne change pas), pour voir avant le week-end si l'image reste fluide quand tout le monde est là. Un bandeau donne la mesure.
 const FOULE = { n: Math.min(60, Math.max(0, Math.round(+new URLSearchParams(location.search).get('foule')) || 0)), v: Math.min(64, Math.max(0, Math.round(+new URLSearchParams(location.search).get('village')) || 0)), fake: [], prev: null };
@@ -820,6 +820,8 @@ function feedLine(f) {
   if (f.k === 'ann') return `Oyez, oyez ! ${esc(f.t)}`;
   if (f.k === 'badge') { const hh = HOUSES[f.h] || HOUSES[0]; return `Les <b>${esc(hh.n)}</b> ont posé au complet : ${pts(f.d || 10)} chacun, et l'insigne de la corporation pour tous ses membres`; }
   if (f.k === 'gos') return f.a ? `C'était <b>${A}</b> : ${esc(f.t)}` : `On murmure que quelqu'un, ici, ${esc(f.t)} Qui ?`;
+  if (f.k === 'spell') return `Un sort s'abat sur <b>${A}</b> : le voilà ${(SPELLS[f.t] || ['', '', 'ensorcelé'])[2]}`;
+  if (f.k === 'unspell') return `Le sort de <b>${A}</b> est rompu. C'était <b>${esc(P(f.b).p)}</b>`;
   if (f.k === 'champ') return `<b>${A}</b>, au village, mise sur <b>${esc(P(f.b).p)}</b>`;
   if (f.k === 'in') return `<b>${A}</b>${f.a && HOUSES[P(f.a).h] ? `, des ${esc(HOUSES[P(f.a).h].n)},` : ''} franchit le pont-levis`;
   if (f.k === 'out') return `<b>${A}</b> quitte le château`;
@@ -935,13 +937,20 @@ function gzAfter() {
 }
 // La page de la cour tient en trois parties : la scène, les quatre corporations, la gazette.
 // Le village : ce que voit un compte hors les murs au-dessus de la gazette. La plèbe y choisit son champion.
-const VG = { pick: false, stake: 2 };
+const VG = { pick: false, stake: 2, spell: 'crapaud' };
+const SPELLS = { crapaud: ['🐸', 'Crapaud', 'crapaud'], poule: ['🐔', 'Poule', 'poule'], ane: ['🫏', 'Âne', 'âne'] };
+const spellOf = p => (p && p.sp && SPELLS[p.sp]) ? SPELLS[p.sp][0] + ' ' : '';
 function villagePanel(st) {
   if (inWalls()) return '';
   const me = st.me, ch = me.champion ? P(me.champion) : null, pleb = isPlebe(), J = st.players;
   const pick = `<div class="faces">${J.filter(p => p.id !== me.champion).map(p => face(p.id, '', 'champ')).join('')}</div>`;
   return `<div class="card vg">${pleb ? `<h3>Ton champion</h3>${ch ? `<div class="row vgch">${face(ch.id, 'on', 'card')}<div><b>${pts(ch.s)}</b>${me.champ_left && !VG.pick ? '<br><button class="btn sm sec" data-act="champmore">Changer</button>' : ''}</div></div>${VG.pick ? pick : ''}` : pick}` : ''}
-    <button class="btn sm sec" data-act="vgsheet">Le village (${(st.village || []).length})</button></div>`;
+    <button class="btn sm sec" data-act="vgsheet">Le village (${(st.village || []).length})</button>${me.spells !== 'off' && me.spell_ok ? ' <button class="btn sm" data-act="spellopen">Jeter un sort</button>' : ''}</div>`;
+}
+function spellSheet() {
+  const J = inCourt(S.st.players).filter(p => !p.sp && !pilOf(p));
+  sheet(`<h2>Jeter un sort</h2><div class="chips">${Object.keys(SPELLS).map(k => `<button class="chip pick ${VG.spell === k ? 'on' : ''}" data-act="spellkind" data-k="${k}">${SPELLS[k][0]} ${SPELLS[k][1]}</button>`).join('')}</div>
+    <div class="faces">${J.map(p => face(p.id, '', 'spellgo')).join('')}</div>`, 'tall');
 }
 function villageSheet() {
   const V = (S.st.village || []).slice(), pl = V.filter(v => v.r === 'plebe').sort((a, b) => (b.d || 0) - (a.d || 0)), jo = V.filter(v => v.r !== 'plebe');
@@ -955,7 +964,7 @@ function paintCourList() {
   const gi = $('#gfreason'); if (gi) gi.addEventListener('input', e => { GF.reason = e.target.value; });
   gzAfter();
 }
-const rankRow = (p, i, me) => `<div class="rank ${p.id === me ? 'me' : ''}" style="--hc:${HOUSES[p.h].c}" data-act="card" data-id="${esc(p.id)}"><i>${i + 1}</i>${img(p.id)}<span>${esc(p.p)}${p.bdg ? ' ' + HOUSES[p.h].e : ''}${p.in === false ? ' · hors les murs' : ''}${pilOf(p) ? ' · au pilori' : ''}${i < 4 && p.s > 0 ? `<small>${COUR[i].replace(/^\S+\s/, '')}</small>` : ''}</span><b>${+p.s}</b></div>`;
+const rankRow = (p, i, me) => `<div class="rank ${p.id === me ? 'me' : ''}" style="--hc:${HOUSES[p.h].c}" data-act="card" data-id="${esc(p.id)}"><i>${i + 1}</i>${img(p.id)}<span>${spellOf(p)}${esc(p.p)}${p.bdg ? ' ' + HOUSES[p.h].e : ''}${p.in === false ? ' · hors les murs' : ''}${pilOf(p) ? ' · au pilori' : ''}${i < 4 && p.s > 0 ? `<small>${COUR[i].replace(/^\S+\s/, '')}</small>` : ''}</span><b>${+p.s}</b></div>`;
 function playerCard(id) {
   const p = P(id), h = HOUSES[p.h] || VILLAGE, rank = S.st.players.findIndex(x => x.id === id) + 1, jail = pilOf(p), me = id === S.st.me.id, q = S.st.me.qr;
   sheet(`<div class="face big" style="--hc:${h.c}">${img(id)}</div><h2>${esc(p.p)}</h2><span class="chip" style="--hc:${h.c}">${esc(h.n)}</span><p>${rank <= 4 && p.s > 0 ? COUR[rank - 1].replace(/^\S+\s/, '') + ' · ' : ''}${pts(p.s)} · ${rank}ᵉ sur ${S.st.players.length}</p>
@@ -1242,6 +1251,7 @@ function paintAdmin() {
     <div class="card"><h3>Pas encore inscrits (${a.missing.length})</h3><p>${a.missing.map(n => `<span class="tagx">${esc(n)}<button data-act="admrdel" data-p="${esc(n)}" aria-label="Retirer">×</button></span>`).join(' ') || 'Tout le monde est là.'}</p>
       <div class="row"><input type="text" id="addname" maxlength="30" placeholder="Ajouter un invité (prénom)"><select id="addrole" style="flex:0 0 auto;width:auto"><option value="plebe">Plèbe</option><option value="joueur">Joueur</option></select><button class="btn sm" style="flex:0 0 auto" data-act="admadd">Ajouter</button></div></div>
     <div class="card"><h3>Pont-levis</h3><button class="btn sm" data-act="pontprint">Affiche à imprimer</button></div>
+    <div class="card"><h3>Sorts du village</h3>${[['on', 'Un par jour'], ['slow', 'Un tous les deux jours'], ['off', 'Coupés']].map(([k, l]) => `<button class="btn sm ${(S.st.me.spells || 'on') === k ? '' : 'sec'}" data-act="adm" data-a="spells" data-arg="${arg({ mode: k })}">${l}</button>`).join(' ')}</div>
     <div class="card"><h3>Ouverture du jeu</h3><p class="mut">Allumé, le jeu n'ouvre aux joueurs que lorsque chaque corporation a un membre et qu'ils sont au moins cinq. En attendant ils voient la file devant le château. Aujourd'hui : ${S.st.gate ? 'allumé' : 'éteint, le jeu est ouvert à tous'}.</p><button class="btn sm" data-act="adm" data-a="gate" data-arg="${arg({ on: !S.st.gate })}">${S.st.gate ? 'Ouvrir à tous' : 'Attendre cinq joueurs et les quatre corporations'}</button></div>
     ${qrCard(QA)}
     <div class="card"><h3>Questions bonus du quiz</h3>${a.seeds.map(s => `<div class="log">${esc(s.q)} → <b>${esc(s.a)}</b> <button class="btn sm ${s.on ? '' : 'sec'}" data-act="adm" data-a="seed" data-arg="${arg({ id: s.id, on: !s.on })}">${s.on ? 'Active' : 'Inactive'}</button></div>`).join('')}</div>
@@ -1744,6 +1754,9 @@ const ACT = {
   setTimeout(() => { el.remove(); if (inWalls()) setTimeout(() => rulesShow(false), 400); }, 900); },
   contract: () => { const m = document.querySelector('.modal'); if (m) m.remove(); reveal(isPlebe() ? null : S.st.me.h, 30, true); },
   champ: d => act('village', { p_action: 'champion', p_arg: { player: d.id } }, () => { VG.pick = false; return 'Ton champion est choisi'; }),
+  spellopen: () => spellSheet(),
+  spellkind: d => { VG.spell = d.k; const m = document.querySelector('.modal'); if (m) m.remove(); spellSheet(); },
+  spellgo: async d => { try { await call('village', { p_action: 'spell', p_arg: { player: d.id, kind: VG.spell } }); const m = document.querySelector('.modal'); if (m) m.remove(); toast('Le sort est parti'); await refresh(true); paintCourList(); } catch (e) { toast(e.message); } },
   champmore: () => { VG.pick = true; paintCourList(); },
   vgsheet: () => villageSheet(),
   vstake: d => { VG.stake = +d.n; paintCourList(); },
@@ -1829,7 +1842,7 @@ Object.assign(ACT, BTACT);
 // Verrou anti double clic : tant qu'une action est en route vers le château, et un court instant après le réaffichage,
 // les autres actions qui changent quelque chose sont ignorées (un second toucher ne tombe plus sur le bouton apparu sous le doigt). La navigation reste libre.
 const LOCKED = new Set(['betpick', 'betnew', 'betclose', 'betwin', 'betvoid', 'login', 'register', 'selfok', 'resume', 'anssave', 'msguess', 'gfsend', 'photoyes', 'photono', 'phsend', 'qzans', 'dfsend', 'duelyes', 'duelno', 'votego', 'vph',
-  'adm', 'admhp', 'hpgive', 'gosadd', 'rumvote', 'rumadm', 'askadd', 'askwa', 'asktel', 'askkeep', 'gmsgsave', 'admrdel', 'admpts', 'admnot', 'admin2', 'leave', 'gosok', 'cfmotus', 'champ', 'vbet', 'admadd', 'admreset', 'admpin', 'admdel', 'cri', 'criwa', 'anngo', 'pilgo', 'pilfree', 'qron', 'cerset', 'cerstart']);
+  'adm', 'admhp', 'hpgive', 'gosadd', 'rumvote', 'rumadm', 'askadd', 'askwa', 'asktel', 'askkeep', 'gmsgsave', 'admrdel', 'admpts', 'admnot', 'admin2', 'leave', 'gosok', 'cfmotus', 'champ', 'vbet', 'spellgo', 'admadd', 'admreset', 'admpin', 'admdel', 'cri', 'criwa', 'anngo', 'pilgo', 'pilfree', 'qron', 'cerset', 'cerstart']);
 const LK = { n: 0, until: 0, timer: 0 };
 function unlock(quick) { LK.n = 0; LK.until = quick ? 0 : performance.now() + 450; clearTimeout(LK.timer); document.body.classList.remove('busy'); document.querySelectorAll('.wait').forEach(x => x.classList.remove('wait')); }
 document.addEventListener('click', e => {

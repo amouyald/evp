@@ -247,6 +247,8 @@ try {
       ok('plèbe : le champion est choisi, un seul changement reste proposé', (dp.vil || []).some(a => a.p_action === 'champion' && !!a.p_arg.player) && await pp.locator('.vg [data-act="champmore"]').count() === 1 && await pp.locator('.vg [data-act="champ"]').count() === 0);
       const bx = pp.locator('.avis[data-bet] [data-act="vbet"]'); if (await bx.count()) { await pp.locator('[data-act="vstake"][data-n="5"]').first().click(); await pp.locator('.avis[data-bet] [data-act="vbet"]').first().click(); await pp.waitForTimeout(600); }
       ok('plèbe : pari en deniers, dans la caisse du village', (dp.vil || []).some(a => a.p_action === 'bet' && a.p_arg.stake === 5) && !(dp.calls.bet), JSON.stringify((dp.vil || []).map(a => a.p_action)));
+      await pp.click('[data-act="spellopen"]'); await pp.click('[data-act="spellkind"][data-k="poule"]'); await pp.locator('.modal [data-act="spellgo"]').first().click(); await pp.waitForTimeout(700);
+      ok('sorcière : un sort au choix sur un joueur des murs, puis le chaudron refroidit', (dp.vil || []).some(a => a.p_action === 'spell' && a.p_arg.kind === 'poule' && !!a.p_arg.player) && await pp.locator('[data-act="spellopen"]').count() === 0);
       ok('plèbe : pas de corporation en tête, deux onglets, pas de règles', !/Salmons|Cookies|Kbis|Ultrasons/.test(await pp.locator('#top').innerText()) && await pp.locator('#tabs button').count() === 2 && await pp.locator('#rules').count() === 0 && !ep.length, ep.join(' | ')); await cp.close(); }
     { // confessionnal : l'accueil ne se termine qu'après un premier billet
       const dc = makeDb(8), cc = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), c = await cc.newPage(), ec = []; dc.billets = 0;
