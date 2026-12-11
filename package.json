@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Outils de vérification du jeu EVP. Le site lui-même n'a besoin de rien : ces outils ne servent qu'avant une mise en ligne.",
   "scripts": {
-    "lint": "eslint app.js scenes.js boulier.js tools",
+    "lint": "eslint app.js scenes.js boulier.js faucon.js tools",
     "versions": "node tools/check-version.mjs",
     "smoke": "node tools/smoke.mjs",
     "audit": "node tools/audit.mjs",
