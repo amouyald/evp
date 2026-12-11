@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '82';
+const V = '83';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -1154,8 +1154,8 @@ function playerCard(id) {
     ${me && (S.st.me.fans || []).length ? `<p class="mut">${S.st.me.fans.length} soutien${S.st.me.fans.length > 1 ? 's' : ''} au village</p><div class="faces">${S.st.me.fans.map(f => face(f)).join('')}</div>` : ''}
     ${jail && jail.tomv ? `<p class="mut">${+jail.tomv} tomate${jail.tomv > 1 ? 's' : ''} venue${jail.tomv > 1 ? 's' : ''} du village</p>` : ''}
     ${(p.it || []).map(n => perkCard(n, me)).join('')}${me ? ((S.st.me.perks || {}).spare || []).map(n => `<div class="pk">${pk3d(n)}<div class="pkt"><b>${esc(lootName(n).replace(/^(le |la |l')/, '').replace(/^./, c => c.toUpperCase()))}</b><span>Trouvé en plus du tien : offre-le à qui tu veux.</span><button class="btn sm" data-act="pkgive" data-n="${+n}">L'offrir</button></div></div>`).join('') : ''}
-    ${me ? `<p class="mut">Secrets : ${myEggs(S.st).length} sur 6${q ? ` · Parchemins : ${+q.n} sur ${+q.tot}` : ''}</p><div class="acct" id="account"><div class="acth">Le jeu</div><div class="agrid"><button class="btn sm" data-act="ranks">Le classement</button><button class="btn sec sm" data-act="rules">Les règles</button><button class="btn sec sm" data-act="cfopen">Confessionnal</button></div>
-      <div class="acth">Mon dossier</div><div class="agrid"><button class="btn sec sm" data-act="contract">Mon contrat</button>${S.st.me.role === 'joueur' && S.st.me.in === true ? '<button class="btn sec sm" data-act="room">Ma chambre</button>' : ''}<button class="btn sec sm" data-act="answers">Mon pire job</button><button class="btn sec sm" data-act="chgselfie">Refaire mon selfie</button></div>
+    ${me ? `<p class="mut">Secrets : ${myEggs(S.st).length} sur 6${q ? ` · Parchemins : ${+q.n} sur ${+q.tot}` : ''}</p><div class="acct" id="account">${S.st.me.role === 'joueur' && S.st.me.in === true ? '<div class="acth">Mon séjour</div><div class="agrid two"><button class="btn sm" data-act="sejour">Ma chambre et le plan</button></div>' : ''}<div class="acth">Le jeu</div><div class="agrid"><button class="btn sm" data-act="ranks">Le classement</button><button class="btn sec sm" data-act="rules">Les règles</button><button class="btn sec sm" data-act="cfopen">Confessionnal</button></div>
+      <div class="acth">Mon dossier</div><div class="agrid"><button class="btn sec sm" data-act="contract">Mon contrat</button><button class="btn sec sm" data-act="answers">Mon pire job</button><button class="btn sec sm" data-act="chgselfie">Refaire mon selfie</button></div>
       <div class="acth">Partir</div><div class="agrid two"><button class="btn sec sm hold" data-hold="logout"><i></i>Me déconnecter</button></div></div>` : ''}`);
   lootMount();
 }
@@ -1200,7 +1200,8 @@ function roomShow(force) {
     call('my_room', {}, 8000).then(r => {
       const m = r && r.room; if (!m || $('#rules')) return done(false);
       const el = document.createElement('div'); el.id = 'rules'; el.className = 'roomlt';
-      el.innerHTML = `<p class="rhint">Touche le sceau pour le rompre</p>
+      const W = ['Tu as franchi le pont-levis sans finir dans les douves.', 'Les gardes t\'ont laissé passer. Une erreur, sans doute.', 'Te voilà dans les murs. Le château décline toute responsabilité.', 'Tu es entré au château. Personne n\'a encore porté plainte.'];
+      el.innerHTML = `${force ? '' : `<div class="rwel"><b>${nb(W[Math.floor(Math.random() * W.length)])}</b><span>${nb('Une missive t\'attend : romps le sceau.')}</span></div>`}<p class="rhint">Touche le sceau pour le rompre</p>
         <button class="env" data-act="rule" aria-label="Rompre le sceau"><span class="envf"></span><span class="seal2"><i class="h1"><b>EVP</b></i><i class="h2"><b>EVP</b></i></span></button>
         <div class="letter"><div class="lbody roomb"><h2>Tes appartements</h2><p class="lead">${nb('Le château a fait préparer pour toi')}</p>
           <p class="roomn"><small>Chambre</small><b>${esc(m.n)}</b></p><p class="rooms">${esc(m.floor || '')}${m.with ? ` · avec ${esc(m.with)}` : ''}</p>${planSvg(m)}${m.note ? `<p class="roomx">${esc(nb(m.note))}</p>` : ''}</div>
@@ -1863,6 +1864,11 @@ const ACT = {
   rules: () => { document.querySelectorAll('.modal').forEach(m => m.remove()); rulesShow(true); },
   rulesok: () => { store.set('evp_rules', '1'); store.set('evp_new', null); const r = $('#rules'); if (r) r.remove(); },
   roomok: () => { store.set('evp_room', '1'); const r = $('#rules'); if (r) r.remove(); const f = ROOM_DONE; ROOM_DONE = null; if (f) f(true); },
+  sejour: async () => {
+    let m = null; try { m = (await call('my_room', {}, 8000)).room; } catch (e) { return toast('Le château ne répond pas, réessaie'); }
+    if (!m) return toast('Ta chambre te sera donnée à ton arrivée au château');
+    sheet(`<h2>Mon séjour</h2><div class="sej"><p class="roomn"><small>Chambre</small><b>${esc(m.n)}</b></p><p class="rooms">${esc(m.floor || '')}${m.with ? ` · avec ${esc(m.with)}` : ''}</p>${planSvg(m)}${m.note ? `<p class="roomx">${esc(nb(m.note))}</p>` : ''}</div><button class="btn sec sm" data-act="room" style="max-width:240px;flex:0 0 auto">Relire la missive</button>`);
+  },
   room: async () => { closeModal(); const ok = await roomShow(true); if (ok === false && !$('#rules')) toast('Ta chambre te sera donnée à ton arrivée au château'); },
   gzroll: () => { GZ.user = true; gzSet(!GZ.open); },
   gzmore: () => { GZ.all = true; paintCourList(); },
