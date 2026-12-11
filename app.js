@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '83';
+const V = '84';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -1214,12 +1214,27 @@ function roomShow(force) {
 // L'arrivée dans les murs, déclarée par David : le pont s'abaisse (si on vient de le voir changer), la missive de chambre, puis la lettre des règles.
 let ARRIVING = false;
 async function arrival(live) {
-  if (ARRIVING || !S.st || !inWalls() || isPlebe() || S.tv) return; ARRIVING = true;
+  if (ARRIVING || !S.st || !inWalls() || isPlebe() || S.tv) return; ARRIVING = true; let seen = false;
   try {
     if (live) { try { await pontLower(); } catch (e) { /* le dessin ne retient jamais l'entrée */ } toast('Bienvenue dans les murs.'); }
-    if (!document.querySelector('.modal,.reveal,#cer,#confess')) await roomShow(false);
+    if (!document.querySelector('.modal,.reveal,#cer,#confess')) seen = await roomShow(false);
   } catch (e) { /* rien ne doit empêcher de jouer */ } finally { ARRIVING = false; }
-  rulesShow(live ? !store.get('evp_rules') : false);
+  rulesShow(live || seen ? !store.get('evp_rules') : false);   // après la missive, les règles suivent toujours si elles n'ont jamais été lues ici ; sinon la règle d'avant (le téléphone de l'inscription seulement)
+}
+// Le grimoire des scores : la deuxième page de la lettre des règles, pour qui veut le détail des calculs. Les chiffres sont ceux du château (evp.essai_regles les vérifie).
+function grimHtml() {
+  const F = (t, f, q) => `<div class="gs"><h3>${t}</h3><p class="gfx">${f}</p><p>${nb(q)}</p></div>`;
+  return `<h2>Grimoire des scores</h2><p class="lead">${nb('Traité de comptabilité castrale, à l\'usage des anciens taupins')}</p>
+    ${F('Axiome du grand livre', '<i>S</i>(toi) = <span class="gsum">∑</span><sub><i>i</i></sub> <i>δ<sub>i</sub></i> &nbsp;et&nbsp; <i>S</i> ≥ 0', 'Ton score est la somme de tout ce que tu as gagné ou perdu. Il est minoré par 0. La suite est donc bornée inférieurement, contrairement à ta dignité.')}
+    ${F('Théorème de l\'arrivant', '<i>S</i><sub>0</sub> = méd { <i>S</i>(<i>j</i>), <i>j</i> ∈ Murs }', 'À ta première entrée, le château te complète jusqu\'à la médiane des joueurs déjà présents. Arriver tard ne coûte donc rien. Médiane et non moyenne : c\'est un estimateur robuste aux valeurs aberrantes, et il y en a toujours une dans le groupe. Démonstration laissée au lecteur.')}
+    ${F('Lemme de la corporation', '<i>C</i> = <span class="gfr"><b>1</b><b><i>n</i></b></span> <span class="gsum">∑</span><sub><i>j</i></sub> <i>S</i>(<i>j</i>) + <i>B</i>', 'Moyenne arrondie de ses n membres entrés au château, plus les points B que le château distribue selon son bon plaisir. Moyenne et non somme : être nombreux ne sert à rien, il faut être bons. Corollaire : chaque point que tu gagnes en rapporte 1/n à ta corporation. Tu es une dérivée partielle.')}
+    ${F('Proposition du portraitiste', '<i>g</i>(<i>k</i>) = min ( <span class="gbin"><b><i>k</i>+2</b><b>2</b></span> , 15 ) + <i>β</i>', 'k compte les gens de la photo avec qui tu n\'avais jamais posé : 3, 6, 10 puis 15 points. Oui, ce sont des nombres triangulaires. β vaut 2, 5 ou 10 selon que la photo réunit 2, 3 ou 4 corporations. Reposer avec les mêmes donne k = 0 : la photo est idempotente.')}
+    ${F('Espérance du quiz', '<b>E</b>[<i>G</i>] = 8<i>p</i> − 2(1 − <i>p</i>) &gt; 0 &nbsp;⟺&nbsp; <i>p</i> &gt; <span class="gfr"><b>1</b><b>5</b></span>', 'Juste : +8, et +12 si la personne traîne dans le dernier tiers du classement. Faux : −2. Répondre au hasard reste rentable en espérance. Nous n\'avons rien dit.')}
+    ${F('Défi, jeu à somme non nulle', '(+20) + (−7) = 13 ≠ 0', 'À deux, chacun mise 10. Le vainqueur finit à +20, le vaincu à −7, la revanche ne rapporte plus que +10. Le château paie la différence, il n\'a jamais su compter. À cinq, mise de 5 : +35 pour le vainqueur, −2 pour les autres.')}
+    ${F('Suite des missions', '<i>u</i><sub>1</sub> = 10, &nbsp;<i>u</i><sub>2</sub> = 5, &nbsp;<i>u</i><sub>3</sub> = 0', 'Trouvée du premier coup : 10. Au second essai : 5. Ensuite : rien. Suite décroissante et minorée, donc convergente. Elle converge vite.')}
+    ${F('Menus revenus', '<span class="gfr"><b>∂<i>S</i></b><b>∂ générosité</b></span> = 0', 'Ton cadeau donne 3 points à l\'autre et rien à toi. Les six secrets du château valent 13 points en tout. Les parchemins : 3, 2, puis 1. Blind test : 3 au premier, 1 au suivant, 3 pour l\'artiste. Le pilori : −10, sans appel.')}
+    ${F('Heure dorée', '<i>h</i> : <i>x</i> ↦ 2<i>x</i>', 'Homothétie de rapport 2 sur les photos, le quiz, les missions et les secrets. Elle ne dure pas. Rien de ce qui est beau ne dure.')}
+    <p class="gend">${nb('C.Q.F.D. ∎ Toute réclamation est à adresser au château, par écrit, en trois exemplaires, avec démonstration.')}</p>`;
 }
 function rulesShow(force) {
   if (!S.st || (!force && (store.get('evp_rules') || !store.get('evp_new')))) return; if ($('#rules')) return;   // d'elle-même, la lettre ne vient qu'une fois, sur le téléphone de l'inscription
@@ -1231,7 +1246,8 @@ function rulesShow(force) {
     <button class="env" data-act="rule" aria-label="Rompre le sceau"><span class="envf"></span><span class="seal2"><i class="h1"><b>EVP</b></i><i class="h2"><b>EVP</b></i></span></button>
     <div class="letter"><div class="lbody"><h2>Les règles du château</h2><p class="lead">${nb(`Tu fais partie d'une corporation. Chaque point que tu gagnes compte pour elle. La meilleure, à la fin du week-end, hérite du château.`)}</p>
       ${R.map(r => `<div class="rl"><span class="ric">${r[0]}</span><div><b>${r[1]}</b><p>${nb(r[2])}</p></div></div>`).join('')}
-      <div class="rnav">${R.map(r => `<span><b>${r[0]}</b>${r[1]}</span>`).join('')}</div><p class="rleg">les onglets, en bas de ton écran</p></div>
+      <div class="rnav">${R.map(r => `<span><b>${r[0]}</b>${r[1]}</span>`).join('')}</div><p class="rleg">les onglets, en bas de ton écran</p><button class="glink" data-act="grim">Comment les scores sont calculés</button></div>
+      <div class="lbody gbody">${grimHtml()}<button class="glink" data-act="grimback">Revenir aux règles</button></div>
       <button class="gzb" data-act="rulesok" id="rulesok">Entrer dans la cour</button></div>`;
   document.body.appendChild(el);
   setTimeout(() => { if (el.isConnected && !el.classList.contains('open')) el.classList.add('hint'); }, 4000);   // rien ne s'est passé : on dit quoi faire
@@ -1862,6 +1878,9 @@ const ACT = {
   },
   rule: () => { const R0 = $('#rules'); if (!R0 || R0.classList.contains('crack')) return; R0.classList.remove('hint'); R0.classList.add('crack'); if (navigator.vibrate) navigator.vibrate([12, 30, 25]); setTimeout(() => R0.classList.add('open'), 520); },
   rules: () => { document.querySelectorAll('.modal').forEach(m => m.remove()); rulesShow(true); },
+  grim: () => { const r = $('#rules'); if (r) { r.classList.add('grim'); const b = r.querySelector('.gbody'); if (b) b.scrollTop = 0; } },
+  grimback: () => { const r = $('#rules'); if (r) r.classList.remove('grim'); },
+  scores: () => { document.querySelectorAll('.modal').forEach(m => m.remove()); rulesShow(true); const r = $('#rules'); if (r && !r.classList.contains('roomlt')) r.classList.add('crack', 'open', 'grim'); },
   rulesok: () => { store.set('evp_rules', '1'); store.set('evp_new', null); const r = $('#rules'); if (r) r.remove(); },
   roomok: () => { store.set('evp_room', '1'); const r = $('#rules'); if (r) r.remove(); const f = ROOM_DONE; ROOM_DONE = null; if (f) f(true); },
   sejour: async () => {
