@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '81';
+const V = '82';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -1160,6 +1160,37 @@ function playerCard(id) {
   lootMount();
 }
 // Les règles du château : six sceaux, une règle sous chacun. Montré une fois, après l'entrée dans le jeu ; on le retrouve dans sa fiche.
+// Le plan du château, redessiné à la plume d'après les relevés des étages (ailes, tours, escaliers, chambres). m : murs pleins, t : tours, r : pièces [x, y, l, h, numéro], e : pièce ovale, s : escaliers.
+const PLAN = {
+  '1er étage': { titre: 'Premier étage', m: [[20, 41, 30, 77], [49, 69, 44, 36], [87, 33, 52, 72]], t: [[84, 26.5, 10.5], [139, 27, 9], [140.5, 108, 10.5], [71, 60, 9.5]],
+    r: [[22, 43.5, 25, 17.5, '3'], [22, 97.5, 24, 17.5, '1'], [22, 77, 19, 18], [42, 62, 5, 38], [50, 71.5, 37.5, 7.5], [50, 84.5, 15.5, 18], [67, 81, 21, 21.5, '5'], [89.5, 34, 19, 24.5, '11'], [109.5, 33, 7, 27], [117.5, 34, 19, 25, '9'], [91.5, 62, 46, 7.5], [92, 70.5, 23, 11], [92.5, 82.5, 22.5, 20, '7'], [116, 73, 20.5, 29.5, '8']],
+    s: [[22, 63, 19, 13], [64.5, 54.5, 13, 9]], lab: [['4', 57.7, 93.5]], terr: [96, 17, 42, 15] },
+  '2e étage': { titre: 'Deuxième étage', m: [[19, 39, 29.5, 75], [47, 66, 43, 36], [85, 29, 50, 73]], t: [[81.5, 24, 10], [134.5, 24, 8.5], [138.5, 103.5, 9.5]], e: [73, 57.5, 13.5, 10.5, '17'],
+    r: [[21.5, 42, 24.5, 17, '12'], [21, 74.5, 18, 5.5], [21, 81, 18, 11, '13'], [21, 94.5, 24, 17, '14'], [40, 60, 5, 35], [48, 69, 38, 7], [48, 78, 16.5, 21, '15'], [65, 78, 21, 21, '16'], [87, 31, 46, 61.5, 'Grenier'], [87, 93, 12, 6]],
+    s: [[21, 61, 17.5, 12.5]], lab: [] }
+};
+function planSvg(m) {
+  const F = PLAN[m.floor]; if (!F) return '';
+  const hit = n => n != null && String(n) === String(m.n), ink = '#3b2614';
+  const room = (x, y, w, h, n) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" class="${hit(n) ? 'pr hit' : 'pr'}"/>` + lab(n, x + w / 2, y + h / 2);
+  const lab = (n, cx, cy) => n == null ? '' : n === 'Grenier' ? `<text x="${cx}" y="${cy}" class="pg">Grenier</text>` : hit(n) ? `<circle cx="${cx}" cy="${cy}" r="6.2" class="pw"/><text x="${cx}" y="${cy + 2.6}" class="pn hitn">${n}</text>` : `<text x="${cx}" y="${cy + 1.8}" class="pn">${n}</text>`;
+  const stair = ([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" class="pr"/>` + Array.from({ length: Math.floor(w / 1.7) }, (_, i) => `<path d="M${(x + 1.2 + i * 1.7).toFixed(1)} ${y + 1}v${h - 2}" class="ps"/>`).join('');
+  // La chambre 4 se loge dans la pièce d'angle de l'aile centrale au premier : même dessin, étiquette posée à part.
+  const extra = (F.lab || []).map(l => { const r4 = F.r.find(q => Math.abs(q[0] + q[2] / 2 - l[1]) < 1 && q[4] == null); return (hit(l[0]) && r4 ? `<rect x="${r4[0]}" y="${r4[1]}" width="${r4[2]}" height="${r4[3]}" class="pr hit"/>` : '') + lab(l[0], l[1], l[2]); }).join('');
+  return `<svg class="plan" viewBox="8 8 150 118" role="img" aria-label="Plan du château, ${esc(F.titre)}">
+    <defs><filter id="plw" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="2" seed="7"/><feDisplacementMap in="SourceGraphic" scale="1.1"/></filter>
+      <pattern id="plh" width="1.6" height="1.6" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><path d="M0 0v1.6" stroke="${ink}" stroke-width=".35" opacity=".55"/></pattern></defs>
+    <g filter="url(#plw)">
+      ${F.terr ? `<rect x="${F.terr[0]}" y="${F.terr[1]}" width="${F.terr[2]}" height="${F.terr[3]}" class="pt"/><text x="${F.terr[0] + F.terr[2] / 2}" y="${F.terr[1] + F.terr[3] / 2 + 1}" class="pg">Terrasse</text>` : ''}
+      ${F.t.map(t => `<circle cx="${t[0]}" cy="${t[1]}" r="${t[2]}" class="pm"/>`).join('')}${F.m.map(q => `<rect x="${q[0]}" y="${q[1]}" width="${q[2]}" height="${q[3]}" class="pm"/>`).join('')}
+      ${F.t.map(t => `<circle cx="${t[0]}" cy="${t[1]}" r="${t[2] - 2.6}" class="pr"/>`).join('')}
+      ${F.e ? `<ellipse cx="${F.e[0]}" cy="${F.e[1]}" rx="${F.e[2]}" ry="${F.e[3]}" class="pm"/><ellipse cx="${F.e[0]}" cy="${F.e[1]}" rx="${F.e[2] - 2.4}" ry="${F.e[3] - 2.4}" class="${hit(F.e[4]) ? 'pr hit' : 'pr'}"/>${lab(F.e[4], F.e[0], F.e[1])}` : ''}
+      ${F.r.map(q => room(...q)).join('')}${F.s.map(stair).join('')}${extra}
+    </g>
+    <g transform="translate(24 25) rotate(-63)" class="pc"><circle r="7.5"/><path d="M0 -10 2.2 0 0 10 -2.2 0Z"/><path d="M-10 0 0 -2.2 10 0 0 2.2Z" opacity=".55"/><text y="-11.5">N</text></g>
+    <text x="118" y="121" class="pti">${esc(F.titre)}</text>
+  </svg>`;
+}
 // La missive de chambre. Le château ne la donne qu'à un joueur que David a fait entrer (my_room répond « rien » sinon).
 // Elle vient une fois, à l'arrivée, sur chaque appareil ; ensuite dans la fiche, « Ma chambre ». La promesse se tient quand la missive est refermée, ou tout de suite s'il n'y en a pas.
 let ROOM_DONE = null;
@@ -1172,7 +1203,7 @@ function roomShow(force) {
       el.innerHTML = `<p class="rhint">Touche le sceau pour le rompre</p>
         <button class="env" data-act="rule" aria-label="Rompre le sceau"><span class="envf"></span><span class="seal2"><i class="h1"><b>EVP</b></i><i class="h2"><b>EVP</b></i></span></button>
         <div class="letter"><div class="lbody roomb"><h2>Tes appartements</h2><p class="lead">${nb('Le château a fait préparer pour toi')}</p>
-          <p class="roomn"><small>Chambre</small><b>${esc(m.n)}</b></p><p class="rooms">${esc(m.floor || '')}${m.with ? ` · avec ${esc(m.with)}` : ''}</p>${m.note ? `<p class="roomx">${esc(nb(m.note))}</p>` : ''}</div>
+          <p class="roomn"><small>Chambre</small><b>${esc(m.n)}</b></p><p class="rooms">${esc(m.floor || '')}${m.with ? ` · avec ${esc(m.with)}` : ''}</p>${planSvg(m)}${m.note ? `<p class="roomx">${esc(nb(m.note))}</p>` : ''}</div>
           <button class="gzb" data-act="roomok" id="rulesok">J'y vais</button></div>`;
       ROOM_DONE = done; document.body.appendChild(el);
       setTimeout(() => { if (el.isConnected && !el.classList.contains('open')) el.classList.add('hint'); }, 4000);
