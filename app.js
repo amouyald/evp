@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '84';
+const V = '85';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -1211,6 +1211,22 @@ function roomShow(force) {
     }).catch(() => done(false));   // pas de réseau, château d'avant les chambres : on n'insiste pas, elle reviendra à la prochaine ouverture
   });
 }
+// L'annonce du château arrive en missive cachetée chez chaque joueur dans les murs, une fois par annonce et par appareil. Elle reste aussi en avis dans la gazette.
+function annShow() {
+  const a = S.st && S.st.ann; if (!a || !a.id || !a.t || !S.token || !inWalls() || isPlebe() || S.tv || S.tab === 'bt' || ARRIVING) return;
+  if (store.get('evp_ann') === String(a.id) || document.querySelector('.modal,.reveal,#cer,#confess,#rules,.pontfx')) return;
+  const el = document.createElement('div'); el.id = 'rules'; el.className = 'annlt'; el.dataset.ann = String(a.id);
+  const FALC = `<div class="falc" aria-hidden="true"><svg viewBox="0 0 220 150"><g class="fwa"><path d="M112 70C92 30 62 8 22 10c26 12 44 32 62 66z" fill="#5a3d24"/></g>
+    <path d="M52 74c24-14 62-16 96-8l16-9c8-3 17 1 20 8l14 4-14 5c-4 8-14 12-24 10-32 12-72 12-104 2l-34 16 12-20-20-4z" fill="#3b2614"/><path d="M150 67c8-6 20-6 28 0-6 8-20 9-28 0z" fill="#e9d9b8"/><circle cx="170" cy="66" r="2.6" fill="#1a0f06"/><path d="M184 65l14 4-13 4z" fill="#d9a441"/>
+    <path d="M96 90l-4 16m18-15l2 16" stroke="#d9a441" stroke-width="3" stroke-linecap="round"/><g class="fpl"><rect x="78" y="104" width="46" height="30" rx="2" fill="#efe3c2" stroke="#8a6f44"/><path d="M78 104l23 16 23-16" fill="none" stroke="#8a6f44"/><circle cx="101" cy="122" r="5" fill="#a3241b"/></g>
+    <g class="fwb"><path d="M118 72C104 22 70-6 26-8c30 16 48 40 64 84z" fill="#3b2614"/><path d="M110 66C96 34 74 14 50 6" fill="none" stroke="#6b4a22" stroke-width="2"/></g></svg></div>`;
+  el.classList.add('fly'); setTimeout(() => el.classList.remove('fly'), 3400);
+  el.innerHTML = `${FALC}<div class="rwel"><b>${nb('Un faucon du château vient de te lâcher un pli.')}</b><span>${nb('Romps le sceau pour le lire.')}</span></div><p class="rhint">Touche le sceau pour le rompre</p>
+    <button class="env" data-act="rule" aria-label="Rompre le sceau"><span class="envf"></span><span class="seal2"><i class="h1"><b>EVP</b></i><i class="h2"><b>EVP</b></i></span></button>
+    <div class="letter"><div class="lbody roomb"><h2>Oyez, oyez !</h2><p class="annt">${esc(nb(a.t))}</p></div><button class="gzb" data-act="annmis" id="rulesok">J'ai lu</button></div>`;
+  document.body.appendChild(el);
+  setTimeout(() => { if (el.isConnected && !el.classList.contains('open')) el.classList.add('hint'); }, 4000);
+}
 // L'arrivée dans les murs, déclarée par David : le pont s'abaisse (si on vient de le voir changer), la missive de chambre, puis la lettre des règles.
 let ARRIVING = false;
 async function arrival(live) {
@@ -1882,6 +1898,7 @@ const ACT = {
   grimback: () => { const r = $('#rules'); if (r) r.classList.remove('grim'); },
   scores: () => { document.querySelectorAll('.modal').forEach(m => m.remove()); rulesShow(true); const r = $('#rules'); if (r && !r.classList.contains('roomlt')) r.classList.add('crack', 'open', 'grim'); },
   rulesok: () => { store.set('evp_rules', '1'); store.set('evp_new', null); const r = $('#rules'); if (r) r.remove(); },
+  annmis: () => { const r = $('#rules'); if (r) { if (r.dataset.ann) store.set('evp_ann', r.dataset.ann); r.remove(); } paintAlerts(); if (S.tab === 'cour') paintCourList(); },
   roomok: () => { store.set('evp_room', '1'); const r = $('#rules'); if (r) r.remove(); const f = ROOM_DONE; ROOM_DONE = null; if (f) f(true); },
   sejour: async () => {
     let m = null; try { m = (await call('my_room', {}, 8000)).room; } catch (e) { return toast('Le château ne répond pas, réessaie'); }
@@ -2250,6 +2267,7 @@ async function refresh(force) {
   const sig = JSON.stringify(st), same = sig === S.sig && !S.offline, wasOut = !!(S.st && S.st.me && S.st.me.in === false);
   if (wasOut && st.me && st.me.in === true && st.me.role === 'joueur') setTimeout(() => { S.tab = 'cour'; try { render(); } catch (e) { /* la vue se redessinera au prochain passage */ } arrival(true); }, 60);
   S.st = st; S.sig = sig; S.offline = false; markBadges(st);
+  if (st.ann && st.ann.id) setTimeout(annShow, 2500);
   syncFaces(st);   // les têtes arrivent ensuite, sans retarder l'affichage
   if (!$('#top') || (same && !force)) return;
   repaint();

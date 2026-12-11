@@ -34,7 +34,7 @@ function rpcFor(db, { admin }) {
     players: P,
     photos: [{ id: uid(900), creator: P[1].id, orion: false, members: [{ id: P[1].id, c: true }, { id: me.id, c: null }, { id: P[2].id, c: null }] }],
     duels: [{ id: uid(800), creator: P[2].id, status: 'invite', winner: null, topic: '🎯 Fléchettes : en 301', stake: 10, pot: 30, members: [{ id: P[2].id, a: true, v: null }, { id: me.id, a: null, v: null }] }],
-    frozen: false, cer: null, ann: null, freeze_at: iso(3 * 86400000), bt: { id: 1, name: 'Essai' }, hb: [0, 2, 0, -1],
+    frozen: false, cer: null, ann: db.ann || null, freeze_at: iso(3 * 86400000), bt: { id: 1, name: 'Essai' }, hb: [0, 2, 0, -1],
     badges: db.badges || [], trib: db.trib || [], wait: db.wait || null, village: db.village || [], rumor: db.rumor ? { id: 1, t: 'a déjà dormi dans une baignoire.', opts: [P[1].id, P[2].id, P[3].id, P[4].id], ends: iso(600000), st: db.rumor.st || 'open', n: 3, counts: { [P[2].id]: 2, other: 1 }, mine: db.rumor.mine || null, role: null, who: db.rumor.st === 'found' ? P[2].id : null, right: db.rumor.st === 'found' ? true : null, ok: 3, tot: 5 } : null,
     bets: [{ id: 1, t: 'Qui gagne aux fléchettes ?', o: ['Les Rouges', 'Les Bleus'], s: 3, st: 'open', w: null, share: null, n: 2, by: null, mine: null }], feed,
   });
