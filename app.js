@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '78';
+const V = '79';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -1021,14 +1021,18 @@ const PONT_AT = Date.parse('2026-12-11T15:00:00+01:00');
 // Le pont-levis dessiné au trait, vu de côté : la porte du château à gauche, les douves, la berge à droite. « a » est l'angle du tablier (75° levé, 0° abaissé) ; les chaînes suivent.
 const PONT_UP = 62;
 function pontGeo(a) { const r = a * Math.PI / 180, x = 136 + 84 * Math.cos(r), y = 118 - 84 * Math.sin(r); return { x: +x.toFixed(1), y: +y.toFixed(1) }; }
-function pontSvg(a = PONT_UP) {
+function pontSvg(a = PONT_UP, night = false) {
   const t = pontGeo(a);
-  return `<svg class="pontsvg" viewBox="0 0 300 150" role="img" aria-label="Le pont-levis" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+  const sky = night ? `<g stroke="none"><circle cx="254" cy="28" r="24" fill="#f6e7b0" opacity=".1"/><circle cx="254" cy="28" r="12" fill="#f6e7b0" opacity=".92"/><circle cx="249" cy="24" r="10.5" fill="#0d1535"/>
+      ${[[20, 12, 0], [64, 6, 0.7], [150, 14, 1.3], [178, 34, 0.3], [204, 10, 1.9], [226, 46, 1.1], [286, 58, 0.5], [162, 62, 2.2], [282, 12, 1.6], [196, 70, 0.9], [8, 18, 2.4], [238, 84, 1.4]].map(([x, y, d]) => `<circle class="pstar" cx="${x}" cy="${y}" r="${(x + y) % 3 ? 1 : 1.5}" fill="#fff" style="animation-delay:-${d}s"/>`).join('')}
+      <circle cx="30" cy="84" r="13" fill="#ffb347" opacity=".16"/><circle cx="86" cy="84" r="13" fill="#ffb347" opacity=".16"/>
+      <path class="pflame" d="M30 90q5-8 0-15q-5 7 0 15z" fill="#ffc46a"/><path class="pflame" d="M86 90q5-8 0-15q-5 7 0 15z" fill="#ffc46a" style="animation-delay:-.27s"/></g>` : '';
+  return `<svg class="pontsvg" viewBox="0 0 300 150" role="img" aria-label="Le pont-levis" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${sky}
     <path class="pwater" d="M138 136q7-6 14 0t14 0 14 0 14 0 14 0 14 0M146 145q7-6 14 0t14 0 14 0 14 0 14 0"/>
     <path d="M222 118h70M222 118v26M236 118q4-14 10-2M262 118q5-18 12-3"/>
     <path d="M6 144V34h10V24h10v10h10V24h10v10h10V24h10v10h30v110"/>
     <path d="M96 34V16h8v8h8v-8h8v8h8v-8h8v120"/>
-    <path d="M40 144V96a18 18 0 0 1 36 0v48" fill="rgba(0,0,0,.35)"/>
+    <path d="M40 144V96a18 18 0 0 1 36 0v48" fill="${night ? 'rgba(255,170,60,.2)' : 'rgba(0,0,0,.35)'}"/>${night ? '<path d="M30 90v10M86 90v10" stroke-width="2"/>' : ''}
     <path d="M22 60v12M58 60v12M118 44v12" stroke-width="3.2"/>
     <path class="pchain" d="M136 40L${t.x} ${t.y}" stroke-width="1.5" stroke-dasharray="1.5 4.2"/>
     <g class="pdeck" transform="rotate(${-a} 136 118)"><path d="M136 118h84M136 124h84M220 118v6M157 118v6M178 118v6M199 118v6" stroke-width="2.8"/></g>
@@ -1048,9 +1052,20 @@ function pontLower() {
     requestAnimationFrame(step);
   });
 }
+const pcdParts = d => { const s = Math.max(0, Math.ceil(d / 1000)); return [Math.floor(s / 3600), Math.floor(s % 3600 / 60), s % 60].map(n => String(n).padStart(2, '0')); };
+const pcdHtml = d => pcdParts(d).map((v, i) => `${i ? '<span class="pcdc">:</span>' : ''}<span class="pcdb"><b>${v}</b><i>${['heures', 'minutes', 'secondes'][i]}</i></span>`).join('');
+// Une fois par seconde, seuls les chiffres qui changent sont réécrits ; à zéro, la carte se redessine avec le bouton.
+setInterval(() => { const d = PONT_AT - Date.now(), e = document.getElementById('pcd'), slot = document.getElementById('courSlot'); let o = document.getElementById('pcdTop');
+  // le même décompte, en médaillon sur la cour 3D : c'est la première chose qu'on voit en ouvrant le jeu avant l'heure
+  if (slot && S.st && S.st.me && d > 0 && !inWalls() && !isPlebe()) { if (!o) { o = document.createElement('button'); o.id = 'pcdTop'; o.type = 'button'; o.innerHTML = '<i>Le pont-levis s\'abaisse dans</i><b></b>'; o.addEventListener('click', () => { const c = document.querySelector('.pontcd'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); }); slot.appendChild(o); }
+    const t = pcdParts(d).join(' : '); if (o.lastElementChild.textContent !== t) o.lastElementChild.textContent = t; o.classList.toggle('hot', d < 60000); }
+  else if (o) o.remove();
+  if (!e) return; if (d <= 0) { try { render(); } catch (x) { e.remove(); } return; }
+  const v = pcdParts(d), b = e.querySelectorAll('.pcdb'); b.forEach((x, i) => { const t = x.firstElementChild; if (t && t.textContent !== v[i]) { t.textContent = v[i]; x.classList.remove('tick'); void x.offsetWidth; x.classList.add('tick'); } });
+  const c = e.closest('.pontcd'); if (c) c.classList.toggle('hot', d < 60000); }, 1000);
 function pontCard() {
   if (inWalls() || isPlebe()) return ''; const d = PONT_AT - Date.now();
-  if (d > 0) { const h = Math.floor(d / 3600000), m = Math.floor(d % 3600000 / 60000); return `<div class="card pontc">${pontSvg()}<h3>Le pont-levis</h3><p>Il s'abaisse vendredi à 15 h, pour ceux qui sont sur place au château. Encore ${h ? h + ' h ' : ''}${m} min. D'ici là, tu regardes la cour se remplir.</p></div>`; }
+  if (d > 0) return `<div class="card pontc pontcd${d < 60000 ? ' hot' : ''}">${pontSvg(PONT_UP, true)}<p class="pcdt">Le pont-levis s'abaisse dans</p><div class="pcd" id="pcd">${pcdHtml(d)}</div><p class="pcds">Vendredi, 15 h · pour ceux qui sont au château</p></div>`;
   return `<div class="card pontc">${pontSvg()}<h3>Le pont-levis</h3><p>Tu es hors les murs : tu regardes, tu ne marques pas encore.</p><button class="btn" data-act="pontask">Je suis au château</button></div>`;
 }
 function villagePanel(st) {

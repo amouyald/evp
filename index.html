@@ -123,6 +123,15 @@ body.xp .courbtn{bottom:calc(16px + env(safe-area-inset-bottom))}
 .house{position:relative}.house .graal{position:absolute;top:-15px;left:50%;width:24px;height:24px;margin-left:-12px;fill:var(--gold);stroke:#2b1a0b;stroke-width:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6));animation:graal 2.6s ease-in-out infinite}
 @keyframes graal{50%{transform:translateY(-3px) rotate(4deg)}}
 .pontc{border-color:var(--gold)}.pontsvg{display:block;width:100%;max-width:330px;margin:0 auto 6px;color:var(--gold)}.pontsvg .pwater{opacity:.45;stroke-width:1.6}
+.pontcd{background:linear-gradient(180deg,#0a1030,#141e48 52%,#0c1330);text-align:center;overflow:hidden;box-shadow:0 0 0 1px rgba(231,195,106,.25),0 14px 34px rgba(0,0,0,.5)}.pontcd .pontsvg{max-width:none;margin:-2px 0 2px}
+.pstar{animation:ptw 2.6s ease-in-out infinite}@keyframes ptw{50%{opacity:.12}}.pflame{transform-box:fill-box;transform-origin:50% 100%;animation:pfl .46s ease-in-out infinite alternate}@keyframes pfl{to{transform:scale(1.18,.8) skewX(6deg)}}
+.pcdt{font-family:'Fondamento',Georgia,serif;color:#f0dfb4;font-size:1.18rem;margin:2px 0 10px}.pcds{opacity:.72;font-size:.8rem;margin:10px 0 2px;letter-spacing:.02em}
+.pcd{display:flex;justify-content:center;align-items:flex-start;gap:6px}.pcdb{flex:1 1 0;max-width:92px;min-width:0;padding:10px 2px 7px;border-radius:14px;background:linear-gradient(180deg,#202b5e,#0b1130);border:1px solid rgba(231,195,106,.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -14px 22px rgba(0,0,0,.35),0 8px 20px rgba(0,0,0,.5);overflow:hidden}
+.pcdb b{display:block;font:900 2.55rem/1 'Cinzel Decorative',Georgia,serif;color:#f3d27a;text-shadow:0 0 16px rgba(243,210,122,.6),0 2px 0 rgba(0,0,0,.5);font-variant-numeric:tabular-nums lining-nums}.pcdb i{display:block;margin-top:6px;font-style:normal;font-size:.58rem;letter-spacing:.16em;text-transform:uppercase;color:#cfd6f5;opacity:.75}
+.pcdc{font:900 2rem/1.75 'Cinzel Decorative',Georgia,serif;color:#f3d27a;opacity:.7;animation:ptw 1s steps(1) infinite}.pcdb.tick b{animation:ptick .38s cubic-bezier(.2,.9,.3,1.2)}@keyframes ptick{0%{transform:translateY(-34%);opacity:.15}100%{transform:none;opacity:1}}
+.pontcd.hot .pcdb{border-color:#ffd56a;box-shadow:0 0 24px rgba(255,190,80,.65),inset 0 1px 0 rgba(255,255,255,.1)}.pontcd.hot .pcdb b{color:#ffe9a8}
+@media (prefers-reduced-motion:reduce){.pstar,.pflame,.pcdc,.pcdb.tick b{animation:none}}
+#pcdTop{position:absolute;left:10px;top:10px;z-index:3;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 14px 7px;border-radius:16px;background:linear-gradient(180deg,rgba(24,32,74,.9),rgba(8,12,34,.92));border:1px solid rgba(231,195,106,.6);box-shadow:0 10px 28px rgba(0,0,0,.55),0 0 22px rgba(231,195,106,.18);color:#f0dfb4;white-space:nowrap;width:auto}#pcdTop i{font:normal .92rem 'Fondamento',Georgia,serif}#pcdTop b{font:900 1.85rem/1.05 'Cinzel Decorative',Georgia,serif;color:#f3d27a;text-shadow:0 0 16px rgba(243,210,122,.6);font-variant-numeric:tabular-nums lining-nums;letter-spacing:.02em}#pcdTop.hot{border-color:#ffd56a;box-shadow:0 0 30px rgba(255,190,80,.7)}
 .pontfx{position:fixed;top:0;right:0;bottom:0;left:0;z-index:40;background:radial-gradient(circle at 50% 42%,#1a2440,#060914 72%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;transition:opacity .35s}.pontfx.out{opacity:0}.pontfx .pontsvg{max-width:440px}.pontfx p{font-family:'Fondamento',Georgia,serif;color:var(--gold);font-size:1.35rem;margin:0}/* le pont-levis s'abaisse quand le joueur valide son serment */.pontc .btn{width:100%}.pontw{color:#ffd56a;font-weight:700}
 .quote{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-size:1.18rem;line-height:1.25;color:#eadfbd;text-align:center;max-width:420px;margin:0 auto 2px}
 #betadm textarea,#betadm select{width:100%;box-sizing:border-box;margin:4px 0 8px}
@@ -434,6 +443,6 @@ html.intro .hero.stage canvas{touch-action:none}
 })();
 </script>
 <script nomodule>window.__evpFail && window.__evpFail('navigateur trop ancien (pas de modules)');</script>
-<script type="module" src="app.js?v=78"></script>
+<script type="module" src="app.js?v=79"></script>
 </body>
 </html>
