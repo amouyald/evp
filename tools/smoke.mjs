@@ -87,7 +87,7 @@ try {
       await ck.addInitScript(() => { localStorage.setItem('evp_intro', '1'); });
       await attach(k, dbk, { admin: false }, ek); await k.goto(URL0 + '#k=abcdef0123'); await k.waitForSelector('#gate.on [data-act="gateyes"]', { timeout: 20000 }).catch(() => {});
       ok('lien personnel : le majordome l\'attendait et demande confirmation', new RegExp('Vous devez être ' + dbk.players[6].p).test(await k.locator('#bub').innerText().catch(() => '')) && await k.locator('[data-act="gatein"]').count() === 0);
-      await k.click('[data-act="gatenotme"]'); await k.waitForTimeout(200); const notme = /pas pour vous/.test(await k.locator('#bub').innerText()) && await k.locator('#gate .gbody button').count() === 0;
+      await k.click('[data-act="gatenotme"]'); await k.waitForTimeout(200); const notme = /pas pour vous/.test(await k.locator('#bub').innerText()) && await k.locator('#gate .gbody button').count() === 1 && /Réessayer/.test(await k.locator('#gate .gbody button').innerText());   // la porte reste fermée, seul « Réessayer » (rechargement) est offert
       await k.reload(); await k.waitForSelector('[data-act="gateyes"]', { timeout: 20000 }).catch(() => {}); await k.click('[data-act="gateyes"]'); await k.waitForSelector('#pin', { timeout: 20000 }).catch(() => {});
       ok('lien personnel : « Non » ferme la porte, « Oui » mène au choix du code', notme && /Bienvenue/.test(await k.locator('#app').innerText()) && !ek.length, ek.join(' | ')); await ck.close(); }
     ok('accueil : aucune erreur, aucun appel inconnu', !errs.length && !db.unknown.length, errs.concat(db.unknown).join(' | '));

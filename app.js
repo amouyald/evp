@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '75';
+const V = '76';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -426,7 +426,7 @@ function gatePaint() {
   else if (GT.step === 'pick') body = `<div class="gnames">${GT.list.map(n => `<button class="chip pick" data-act="gatewho" data-p="${esc(n)}">${esc(n)}</button>`).join('')}</div>` + b('gateback', 'Retour', true);
   else if (GT.step === 'pin') body = `<input class="pin" id="gpin" type="tel" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="Code à 4 chiffres">` + b('gateback', 'Ce n\'est pas moi', true);
   else if (GT.step === 'confirm') body = b('gateyes', 'Oui, c\'est moi') + b('gatenotme', 'Non', true);
-  else if (GT.step === 'no') body = INV.code && !GRP.code ? '' : b('gateback', 'Retour', true);
+  else if (GT.step === 'no') body = INV.code && !GRP.code ? b('gateretry', 'Réessayer', true) : b('gateback', 'Retour', true);
   el.innerHTML = GT.step ? `<div class="butler">${BUTLER}<p id="bub">${esc(GT.say)}</p></div><div class="gbody">${body}</div>` : '';
   el.classList.toggle('on', !!GT.step && GT.step !== 'go');
   const i = $('#gpin'); if (i) { i.addEventListener('input', () => { if (/^\d{4}$/.test(i.value)) ACT.gatepin(); }); setTimeout(() => i.focus(), 60); }
@@ -515,7 +515,7 @@ const crop = { img: null, z: 1, x: 0, y: 0 };
 function selfieView() {
   app.innerHTML = `<div class="pad"><h2>${R.change ? 'Refaire mon selfie' : 'Ton selfie'}</h2><p>Il ira sur ton portrait dans l'escalier et sur la tête de ton pantin dans la cour. Cadre bien ton visage dans le rond.</p>
     <div id="cropzone"></div>
-    <label class="btn ${crop.img ? 'sec' : ''}">${crop.img ? 'Reprendre la photo' : '📸 Prendre mon selfie'}<input id="selfin" type="file" accept="image/*" capture="user" hidden></label>
+    <label class="btn ${crop.img ? 'sec' : ''}">${crop.img ? 'Reprendre la photo' : '📸 Prendre mon selfie'}<input id="selfin" type="file" accept="image/*" hidden></label>
     <p></p><button class="btn" data-act="selfok" ${off(!crop.img, 'Prends d\'abord ta photo')}>C'est bon</button>${R.change ? '<p></p><button class="btn sec" data-act="back">Annuler</button>' : ''}</div>`;
   $('#selfin').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
@@ -936,7 +936,7 @@ function gzMine(st) {
   }
   const g = me.gift;
   if (g && g.open && !g.done && !st.frozen) {
-    if (!GF.open) L.push(gzPli('Tu as 3 points à offrir à quelqu\'un d\'une autre corporation.', gzBtn('data-act="gfopen"', 'Offrir')));
+    if (!GF.open && inWalls()) L.push(gzPli('Tu as 3 points à offrir à quelqu\'un d\'une autre corporation.', gzBtn('data-act="gfopen"', 'Offrir')));
     else {
       const mine = P(me.id), cand = st.players.filter(p => p.id !== mine.id && p.h !== mine.h && (p.g || 0) < 3);
       L.push(`<div class="pli" id="gift">${gzRow('Largesse', '3 points')}<div class="faces">${cand.map(p => face(p.id, GF.sel === p.id ? 'on' : '', 'gfsel')).join('')}</div>
@@ -958,7 +958,7 @@ function gazette(st, o = {}) {
     const nx = nextMove(st); if (nx) A.push(`<div class="avis next">${gzRow('À toi de jouer', '')}<p class="big">${nx[0]}</p>${gzBtn(`data-act="tab" data-t="${nx[1]}"`, nx[2])}</div>`);
     if (st.cer && CER.hidden) A.push(`<div class="avis">${gzRow('Cérémonie', 'en cours')}${gzBtn('data-act="cershow"', 'Y retourner')}</div>`);
     if (annNew) A.push(`<div class="avis">${gzRow('Le Crieur', h2m(st.ann.at))}${CRIER}<p class="big">Oyez, oyez ! ${nb(esc(st.ann.t))}</p>${gzBtn(`data-act="annok" data-id="${esc(st.ann.id)}"`, 'Vu')}</div>`);
-    if (st.bt) A.push(`<div class="avis">${gzRow('Blind test', 'en cours')}<p class="big">${nb(esc(st.bt.name))}</p>${gzBtn('data-act="tab" data-t="bt"', 'Venir jouer')}</div>`);
+    if (st.bt && inWalls()) A.push(`<div class="avis">${gzRow('Blind test', 'en cours')}<p class="big">${nb(esc(st.bt.name))}</p>${gzBtn('data-act="tab" data-t="bt"', 'Venir jouer')}</div>`);
     for (const k of ((st.me.perks || {}).asks || [])) A.push(`<div class="avis">${gzRow('La Chope', '')}<p class="big"><b>${esc(P(k.by).p)}</b> exige d'être servi : ${nb(esc(k.drink))}</p></div>`);
     for (const t of (Array.isArray(st.trib) ? st.trib : [])) A.push(`<div class="avis">${gzRow('Tribunal', `${+t.n} sur ${+t.need}`)}<p class="big"><b>${esc(P(t.by).p)}</b> accuse <b>${esc(P(t.t).p)}</b> : « ${nb(esc(t.r))} »</p>${!t.me && t.t !== st.me.id && inWalls() ? gzBtn(`data-act="tribsign" data-id="${esc(t.id)}"`, 'Signer') : ''}</div>`);
     if (st.rumor) A.push(rumorBox(st.rumor));
@@ -1970,6 +1970,7 @@ const ACT = {
   gatein: () => { if (!GT.list.length) { GT.step = 'no'; GT.say = 'Personne n\'est encore entré, et vous n\'êtes pas sur ma liste. Veuillez contacter votre hôte.'; } else { GT.step = 'pick'; GT.say = 'Votre nom, je vous prie ?'; } gatePaint(); },
   gateno: () => { GT.step = 'no'; GT.say = 'Désolé, on n\'entre pas au château sans invitation. Veuillez contacter votre hôte.'; gatePaint(); },
   gateback: () => { GT.step = ''; GT.name = ''; gateShow(wSeq); },
+  gateretry: () => location.reload(),   // lien personnel : réseau perdu ou « Non » touché par erreur, on repart du début (le code du lien est gardé sur le téléphone)
   gatewho: d => { GT.name = d.p; GT.step = 'pin'; GT.say = `${d.p}, bien sûr. Votre badge, je vous prie ?`; gatePaint(); },
   gatepin: async () => { const i = $('#gpin'); if (!i || GT.busy) return; GT.busy = true;
     try { const r = await rpc('login', { p_prenom: GT.name, p_pin: i.value }); GT.busy = false; GT.banq = true; bigShow(GT.name); gateOpen(() => enter(r.token).catch(e => { toast(e.message); welcome(); })); }
