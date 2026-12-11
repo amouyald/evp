@@ -39,7 +39,7 @@ try {
     await p.waitForFunction(() => document.querySelector('#hero.on'), null, { timeout: 45000 }).catch(() => {});
     await p.click('#enter'); await p.waitForSelector('#gate.on', { timeout: 15000 }).catch(() => {});
     const gs = await p.evaluate(() => { const h = window.__evp && window.__evp.hall; return h && h.state ? h.state() : null; }).catch(() => null);
-    ok('première visite : « Entrer dans le château » remonte l\'allée et s\'arrête devant la porte fermée', await p.locator('#gate.on [data-act="gatein"]').count() === 1 && /Qui dois-je annoncer/.test(await p.locator('#bub').innerText()) && await p.locator('#scratch').count() === 0 && (!gs || gs.gate === true), JSON.stringify(gs && { gate: gs.gate, t: gs.t }));
+    ok('première visite : « Entrer au château » remonte l\'allée et s\'arrête devant la porte fermée', await p.locator('#gate.on [data-act="gatein"]').count() === 1 && /Qui dois-je annoncer/.test(await p.locator('#bub').innerText()) && await p.locator('#scratch').count() === 0 && (!gs || gs.gate === true), JSON.stringify(gs && { gate: gs.gate, t: gs.t }));
     ok('première visite : aucune erreur, aucun appel inconnu', !errs.length && !db.unknown.length, errs.concat(db.unknown).join(' | '));
     await ctx.close();
   }
@@ -62,7 +62,7 @@ try {
     const ctx3 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), r = await ctx3.newPage(); await attach(r, db, { admin: false }, []); await r.route('**/scenes.js*', x => x.abort());
     await r.goto(URL0); await r.waitForSelector('#scratch', { timeout: 20000 }); await r.waitForTimeout(1500);
     await r.evaluate(() => document.querySelector('#enter').click()); await r.waitForSelector('#gate.on', { timeout: 12000 }).catch(() => {}); await r.waitForTimeout(1500);
-    ok('page à gratter : sans 3D, « Entrer dans le château » mène quand même au majordome', await r.locator('#gate.on [data-act="gatein"]').count() === 1 && await r.locator('#scratch').count() === 0, (await r.locator('#gate.on').count()) + ' porte, ' + (await r.locator('#scratch').count()) + ' page à gratter');
+    ok('page à gratter : sans 3D, « Entrer au château » mène quand même au majordome', await r.locator('#gate.on [data-act="gatein"]').count() === 1 && await r.locator('#scratch').count() === 0, (await r.locator('#gate.on').count()) + ' porte, ' + (await r.locator('#scratch').count()) + ' page à gratter');
     await ctx3.close();
     // déjà inscrit : ?gratter permet de revoir la page d'arrivée
     const ctx4 = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), u = await ctx4.newPage(); await ctx4.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111111'); localStorage.setItem('evp_rules', '1'); localStorage.setItem('evp_intro', '1'); });

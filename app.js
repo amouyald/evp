@@ -38,13 +38,13 @@ const off = (no, why) => no ? `aria-disabled="true" data-why="${esc(why)}"` : ''
 const setOff = (b, no, why) => { if (!b) return; if (no) { b.setAttribute('aria-disabled', 'true'); b.dataset.why = why; } else b.removeAttribute('aria-disabled'); };
 const Q = {
   q1: { t: 'Samedi, 3h du matin, tu es…', o: ['en train de défier quelqu\'un au billard', 'sur la piste', 'couché', 'devant le four à pizzas'] },
-  q3: { t: 'Si tu enterrais ta vie pro demain, tu ferais quoi ?', o: ['un Ironman', 'six mois de fêtes et voyages', 'je (re)monte une boîte', 'aucune idée...'] },
-  q5: { t: 'Ton pire job ou petit boulot ?', ph: 'Ex. : vendeur de chouchous sur la plage' },
+  q3: { t: 'Si tu enterrais ta vie pro demain, tu ferais quoi ?', o: ['un Ironman', 'six mois de fêtes et voyages', 'je (re)monte une boîte', 'rien de tout ça...'] },
+  q5: { t: 'Ton pire job ou petit boulot ?', ph: 'Ex. : vendeur de chouchous sur une plage nudiste' },
   q6: { t: 'Ton talent caché ou inutile ?', ph: 'Ex. : je récite l\'alphabet à l\'envers' },
   q7: { t: 'À 8 ans, tu voulais devenir… ?', ph: 'Ex. : dresseuse de dauphins' },
   q8: { t: 'Un truc que presque personne ici ne sait sur toi ?', ph: 'Ex. : j\'ai été figurant dans un clip' },
 };
-const TXT = ['q5', 'q6', 'q7', 'q8'];
+const TXT = ['q5'];   // la seule question libre du jeu (décision de David) : les trois autres (q6 à q8) ne sont plus proposées nulle part, le confessionnal fait le reste
 const INVITE_MSG = (p, url) => `Au fait, j'ai mis les infos pour l'event sur ce lien :\n${url}`;   // volontairement anodin : la surprise est derrière le lien
 const COUR = ['👑 Sa Majesté', '⚔️ Chevalier', '🃏 Bouffon', '🛎️ Valet'];
 // Rang affiché : les ex æquo partagent le même rang (1, 1, 3). L'ordre de la liste, lui, ne change pas (à points égaux : ordre alphabétique).
@@ -93,7 +93,7 @@ const BLIND = () => store.get('evp_blind') !== '0';   // Admin : les billets du 
 async function pontLevis() {
   const c = store.get('evp_pont'); if (!c || !S.st) return;
   if (inWalls() || isPlebe()) { store.set('evp_pont', null); return; }
-  try { await call('presence', { p_action: 'enter', p_arg: { code: c } }); store.set('evp_pont', null); toast('Le pont-levis s\'abaisse. Bienvenue dans les murs.'); S.tab = 'cour'; await refresh(true); paintChrome(); render(); setTimeout(() => rulesShow(false), 1500); }
+  try { await call('presence', { p_action: 'enter', p_arg: { code: c } }); store.set('evp_pont', null); toast('Le pont-levis s\'abaisse. Bienvenue dans les murs.'); S.tab = 'cour'; await refresh(true); paintChrome(); render(); setTimeout(() => rulesShow(false), 1500); setTimeout(claimQr, 4000); }
   catch (e) { toast(e.message); if (!/vendredi/.test(e.message)) store.set('evp_pont', null); }
 }
 // Parchemin caché (…/#q=code), scanné avec l'appareil photo : on le garde sur le téléphone le temps que le joueur soit connecté.
@@ -285,8 +285,8 @@ function replayIntro() {
 }
 // ----------------------------------------------------------------- la page à gratter
 // Première visite : une page d'allure toute simple, qui a l'air de défiler. Dès qu'on essaie, elle se gratte comme un ticket et laisse voir le château,
-// déjà chargé derrière, avec un seul bouton : « Entrer dans le château ». Le film de l'entrée part de ce clic.
-// Sans geste pendant 15 secondes, le château gratte de lui-même, discrètement : trois traits fins sur le bouton, espacés de 4 secondes, puis la page s'efface. Personne ne reste dehors.
+// déjà chargé derrière, avec un seul bouton : « Entrer au château ». Le film de l'entrée part de ce clic.
+// Sans geste pendant 7 secondes, le château gratte de lui-même, discrètement : trois traits fins sur le bouton, espacés de 4 secondes, puis la page s'efface. Personne ne reste dehors.
 const SC = { on: false, done: false, cv: null, g: null, fx: null, w: 0, h: 0, r: 26, cell: 20, gw: 0, gh: 0, grid: null, n: 0, cta: null, pts: new Map(), mouse: null, wy: null, wx: 0, touched: false, name: '', nohall: false, idle: 0, at: 0, self: 0, parts: [], raf: 0, ft: 0, key: null };
 const SC_PAGE = [   // la page d'arrivée, volontairement banale : [genre, texte]
   ['h1', 'EVP'], ['sub', 'Enterrement de vie professionnelle de David'], ['hr'],
@@ -299,7 +299,7 @@ const SC_PAGE = [   // la page d'arrivée, volontairement banale : [genre, texte
   ['h2', '4. Le règlement intérieur'], ['p', 'Il se découvre sur place.'],
   ['h2', '5. Questions fréquentes'], ['p', 'Y a-t-il autre chose sur cette page ? Oui.'],
 ];
-const scratchHtml = () => `<canvas id="scratch" aria-hidden="true"></canvas><canvas id="scratchfx" aria-hidden="true"></canvas><button class="enter" id="enter" data-act="enter">Entrer dans le château</button>`;
+const scratchHtml = () => `<canvas id="scratch" aria-hidden="true"></canvas><canvas id="scratchfx" aria-hidden="true"></canvas><button class="enter" id="enter" data-act="enter">Entrer au château</button>`;
 // La page est dessinée dans un canevas (et non écrite en HTML) : c'est ce qui permet de l'effacer sous le doigt, texte compris.
 function scratchDraw() {
   const cv = SC.cv; if (!cv) return; const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
@@ -409,13 +409,13 @@ function scratchMount() {
   }, { passive: false });
   SC.key = e => { if (!SC.on || SC.done || !['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', ' ', 'Home', 'End'].includes(e.key)) return; e.preventDefault(); SC.at = performance.now(); scratchSelf(); };
   document.addEventListener('keydown', SC.key);
-  clearInterval(SC.idle); SC.idle = setInterval(() => { if (!SC.on || SC.done) return clearInterval(SC.idle); if (!document.hidden && performance.now() - SC.at > 15000) { SC.at = performance.now() - 11000; scratchSelf(); } }, 500);
+  clearInterval(SC.idle); SC.idle = setInterval(() => { if (!SC.on || SC.done) return clearInterval(SC.idle); if (!document.hidden && performance.now() - SC.at > 7000) { SC.at = performance.now() - 3000; scratchSelf(); } }, 500);   // premier trait après 7 s sans geste, puis un toutes les 4 s : la page s'efface vers 19 s (15 s et 27 s avant la version 77, le temps de la refermer sans rien avoir vu)
 }
 // L'arrivée au château, pour tout le monde : on remonte l'allée et on s'arrête devant la grande porte, fermée. Le majordome demande qui il doit annoncer.
 // Avec un lien personnel, il vous attendait : une confirmation (ou votre badge si vous êtes déjà inscrit) et la porte s'ouvre.
 // Sans lien, on ne peut que se faire reconnaître (prénom d'un inscrit et badge) ; sinon on reste dehors.
 // La porte ouverte, on monte l'escalier des portraits ; en haut, fondu vers la suite : la cour pour un inscrit, l'accueil pour un nouveau.
-const GT = { step: '', name: '', list: [], say: '', token: null, busy: false, next: null };
+const GT = { step: '', name: '', list: [], say: '', token: null, busy: false, next: null, net: false };   // net : la porte est restée fermée faute de réseau (on propose de réessayer, jamais de « revenir »)
 function gatePaint() {
   const el = $('#gate'); if (!el) return;
   const b = (act, label, sec, extra = '') => `<button class="btn ${sec ? 'sec' : ''}" data-act="${act}" ${extra}>${label}</button>`;
@@ -426,7 +426,7 @@ function gatePaint() {
   else if (GT.step === 'pick') body = `<div class="gnames">${GT.list.map(n => `<button class="chip pick" data-act="gatewho" data-p="${esc(n)}">${esc(n)}</button>`).join('')}</div>` + b('gateback', 'Retour', true);
   else if (GT.step === 'pin') body = `<input class="pin" id="gpin" type="tel" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="Code à 4 chiffres">` + b('gateback', 'Ce n\'est pas moi', true);
   else if (GT.step === 'confirm') body = b('gateyes', 'Oui, c\'est moi') + b('gatenotme', 'Non', true);
-  else if (GT.step === 'no') body = INV.code && !GRP.code ? b('gateretry', 'Réessayer', true) : b('gateback', 'Retour', true);
+  else if (GT.step === 'no') body = GT.net || (INV.code && !GRP.code) ? b('gateretry', 'Réessayer', true) : b('gateback', 'Retour', true);
   el.innerHTML = GT.step ? `<div class="butler">${BUTLER}<p id="bub">${esc(GT.say)}</p></div><div class="gbody">${body}</div>` : '';
   el.classList.toggle('on', !!GT.step && GT.step !== 'go');
   const i = $('#gpin'); if (i) { i.addEventListener('input', () => { if (/^\d{4}$/.test(i.value)) ACT.gatepin(); }); setTimeout(() => i.focus(), 60); }
@@ -462,13 +462,19 @@ async function welcome() {
   stopHall(); const my = ++wSeq;
   const calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches), first = !store.get('evp_intro') || /[?&]gratter\b/.test(location.search);
   const film = !calm && !lowData(), scratch = film && first; IN.seen = true; IN.ready = false; IN.on = true; IN.mode = first ? 'intro' : 'rest';
-  Object.assign(GT, { step: '', name: '', list: [], say: '', token: null, busy: false, next: null });
+  Object.assign(GT, { step: '', name: '', list: [], say: '', token: null, busy: false, next: null, net: false });
   app.innerHTML = `<div class="hero stage full" id="hero"><canvas id="hall"></canvas>${scratch ? scratchHtml() : film && first ? '<div class="introtitle"><h1>EVP</h1><p>Le château ne reçoit que sur invitation…</p></div>' : ''}<div id="gate"></div></div>`;
   window.scrollTo(0, 0);
   if (scratch) scratchMount();   // la page se gratte pendant que la 3D se charge derrière
-  if (INV.code && !INV.p) { try { const r = await rpc('invite', { p_code: INV.code }); INV.p = r.p; INV.pris = !!r.pris; INV.role = r.role || 'joueur'; } catch (e) { if (/Lien inconnu/.test(e.message)) { INV.code = null; store.set('evp_code', null); } } if (my !== wSeq) return; }
+  const shut = why => { if (my === wSeq && $('#gate')) { scratchKill(); GT.step = 'no'; GT.net = true; GT.say = 'Impossible de joindre le château : ' + why; gatePaint(); } };   // pas de réseau : la porte reste fermée, avec « Réessayer »
+  if (INV.code && !INV.p) {
+    let down = '';
+    try { const r = await rpc('invite', { p_code: INV.code }); INV.p = r.p; INV.pris = !!r.pris; INV.role = r.role || 'joueur'; } catch (e) { if (/Lien inconnu/.test(e.message)) { INV.code = null; store.set('evp_code', null); } else down = e.message; }
+    if (my !== wSeq) return;
+    if (down) return shut(down);   // le lien est peut-être bon : on ne répond pas « sans invitation » à quelqu'un que le château n'a pas pu reconnaître
+  }
   let list = [];
-  try { list = await rpc('roster_list'); } catch (e) { if (my === wSeq && $('#gate')) { scratchKill(); GT.step = 'no'; GT.say = 'Impossible de joindre le château : ' + e.message; gatePaint(); } return; }
+  try { list = await rpc('roster_list'); } catch (e) { shut(e.message); return; }
   if (my !== wSeq || !$('#gate')) return;
   list = list.filter(x => x.pris); GT.list = list.map(x => x.p);   // l'escalier montre ceux qui sont déjà entrés
   PT.clear(); list.forEach((x, i) => { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 340; drawPortrait(cv, x.p, null); PT.set(x.p, { cv, pris: true, i }); });
@@ -492,7 +498,7 @@ const GRP = { code: store.get('evp_g'), list: null };
 (() => { const m = /[#&]g=([a-f0-9]{10})\b/i.exec(location.hash || ''); if (!m) return; GRP.code = m[1].toLowerCase(); store.set('evp_g', GRP.code); try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} })();
 async function grpPick(kind) {
   try { if (!GRP.list) GRP.list = (await rpc('group_list', { p_g: GRP.code })).list || []; }
-  catch (e) { if (/Lien inconnu/.test(e.message)) { GRP.code = null; store.set('evp_g', null); } GT.step = 'no'; GT.say = /Lien inconnu/.test(e.message) ? 'Ce pli n\'est plus valable. Veuillez contacter votre hôte.' : 'Impossible de joindre le château : ' + e.message; return gatePaint(); }
+  catch (e) { if (/Lien inconnu/.test(e.message)) { GRP.code = null; store.set('evp_g', null); } GT.step = 'no'; GT.net = !/Lien inconnu/.test(e.message); GT.say = /Lien inconnu/.test(e.message) ? 'Ce pli n\'est plus valable. Veuillez contacter votre hôte.' : 'Impossible de joindre le château : ' + e.message; return gatePaint(); }
   GT.gk = kind; GT.gl = kind === 'pris' ? [...GRP.list.filter(x => x.pris).map(x => x.p), ...GT.list].sort((a, b) => a.localeCompare(b, 'fr')) : GRP.list.filter(x => !x.pris).map(x => x.p); GT.step = 'gpick';
   GT.say = !GT.gl.length ? (kind === 'pris' ? 'Personne n\'est encore entré.' : 'Tout le village est déjà installé.') : kind === 'pris' ? 'Bon retour. Votre nom, je vous prie ?' : 'Quel dommage. Le village, lui, vous tend les bras. Votre nom, je vous prie ?';
   gatePaint();
@@ -507,13 +513,13 @@ function loginView(p) {
 }
 function pinView() {
   const t = PT.get(R.prenom), titre = t ? TITRES[(t.i * 7 + 3) % TITRES.length] : '';
-  app.innerHTML = `<div class="pad"><div class="crest" aria-hidden="true">🏰</div><h2>Bienvenue ${esc(R.prenom)}${titre ? ',<br>' + esc(titre) : ''} !</h2><p>Choisis un code à 4 chiffres. Il te servira à te reconnecter si tu changes de téléphone.</p>
+  app.innerHTML = `<div class="pad"><div class="crest" aria-hidden="true">🏰</div><h2>Bienvenue ${esc(R.prenom)}${titre ? ',<br>' + esc(titre) : ''} !</h2><p>Choisis un code à 4 chiffres. Il te servira à te reconnecter.</p>
     <input class="pin" id="pin" type="tel" inputmode="numeric" maxlength="4" autocomplete="off"><p></p><button class="btn" data-act="pinok">Continuer</button><p></p><button class="btn sec" data-act="home">Ce n'est pas moi</button></div>`;
   $('#pin').focus();
 }
 const crop = { img: null, z: 1, x: 0, y: 0 };
 function selfieView() {
-  app.innerHTML = `<div class="pad"><h2>${R.change ? 'Refaire mon selfie' : 'Ton selfie'}</h2><p>Il ira sur ton portrait dans l'escalier et sur la tête de ton pantin dans la cour. Cadre bien ton visage dans le rond.</p>
+  app.innerHTML = `<div class="pad"><h2>${R.change ? 'Refaire mon selfie' : 'Ton selfie'}</h2><p>Il ira sur ton portrait dans l'escalier et sur la tête de ton pantin dans la cour. Cadre bien tout ton visage dans le rond.</p>
     <div id="cropzone"></div>
     <label class="btn ${crop.img ? 'sec' : ''}">${crop.img ? 'Reprendre la photo' : '📸 Prendre mon selfie'}<input id="selfin" type="file" accept="image/*" hidden></label>
     <p></p><button class="btn" data-act="selfok" ${off(!crop.img, 'Prends d\'abord ta photo')}>C'est bon</button>${R.change ? '<p></p><button class="btn sec" data-act="back">Annuler</button>' : ''}</div>`;
@@ -543,14 +549,14 @@ function questionsView() {
     ${mc('q1')}${mc('q3')}${txq('q5', a)}<button class="btn" data-act="register">Continuer</button></div>`;
   bindTxq(a);
 }
-const txq = (k, a) => `<div class="card"><h3>${esc(Q[k].t)}</h3><input type="text" maxlength="80" data-k="${k}" class="qtxt" value="${esc(a[k] || '')}" placeholder="${esc(Q[k].ph)}"></div>`;
-const bindTxq = a => app.querySelectorAll('.qtxt').forEach(i => i.addEventListener('input', e => { a[e.target.dataset.k] = e.target.value; }));
-// Modifier ses réponses libres (et répondre aux questions ajoutées après son inscription).
+const txq = (k, a) => `<div class="card"><h3>${esc(Q[k].t)}</h3><textarea rows="2" maxlength="80" data-k="${k}" class="qtxt" placeholder="${esc(Q[k].ph)}">${esc(a[k] || '')}</textarea></div>`;   // deux lignes : l'exemple se lit en entier sur un téléphone
+const bindTxq = a => app.querySelectorAll('.qtxt').forEach(i => { i.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); }); i.addEventListener('input', e => { a[e.target.dataset.k] = e.target.value.replace(/\s*\n\s*/g, ' '); }); });   // une réponse tient sur une ligne : pas de retour chariot
+// Corriger sa réponse libre : une seule question, « Ton pire job ».
 const AN = {};
 function answersView() {
   const cur = (S.st && S.st.me.answers) || {}; for (const k of TXT) AN[k] = cur[k] || '';
   stopDisco(); if (cour) cour.setActive(false);
-  app.innerHTML = `<div class="pad"><h2>Mes réponses</h2>
+  app.innerHTML = `<div class="pad"><h2>Mon pire job</h2>
     ${TXT.map(k => txq(k, AN)).join('')}<button class="btn" data-act="anssave">Enregistrer</button><p></p><button class="btn sec" data-act="back">Annuler</button></div>`;
   bindTxq(AN);
 }
@@ -567,7 +573,7 @@ function reveal(house, depart, again) {
   const L = pleb ? ['Entre le Château, représenté par Gontran, directeur des ressources humaines,', `et <b>${esc(name)}</b>, ci-après le stagiaire.`, 'Poste : <b>villageois</b>', 'Durée : le week-end.', 'Rémunération : aucune. Tomates fournies.']
     : ['Entre le Château, représenté par Gontran, directeur des ressources humaines,', `et <b>${esc(name)}</b>, ci-après la recrue.`, `Poste : <b>${esc(job)}</b>`, 'Période d\'essai : le week-end.', `Rémunération : la gloire, et ${+depart || 30} points.`];
   const el = document.createElement('div'); el.className = 'reveal hire' + (calm ? ' calm' : ''); el.style.setProperty('--hc', h.c); document.body.appendChild(el);
-  el.innerHTML = `<div class="contrat"><h1><span class="hw" style="animation-delay:.3s">${pleb ? 'Convention de stage' : 'Contrat à durée indéterminée'}</span></h1>
+  el.innerHTML = `<div class="contrat"><h1><span class="hw" style="animation-delay:.3s">${pleb ? 'Convention de stage' : 'CDI (Contrat à durée indéterminée)'}</span></h1>
     ${L.map((t, i) => `<p><span class="hw" style="animation-delay:${1.3 + i * 1.05}s">${t}</span></p>`).join('')}
     <p class="hj">${pleb ? 'Vous restez' : 'Vous rejoignez'}</p><div class="hem"></div><h2 class="hname"></h2>
     <button class="hseal" data-act="hiresign" aria-label="Signer"><span class="hwax">${pleb ? '' : h.e}</span><span class="hstamp"><b></b></span></button><p class="hsig">${again ? 'Touche la cire pour refermer' : 'Appuie sur la cire pour signer'}</p></div><button class="hskip">Passer</button>`;
@@ -596,8 +602,10 @@ async function confessOpen(first) {
   let el = $('#confess'); if (!el) { el = document.createElement('div'); el.id = 'confess'; document.body.appendChild(el); }
   confessPaint();
 }
-document.addEventListener('input', e => { const t = e.target; if (!t || !t.dataset || !t.dataset.cf) return; const c = t.closest('.cfcard'), n = t.value.trim().length, b = c && c.querySelector('[data-act="cfsend"]'), s = c && c.querySelector('.cfn');
-  setOff(b, n < 15, `Encore ${15 - n} caractère${15 - n > 1 ? 's' : ''}`); if (s) s.textContent = n < 15 ? `encore ${15 - n} caractère${15 - n > 1 ? 's' : ''}` : `${n} sur 140`; });
+// Un vrai billet : 15 caractères, deux mots, cinq lettres différentes (« aaaaaaaaaaaaaaa » ne fait ni une rumeur ni une question de quiz). Rend la raison du refus, ou '' si le billet peut partir.
+const cfWhy = t => { const s = String(t || '').trim(), n = s.length; return n < 15 ? `Encore ${15 - n} caractère${15 - n > 1 ? 's' : ''}` : (s.split(/\s+/).length < 2 || new Set(s.toLowerCase().replace(/[\s\d.,;:!?'"()«»…-]/g, '')).size < 5) ? 'Un vrai billet : quelques mots' : ''; };
+document.addEventListener('input', e => { const t = e.target; if (!t || !t.dataset || !t.dataset.cf) return; const c = t.closest('.cfcard'), n = t.value.trim().length, why = cfWhy(t.value), b = c && c.querySelector('[data-act="cfsend"]'), s = c && c.querySelector('.cfn');
+  setOff(b, !!why, why); if (s) s.textContent = why ? why.charAt(0).toLowerCase() + why.slice(1) : `${n} sur 140`; });
 function confessPaint() {
   const el = $('#confess'), d = CF.d; if (!el || !d) return;
   const done = new Set(d.done || []), open = (d.orders || []).filter(o => o.st !== 'done' && o.st !== 'none' && !done.has(o.p));
@@ -619,7 +627,8 @@ function confessPaint() {
     <p class="cfwhy">Ce que tu glisses ici deviendra une rumeur : tout le château votera pour deviner de qui il s'agit. Une anecdote drôle, une habitude inavouable, un exploit oublié… Plus c'est insolite, plus ce sera dur à trouver. Ton nom ne sortira jamais.</p>
     ${[...done].map(n => `<div class="cfcard done"><div class="cfwho">${cfFace(n)}<b>${esc(n)}</b><i>✓</i></div></div>`).join('')}${todo.map(card).join('')}
     ${sugg}${CF.pick ? `<div class="cfpick">${left.map(n => `<button class="cfp" data-act="cfchoose" data-p="${esc(n)}">${cfFace(n)}<span>${esc(n)}</span></button>`).join('')}</div>` : (can ? `<button class="btn sec" data-act="cfmore">${sugg ? 'Quelqu\'un d\'autre' : 'Un autre ?'}</button>` : '')}
-    <button class="btn" data-act="cfdone" ${off(CF.first && !done.size, 'Glisse d\'abord un billet')}>${CF.first ? 'Continuer' : 'Fermer'}</button></div>`;
+    ${CF.first && !done.size ? '<button class="btn sec" data-act="cfpass">Plus tard</button>' : ''}
+    <button class="btn" data-act="cfdone" ${off(CF.first && !done.size, 'Glisse d\'abord un billet')}>${CF.first ? 'Continuer' : 'Fermer'}</button></div>`;   // « Plus tard » : personne ne reste enfermé à l'accueil faute d'inspiration ; le confessionnal reste dans la fiche
 }
 
 // ----------------------------------------------------------------- coque
@@ -701,7 +710,7 @@ function paintAlerts() {
   if (st.ann && !bt && String(store.get('evp_ann')) !== String(st.ann.id)) h += `<div class="card alert">📣 <b>${esc(st.ann.t)}</b> <span class="mut">· ${ago(st.ann.at)}</span><p></p><button class="btn sm sec" data-act="annok" data-id="${esc(st.ann.id)}">Vu</button></div>`;
   const jail = pilOf(P(me));
   if (jail && !bt) h += `<div class="card" style="border-color:var(--ko)">⛓️ <b>Tu es au pilori</b> jusqu'à ${hm(jail.u)} : « ${esc(jail.r)} »${jail.f ? `. Amende : ${+jail.f} points` : ''}. Tout le château te voit dans la cour.</div>`;
-  if (st.bt && !bt) h += wide('data-act="tab" data-t="bt"', `🎵 Blind test en cours (${esc(st.bt.name)}) : viens jouer`);
+  if (st.bt && !bt && inWalls()) h += wide('data-act="tab" data-t="bt"', `🎵 Blind test en cours (${esc(st.bt.name)}) : viens jouer`);
   if (S.tab !== 'photo' && !bt && n.ph) h += wide('data-act="tab" data-t="photo"', `📸 ${n.ph} photo${n.ph > 1 ? 's' : ''} à confirmer`);
   if (S.tab !== 'defi' && !bt && n.du) h += wide('data-act="tab" data-t="defi"', `⚔️ ${n.du} défi${n.du > 1 ? 's' : ''} t'attend${n.du > 1 ? 'ent' : ''}`);
   for (const id in THUMB.got) if (!st.photos.some(p => p.id === id)) { delete THUMB.got[id]; THUMB.asked.delete(id); }   // photo validée ou annulée : on oublie sa vignette
@@ -730,7 +739,7 @@ function render() {
 async function backToGame() { shell(); await refresh(true).catch(() => {}); if ($('#top') && S.st) { paintChrome(); render(); } }
 
 // ----------------------------------------------------------------- cour
-const MS = { open: false, busy: false }, GF = { open: false, sel: null, reason: '', busy: false }, DISCO = { on: false }, SKY = { on: false };
+const MS = { open: false, busy: false, arm: null, armT: 0 }, GF = { open: false, sel: null, reason: '', busy: false }, DISCO = { on: false }, SKY = { on: false };
 function viewCour() {
   if (S.tv) {   // grand écran : la cour en plein cadre, le classement et la gazette sur les côtés
     $('#view').innerHTML = `<div id="courSlot"></div><div id="tvl"></div><div id="tvr"></div><div class="tvx"><button data-act="tvfull" aria-label="Plein écran">⛶</button><button data-act="disco" id="discob" aria-label="Musique">🪩</button><button data-act="tvoff" aria-label="Quitter le grand écran">✕</button></div>`;
@@ -925,18 +934,18 @@ function gzMine(st) {
   const me = st.me, n = todo(st), L = [], jail = pilOf(P(me.id));
   if (jail) L.push(gzPli(`Tu es au pilori jusqu'à ${h2m(jail.u)} : « ${esc(jail.r)} »${jail.f ? `. Amende : ${pts(jail.f)}` : ''}.`));
   if (me.admin && me.crier) L.push(gzPli(`${un(me.crier)} message${me.crier > 1 ? 's' : ''} à crier dans WhatsApp.`, gzBtn('data-act="tab" data-t="admin"', 'Ouvrir')));
-  // Les trois questions libres en plus (talent caché, à 8 ans, ce que personne ne sait) ne sont plus réclamées : une seule à l'accueil, le confessionnal fait le reste. Elles restent dans la fiche, « Mes réponses ».
+  // Les trois questions libres en plus (talent caché, à 8 ans, ce que personne ne sait) ne sont plus posées nulle part : une seule à l'accueil, le confessionnal fait le reste.
   if (n.ph) L.push(gzPli(`${un(n.ph, 1)} photo${n.ph > 1 ? 's' : ''} à confirmer.`, gzBtn('data-act="tab" data-t="photo"', 'Voir')));
   if (n.du) L.push(gzPli(`${un(n.du)} défi${n.du > 1 ? 's t\'attendent' : ' t\'attend'}.`, gzBtn('data-act="tab" data-t="defi"', 'Voir')));
   const m = me.mission;
   if (m && m.id && !st.frozen) {
     if (store.get('evp_ms') !== String(m.id)) L.push(`<div class="pli seal"><p><em>Une mission secrète t'attend.</em></p><button class="wax" data-act="msseal" aria-label="Rompre le sceau">EVP</button></div>`);
     else L.push(`<div class="pli" id="mission">${gzRow('Mission', (gk => (m.left >= 2 ? `${10 * gk} points, ${5 * gk} au second essai` : `dernier essai, ${5 * gk} points`) + (gk > 1 ? ' · heure dorée' : ''))(st.golden && ts(st.golden) > Date.now() ? 2 : 1))}<p>${nb(`Trouve qui a répondu « ${esc(m.a)} » à la question « ${esc((Q[m.q] || {}).t || '')} »`)}</p>
-      ${MS.open ? `<div class="faces">${st.players.filter(p => p.id !== me.id).map(p => face(p.id, '', 'msguess')).join('')}</div>${gzBtn('data-act="msclose"', 'Pas encore trouvé')}` : gzBtn('data-act="msopen"', 'J\'ai trouvé')}</div>`);
+      ${MS.open ? `<div class="faces">${st.players.filter(p => p.id !== me.id).map(p => face(p.id, MS.arm === p.id ? 'on' : '', 'msguess')).join('')}</div>${gzBtn('data-act="msclose"', 'Pas encore trouvé')}` : gzBtn('data-act="msopen"', 'J\'ai trouvé')}</div>`);
   }
   const g = me.gift;
-  if (g && g.open && !g.done && !st.frozen) {
-    if (!GF.open && inWalls()) L.push(gzPli('Tu as 3 points à offrir à quelqu\'un d\'une autre corporation.', gzBtn('data-act="gfopen"', 'Offrir')));
+  if (g && g.open && !g.done && !st.frozen && inWalls()) {   // hors les murs, pas de cadeau du tout : ni le pli, ni le formulaire (en version 76 le formulaire s'affichait en permanence au village)
+    if (!GF.open) L.push(gzPli('Tu as 3 points à offrir à quelqu\'un d\'une autre corporation.', gzBtn('data-act="gfopen"', 'Offrir')));
     else {
       const mine = P(me.id), cand = st.players.filter(p => p.id !== mine.id && p.h !== mine.h && (p.g || 0) < 3);
       L.push(`<div class="pli" id="gift">${gzRow('Largesse', '3 points')}<div class="faces">${cand.map(p => face(p.id, GF.sel === p.id ? 'on' : '', 'gfsel')).join('')}</div>
@@ -1023,6 +1032,7 @@ function villagePanel(st) {
 }
 function spellSheet() {
   const J = inCourt(S.st.players).filter(p => !p.sp && !pilOf(p));
+  if (!J.length) return toast('Personne à ensorceler pour l\'instant : les sorts visent ceux qui sont dans les murs.');   // avant les premières arrivées, la feuille s'ouvrait sans aucune cible et sans un mot
   sheet(`<h2>Jeter un sort</h2><div class="chips">${Object.keys(SPELLS).map(k => `<button class="chip pick ${VG.spell === k ? 'on' : ''}" data-act="spellkind" data-k="${k}">${SPELLS[k][0]} ${SPELLS[k][1]}</button>`).join('')}</div>
     <div class="faces">${J.map(p => face(p.id, '', 'spellgo')).join('')}</div>`, 'tall');
 }
@@ -1100,8 +1110,8 @@ function playerCard(id) {
     ${jail && jail.tomv ? `<p class="mut">${+jail.tomv} tomate${jail.tomv > 1 ? 's' : ''} venue${jail.tomv > 1 ? 's' : ''} du village</p>` : ''}
     ${(p.it || []).map(n => perkCard(n, me)).join('')}${me ? ((S.st.me.perks || {}).spare || []).map(n => `<div class="pk">${pk3d(n)}<div class="pkt"><b>${esc(lootName(n).replace(/^(le |la |l')/, '').replace(/^./, c => c.toUpperCase()))}</b><span>Trouvé en plus du tien : offre-le à qui tu veux.</span><button class="btn sm" data-act="pkgive" data-n="${+n}">L'offrir</button></div></div>`).join('') : ''}
     ${me ? `<p class="mut">Secrets : ${myEggs(S.st).length} sur 6${q ? ` · Parchemins : ${+q.n} sur ${+q.tot}` : ''}</p><div class="acct" id="account"><div class="acth">Le jeu</div><div class="agrid"><button class="btn sm" data-act="ranks">Le classement</button><button class="btn sec sm" data-act="rules">Les règles</button><button class="btn sec sm" data-act="cfopen">Confessionnal</button></div>
-      <div class="acth">Mon dossier</div><div class="agrid"><button class="btn sec sm" data-act="contract">Mon contrat</button><button class="btn sec sm" data-act="answers">Mes réponses</button><button class="btn sec sm" data-act="chgselfie">Refaire mon selfie</button></div>
-      <div class="acth">Partir</div><div class="agrid two">${S.st.me.role === 'joueur' && S.st.me.in === true ? '<button class="btn sec sm hold" data-hold="leave"><i></i>Quitter le château</button>' : ''}<button class="btn sec sm" data-act="logout">Me déconnecter</button></div></div>` : ''}`);
+      <div class="acth">Mon dossier</div><div class="agrid"><button class="btn sec sm" data-act="contract">Mon contrat</button><button class="btn sec sm" data-act="answers">Mon pire job</button><button class="btn sec sm" data-act="chgselfie">Refaire mon selfie</button></div>
+      <div class="acth">Partir</div><div class="agrid two">${S.st.me.role === 'joueur' && S.st.me.in === true ? '<button class="btn sec sm hold" data-hold="leave"><i></i>Quitter le château</button>' : ''}<button class="btn sec sm hold" data-hold="logout"><i></i>Me déconnecter</button></div></div>` : ''}`);
   lootMount();
 }
 // Les règles du château : six sceaux, une règle sous chacun. Montré une fois, après l'entrée dans le jeu ; on le retrouve dans sa fiche.
@@ -1174,7 +1184,7 @@ const quizHead = () => { const n = Math.max(0, +S.st.me.quiz_left || 0); return 
 const quizIdle = () => { const me = S.st.me, n = Math.max(0, +me.quiz_left || 0);
   return `${quizHead()}
     ${boul === false ? `<div class="wheelbox"><b></b><div class="wheel ${QZ.spin ? 'spin' : ''}"></div></div>` : `<div class="boulier" id="boulier"></div>`}
-    ${S.st.frozen ? FROZEN('Le quiz est fermé.') : n > 0 ? `<button class="btn" data-act="qzdraw" ${QZ.spin ? 'disabled' : ''}>${boul === false ? 'Tourner la roue' : 'Tirer une boule'}</button>` : `<p class="mut">${me.quiz_at ? `Prochain écu à ${esc(h2m(me.quiz_at))}` : (QZ.why ? esc(QZ.why) : '')}</p>${perkN(1) ? `<button class="btn sec" data-act="pkhorse">Enfourcher le destrier · ${perkN(1)}</button>` : ''}`}
+    ${S.st.frozen ? FROZEN('Le quiz est fermé.') : n > 0 ? `<button class="btn" data-act="qzdraw" ${QZ.spin ? 'disabled' : ''}>${boul === false ? 'Tourner la roue' : 'Tirer une boule'}</button>${QZ.why && !QZ.spin ? `<p class="mut">${esc(QZ.why)}</p>` : ''}` : `<p class="mut">${me.quiz_at ? `Prochain écu à ${esc(h2m(me.quiz_at))}` : (QZ.why ? esc(QZ.why) : '')}</p>${perkN(1) ? `<button class="btn sec" data-act="pkhorse">Enfourcher le destrier · ${perkN(1)}</button>` : ''}`}
     ${S.st.rumor && S.st.rumor.st === 'open' ? `<div class="gz open qzrum"><div class="gzin">${rumorBox(S.st.rumor)}</div></div>` : ''}</div>`; };
 async function viewQuiz() {
   const v = $('#view');
@@ -1690,7 +1700,7 @@ const ACT = {
   introskip: () => endIntro(),
   introreplay: () => replayIntro(),
   back: () => { R.change = false; backToGame(); },
-  logout: () => { if (confirm('Te déconnecter ? Il te faudra ton code pour revenir.')) logout(); },
+  logout: () => { document.querySelectorAll('.modal').forEach(m => m.remove()); logout(); },   // appelé par un appui long (data-hold), comme « Quitter le château » : plus de boîte de dialogue du navigateur, que certains navigateurs d'applis n'affichent pas (le bouton ne faisait alors rien)
   who: d => {
     const t = (INV.p === d.p ? { pris: INV.pris, i: 0 } : null) || PT.get(d.p); if (!t) return;
     if (t.pris) { stopHall(); return loginView(d.p); }
@@ -1729,7 +1739,7 @@ const ACT = {
       toast(e.message); el.disabled = false;
     }
   },
-  tab: d => { const same = S.tab === d.t; go(d.t); if (same) window.scrollTo(0, 0); },
+  tab: d => { const same = S.tab === d.t; if (!same) QZ.why = ''; go(d.t); if (same) window.scrollTo(0, 0); },
   top: () => (S.tab === 'cour' && !S.tv ? playerCard(S.st.me.id) : go('cour')),   // l'en-tête : retour à la cour, ou sa propre fiche si on y est déjà
   ranks: () => { const st = S.st; sheet(`<h2>Le classement</h2><div class="ranks">${st.players.map((p, i) => rankRow(p, i, st.me.id)).join('')}</div>`, 'tall'); },
   house: d => {
@@ -1753,7 +1763,7 @@ const ACT = {
     const m = S.st.me.mission, p = el && el.closest('.pli'); if (!m || !m.id) return; if (p) p.classList.add('broken');
     setTimeout(() => { store.set('evp_ms', String(m.id)); if (S.tab === 'cour' && !GF.open) paintCourList(); }, 480);
   },
-  enter: () => {   // « Entrer dans le château » : la page à gratter s'efface, le film part de l'image déjà à l'écran
+  enter: () => {   // « Entrer au château » : la page à gratter s'efface, le film part de l'image déjà à l'écran
     if (!SC.on) return; const my = wSeq, b = $('#enter'); scratchOpen(); SC.on = false; store.set('evp_intro', '1');
     if (b) { b.disabled = true; b.classList.add('go'); setTimeout(() => b.remove(), 650); }
     const start = n => {
@@ -1772,18 +1782,22 @@ const ACT = {
   },
   answers: () => answersView(),
   anssave: async (d, el) => {
-    const o = {}; for (const k of TXT) { const v = (AN[k] || '').trim(); if (v) o[k] = v; else if (k === 'q5') return toast('Garde au moins ton pire job'); }
+    const o = {}; for (const k of TXT) { const v = (AN[k] || '').trim(); if (v) o[k] = v; else return toast('Écris ton pire job'); }
     el.disabled = true;
-    try { await call('set_answers', { p_answers: o }); toast('Réponses enregistrées'); await backToGame(); } catch (e) { toast(e.message); el.disabled = false; }
+    try { await call('set_answers', { p_answers: o }); toast('Réponse enregistrée'); await backToGame(); } catch (e) { toast(e.message); el.disabled = false; }
   },
   linkstay: () => closeModal(),
   linkgo: d => { if (!/^[a-f0-9]{10}$/.test(d.code || '')) return; store.set('evp_code', d.code); store.set('evp_token', null); location.reload(); },
-  msopen: () => { MS.open = true; paintCourList(); },
-  msclose: () => { MS.open = false; paintCourList(); },
+  msopen: () => { MS.open = true; MS.arm = null; paintCourList(); },
+  msclose: () => { MS.open = false; MS.arm = null; paintCourList(); },
   msguess: async d => {
     const m = S.st.me.mission; if (MS.busy || !m || !m.id) return;
-    if (!confirm(`Désigner ${P(d.id).p} ? ${m.left >= 2 ? 'Tu as deux essais.' : 'C\'est ton dernier essai.'}`)) return;
-    MS.busy = true;
+    if (MS.arm !== d.id) {   // premier toucher : le visage est retenu, le jeu demande de confirmer ; le second, sur le même visage, désigne (plus de boîte de dialogue du navigateur : là où elles ne s'affichent pas, le bouton ne faisait rien)
+      MS.arm = d.id; clearTimeout(MS.armT); MS.armT = setTimeout(() => { MS.arm = null; if (MS.open && S.tab === 'cour' && $('#mission')) paintCourList(); }, 10000);
+      if (S.tab === 'cour') paintCourList();
+      return toast(`Touche encore ${P(d.id).p} pour confirmer${m.left >= 2 ? '' : ' : c\'est ton dernier essai'}`);   // message court : il ne doit pas masquer longtemps les visages
+    }
+    MS.arm = null; clearTimeout(MS.armT); MS.busy = true;
     try {
       const r = await call('mission_guess', { p_id: m.id, p_choice: d.id });
       if (r.correct) { MS.open = false; toast(`Mission accomplie ! +${+r.pts} points`); }
@@ -1946,9 +1960,9 @@ const ACT = {
   // cérémonie
   pontask: () => sheet(`<h2>Franchir le pont-levis</h2><p class="pontw">À faire uniquement quand tu es sur place, au château de Tharoiseau.</p>
     <p>Une fois franchi, tu joues pour de bon : photos, défis, quiz, et tes points comptent pour ta corporation. Toute la cour est prévenue de ton entrée.</p>
-    <p class="pontw">Le franchir avant d'être arrivé est interdit. Ça se voit tout de suite, et ça se paie : retour hors les murs, tribunal, pilori et points en moins.</p>
+    <p class="pontw">Le franchir avant d'être arrivé est interdit. Ça se voit tout de suite, et ça se paiera...</p>
     <button class="btn" data-hold="pontgo">Je suis au château (reste appuyé)</button>`),
-  pontgo: async () => { try { await call('pont_cross', {}); const m = document.querySelector('.modal'); if (m) m.remove(); toast('Le pont-levis s\'abaisse. Bienvenue dans les murs.'); S.tab = 'cour'; await refresh(true); paintChrome(); render(); setTimeout(() => rulesShow(false), 1500); } catch (e) { toast(e.message); } },
+  pontgo: async () => { try { await call('pont_cross', {}); const m = document.querySelector('.modal'); if (m) m.remove(); toast('Le pont-levis s\'abaisse. Bienvenue dans les murs.'); S.tab = 'cour'; await refresh(true); paintChrome(); render(); setTimeout(() => rulesShow(false), 1500); setTimeout(claimQr, 4000); } catch (e) { toast(e.message); } },
   leave: async () => { try { await call('presence', { p_action: 'leave' }); const m = document.querySelector('.modal'); if (m) m.remove(); toast('Tu as quitté le château'); await refresh(true); paintChrome(); render(); } catch (e) { toast(e.message); } },
   admin2: async d => { try { await call('presence', { p_action: d.a, p_arg: JSON.parse(d.arg || '{}') }); toast('Fait'); await refresh(true).catch(() => {}); viewAdmin(); } catch (e) { toast(e.message); } },
   pontprint: () => { const po = AD && AD.pont; if (!po || !po.bits) return toast('Affiche indisponible'); const old = $('#sheet'); if (old) old.remove(); const el = document.createElement('div'); el.id = 'sheet';
@@ -1974,7 +1988,7 @@ const ACT = {
   gatewho: d => { GT.name = d.p; GT.step = 'pin'; GT.say = `${d.p}, bien sûr. Votre badge, je vous prie ?`; gatePaint(); },
   gatepin: async () => { const i = $('#gpin'); if (!i || GT.busy) return; GT.busy = true;
     try { const r = await rpc('login', { p_prenom: GT.name, p_pin: i.value }); GT.busy = false; GT.banq = true; bigShow(GT.name); gateOpen(() => enter(r.token).catch(e => { toast(e.message); welcome(); })); }
-    catch (e) { GT.busy = false; GT.say = /Code faux/.test(e.message) ? 'Ce n\'est pas le bon badge.' : e.message; gatePaint(); } },
+    catch (e) { GT.busy = false; GT.say = /Code faux/.test(e.message) ? 'Ce n\'est pas le bon badge. Si vous l\'avez égaré, votre hôte vous en remettra un autre.' : e.message; gatePaint(); } },
   gateyes: () => gateOpen(() => ACT.who({ p: INV.p })),
   grpyes: () => { GT.step = 'no'; GT.say = 'Alors votre invitation personnelle vous attend dans vos messages : c\'est elle qui ouvre le château. Si elle manque, voyez votre hôte.'; gatePaint(); },
   grpno: () => grpPick('plebe'), grpback: () => grpPick('pris'),
@@ -1989,7 +2003,7 @@ const ACT = {
   cfmore: () => { CF.pick = true; confessPaint(); },
   cfchoose: d => { CF.pick = false; if (!CF.extra.includes(d.p)) CF.extra.push(d.p); confessPaint(); const c = document.querySelector(`#confess .cfcard[data-p="${CSS.escape(d.p)}"] textarea`); if (c) c.focus(); },
   cfsend: async (d, el) => {
-    const card = el.closest('.cfcard'), t = ((card && card.querySelector('textarea')) || {}).value || ''; if (t.trim().length < 15) return toast('Un peu plus long');
+    const card = el.closest('.cfcard'), t = ((card && card.querySelector('textarea')) || {}).value || '', why = cfWhy(t); if (why) return toast(why);
     if (CF.busy) return; CF.busy = true; el.disabled = true;
     try { const r = await call('confess', { p_action: 'send', p_arg: { subject: d.p, txt: t.trim() } }); card.classList.add('sent'); if (navigator.vibrate) navigator.vibrate(20); await new Promise(ok => setTimeout(ok, 650)); CF.d = r; if (S.st) S.st.me.billets = (r.done || []).length; confessPaint(); }
     catch (e) { toast(e.message); el.disabled = false; }
@@ -1997,6 +2011,7 @@ const ACT = {
   },
   cfmotus: async d => { try { CF.d = await call('confess', { p_action: 'motus', p_arg: { id: +d.id } }); confessPaint(); } catch (e) { toast(e.message); } },
   cfdone: () => { const el = $('#confess'); if (el) el.remove(); const f = CF.after; CF.after = null; if (f) f(); else if (CF.first && inWalls()) setTimeout(() => rulesShow(false), 600); },
+  cfpass: () => { store.set('evp_cf', '1'); ACT.cfdone(); },   // « Plus tard » à l'accueil : le confessionnal ne se rouvre plus tout seul sur ce téléphone, il reste dans la fiche
   gosok: d => ACT.adm({ a: 'gossip_ok', arg: JSON.stringify({ id: +d.id, txt: (($('#gq' + d.id) || {}).value || '').trim() || undefined }) }),
   rumvote: d => act('rumor', { p_action: 'vote', p_arg: { choice: d.c } }, () => 'Ton vote est dans l\'urne'),
   blindtog: () => { store.set('evp_blind', BLIND() ? '0' : null); viewAdmin(); },
@@ -2108,6 +2123,7 @@ async function refresh(force) {
 }
 function repaint() {
   const st = S.st; if (!st || !$('#top')) return; paintWait();
+  if (!inWalls()) { GF.open = false; MS.open = false; }   // sorti des murs avec le cadeau ou la mission dépliés : ces plis n'existent plus, la gazette doit se redessiner
   cerSync();
   paintChrome();
   if (cour) { cour.update(crowd(onCourt(st.players)), pics(), st.me.id, st.hb, { egg: !!st.me.egg, eggs: st.me.eggs || [] }); if (cour.village) cour.village(hamlet(st)); paintCourBtns(); }
@@ -2154,7 +2170,7 @@ async function enter(token) {
   shell(); cerSync(); paintChrome(); render(); debugPanel(); paintWait();   // le jeu s'affiche dès que le château a répondu ; les têtes et la 3D suivent
   syncFaces(S.st);
   claimQr(); pontLevis();
-  if (!S.tv && S.st.me.billets === 0) confessOpen(true);   // l'accueil ne se termine qu'après un premier billet
+  if (!S.tv && S.st.me.billets === 0 && !store.get('evp_cf')) confessOpen(true);   // l'accueil passe par le confessionnal : un premier billet, ou « Plus tard » (retenu sur le téléphone)
   if (!S.tv && inWalls()) setTimeout(() => { if (S.token && $('#top') && !document.querySelector('.modal,.reveal,#cer,#confess')) rulesShow(false); }, 1200);
 }
 function poll() {
@@ -2174,7 +2190,13 @@ document.addEventListener('visibilitychange', () => {
 // Un parchemin scanné est empoché dès que le joueur est connecté. Si le réseau flanche, on réessaie plus tard ; si le château refuse, on l'oublie.
 let qrBusy = false;
 async function claimQr() {
-  const code = store.get('evp_q'); if (!code || !S.token || !S.st || qrBusy) return; qrBusy = true;
+  const code = store.get('evp_q'); if (!code || !S.token || !S.st || qrBusy) return;
+  if (!inWalls()) {   // hors les murs, le château refuserait et le noterait au journal des tricheurs : le parchemin attend sur le téléphone que le pont-levis soit franchi
+    if (isPlebe()) { store.set('evp_q', null); return toast('Les parchemins se ramassent dans les murs du château.'); }
+    if (store.get('evp_qt') !== code) { store.set('evp_qt', code); toast('🗝️ Parchemin trouvé ! Franchis le pont-levis pour l\'empocher.'); }
+    return;
+  }
+  qrBusy = true;
   try {
     const r = await call('claim_qr', { p_code: code }); store.set('evp_q', null); await refresh(true).catch(() => {});
     const left = Math.max(0, (+r.tot || 0) - (+r.n || 0));

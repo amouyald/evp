@@ -7,6 +7,7 @@
     "lint": "eslint app.js scenes.js boulier.js tools",
     "versions": "node tools/check-version.mjs",
     "smoke": "node tools/smoke.mjs",
+    "audit": "node tools/audit.mjs",
     "check": "npm run -s lint && npm run -s versions && npm run -s smoke",
     "bump": "node tools/bump.mjs"
   },

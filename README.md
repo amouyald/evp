@@ -7,7 +7,7 @@ Le jeu du week-end. Site statique (GitHub Pages) et base Supabase.
 Une fois par poste de travail : `npm install`. Ce sont des outils de vérification, le site lui-même ne dépend de rien.
 
 1. `npm run bump` monte le numéro de version partout (`app.js`, `index.html`, `version.json`). Sans cela, les téléphones déjà ouverts gardent l'ancienne version : `version.json` est le fichier qu'ils consultent toutes les 3 minutes pour se mettre à jour tout seuls.
-2. `npm run check` enchaîne trois contrôles, en une trentaine de secondes : le code mort ou inconnu (ESLint), la cohérence des numéros de version, puis une vingtaine de vérifications dans un vrai navigateur face à un faux château (accueil, chaque onglet, blind test, cour 3D et son budget de passes de dessin). Si une ligne dit ÉCHEC, on ne pousse pas.
+2. `npm run check` enchaîne trois contrôles, en une trentaine de secondes : le code mort ou inconnu (ESLint), la cohérence des numéros de version, puis une vingtaine de vérifications dans un vrai navigateur face à un faux château (accueil, chaque onglet, blind test, cour 3D et son budget de passes de dessin). Si une ligne dit ÉCHEC, on ne pousse pas. `npm run audit` rejoue en plus les scénarios de blocage (porte sans réseau, confessionnal de l'accueil, compte hors les murs, pont-levis, page à gratter, libellés) : une quarantaine de vérifications, environ deux minutes.
 3. Pousser sur `main`.
 
 Sortie en deux temps, pour ne pas toucher tous les téléphones d'un coup : `npm run bump -- hold`, pousser, vérifier sur un téléphone rechargé à la main, puis `npm run bump -- release` et pousser de nouveau.
@@ -16,7 +16,7 @@ Un seul fil de discussion publie à la fois. Avant de commencer : `git pull`.
 
 ## La première visite : la page à gratter
 
-Un visiteur qui n'est jamais venu arrive sur une page d'allure banale, qui semble défiler. Dès qu'il essaie, elle se gratte comme un ticket et laisse voir le château, déjà chargé derrière, avec un seul bouton : « Entrer dans le château ». Le film de l'entrée part de ce clic. Sans geste pendant 15 secondes, trois traits fins apparaissent sur le bouton, puis la page s'efface (vers 27 secondes). Pour la revoir sur un téléphone déjà inscrit : ajouter `?gratter` à la fin de l'adresse. Le texte de la page est dans `SC_PAGE` (`app.js`).
+Un visiteur qui n'est jamais venu arrive sur une page d'allure banale, qui semble défiler. Dès qu'il essaie, elle se gratte comme un ticket et laisse voir le château, déjà chargé derrière, avec un seul bouton : « Entrer au château ». Le film de l'entrée part de ce clic. Sans geste pendant 7 secondes, trois traits fins apparaissent sur le bouton, un toutes les 4 secondes, puis la page s'efface (vers 19 secondes). Pour la revoir sur un téléphone déjà inscrit : ajouter `?gratter` à la fin de l'adresse. Le texte de la page est dans `SC_PAGE` (`app.js`).
 
 ## La cour 3D
 
