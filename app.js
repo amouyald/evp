@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '79';
+const V = '80';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -1016,8 +1016,8 @@ function gzAfter() {
 const VG = { pick: false, stake: 2, spell: 'crapaud' };
 const SPELLS = { crapaud: ['🐸', 'Crapaud', 'crapaud'], poule: ['🐔', 'Poule', 'poule'], ane: ['🫏', 'Âne', 'âne'] };
 const spellOf = p => (p && p.sp && SPELLS[p.sp]) ? SPELLS[p.sp][0] + ' ' : '';
-// Le pont-levis : un joueur hors les murs le franchit lui-même, une fois sur place. Avant vendredi 15 h le château refuse (pont_from dans la base, même heure ici pour le compte à rebours).
-const PONT_AT = Date.parse('2026-12-11T15:00:00+01:00');
+// Le pont-levis : un joueur hors les murs le franchit lui-même, une fois sur place. Avant vendredi 19 h le château refuse (pont_from dans la base, même heure ici pour le compte à rebours).
+const PONT_AT = Date.parse('2026-12-11T19:00:00+01:00');
 // Le pont-levis dessiné au trait, vu de côté : la porte du château à gauche, les douves, la berge à droite. « a » est l'angle du tablier (75° levé, 0° abaissé) ; les chaînes suivent.
 const PONT_UP = 62;
 function pontGeo(a) { const r = a * Math.PI / 180, x = 136 + 84 * Math.cos(r), y = 118 - 84 * Math.sin(r); return { x: +x.toFixed(1), y: +y.toFixed(1) }; }
@@ -1065,7 +1065,7 @@ setInterval(() => { const d = PONT_AT - Date.now(), e = document.getElementById(
   const c = e.closest('.pontcd'); if (c) c.classList.toggle('hot', d < 60000); }, 1000);
 function pontCard() {
   if (inWalls() || isPlebe()) return ''; const d = PONT_AT - Date.now();
-  if (d > 0) return `<div class="card pontc pontcd${d < 60000 ? ' hot' : ''}">${pontSvg(PONT_UP, true)}<p class="pcdt">Le pont-levis s'abaisse dans</p><div class="pcd" id="pcd">${pcdHtml(d)}</div><p class="pcds">Vendredi, 15 h · pour ceux qui sont au château</p></div>`;
+  if (d > 0) return `<div class="card pontc pontcd${d < 60000 ? ' hot' : ''}">${pontSvg(PONT_UP, true)}<p class="pcdt">Le pont-levis s'abaisse dans</p><div class="pcd" id="pcd">${pcdHtml(d)}</div><p class="pcds">Vendredi, 19 h · pour ceux qui sont au château</p></div>`;
   return `<div class="card pontc">${pontSvg()}<h3>Le pont-levis</h3><p>Tu es hors les murs : tu regardes, tu ne marques pas encore.</p><button class="btn" data-act="pontask">Je suis au château</button></div>`;
 }
 function villagePanel(st) {
