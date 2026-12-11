@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '77';
+const V = '78';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -93,7 +93,7 @@ const BLIND = () => store.get('evp_blind') !== '0';   // Admin : les billets du 
 async function pontLevis() {
   const c = store.get('evp_pont'); if (!c || !S.st) return;
   if (inWalls() || isPlebe()) { store.set('evp_pont', null); return; }
-  try { await call('presence', { p_action: 'enter', p_arg: { code: c } }); store.set('evp_pont', null); toast('Le pont-levis s\'abaisse. Bienvenue dans les murs.'); S.tab = 'cour'; await refresh(true); paintChrome(); render(); setTimeout(() => rulesShow(false), 1500); setTimeout(claimQr, 4000); }
+  try { await call('presence', { p_action: 'enter', p_arg: { code: c } }); store.set('evp_pont', null); toast('Le pont-levis s\'abaisse. Bienvenue dans les murs.'); S.tab = 'cour'; await refresh(true); paintChrome(); render(); setTimeout(() => rulesShow(!store.get('evp_rules')), 1500); setTimeout(claimQr, 4000); }
   catch (e) { toast(e.message); if (!/vendredi/.test(e.message)) store.set('evp_pont', null); }
 }
 // Parchemin caché (…/#q=code), scanné avec l'appareil photo : on le garde sur le téléphone le temps que le joueur soit connecté.
@@ -1018,10 +1018,40 @@ const SPELLS = { crapaud: ['🐸', 'Crapaud', 'crapaud'], poule: ['🐔', 'Poule
 const spellOf = p => (p && p.sp && SPELLS[p.sp]) ? SPELLS[p.sp][0] + ' ' : '';
 // Le pont-levis : un joueur hors les murs le franchit lui-même, une fois sur place. Avant vendredi 15 h le château refuse (pont_from dans la base, même heure ici pour le compte à rebours).
 const PONT_AT = Date.parse('2026-12-11T15:00:00+01:00');
+// Le pont-levis dessiné au trait, vu de côté : la porte du château à gauche, les douves, la berge à droite. « a » est l'angle du tablier (75° levé, 0° abaissé) ; les chaînes suivent.
+const PONT_UP = 62;
+function pontGeo(a) { const r = a * Math.PI / 180, x = 136 + 84 * Math.cos(r), y = 118 - 84 * Math.sin(r); return { x: +x.toFixed(1), y: +y.toFixed(1) }; }
+function pontSvg(a = PONT_UP) {
+  const t = pontGeo(a);
+  return `<svg class="pontsvg" viewBox="0 0 300 150" role="img" aria-label="Le pont-levis" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path class="pwater" d="M138 136q7-6 14 0t14 0 14 0 14 0 14 0 14 0M146 145q7-6 14 0t14 0 14 0 14 0 14 0"/>
+    <path d="M222 118h70M222 118v26M236 118q4-14 10-2M262 118q5-18 12-3"/>
+    <path d="M6 144V34h10V24h10v10h10V24h10v10h10V24h10v10h30v110"/>
+    <path d="M96 34V16h8v8h8v-8h8v8h8v-8h8v120"/>
+    <path d="M40 144V96a18 18 0 0 1 36 0v48" fill="rgba(0,0,0,.35)"/>
+    <path d="M22 60v12M58 60v12M118 44v12" stroke-width="3.2"/>
+    <path class="pchain" d="M136 40L${t.x} ${t.y}" stroke-width="1.5" stroke-dasharray="1.5 4.2"/>
+    <g class="pdeck" transform="rotate(${-a} 136 118)"><path d="M136 118h84M136 124h84M220 118v6M157 118v6M178 118v6M199 118v6" stroke-width="2.8"/></g>
+  </svg>`;
+}
+// Le pont s'abaisse : 1,6 s, puis on laisse voir le résultat. Sans animation demandée par le téléphone : directement abaissé.
+function pontLower() {
+  return new Promise(done => {
+    const el = document.createElement('div'); el.className = 'pontfx'; el.innerHTML = pontSvg(PONT_UP) + '<p>Le pont-levis s\'abaisse</p>'; document.body.appendChild(el);
+    const end = () => { if (!el.isConnected) return; el.classList.add('out'); setTimeout(() => { el.remove(); done(); }, 350); };
+    const set = a => { const t = pontGeo(a), d = el.querySelector('.pdeck'), c = el.querySelector('.pchain'); if (d) d.setAttribute('transform', `rotate(${-a} 136 118)`); if (c) c.setAttribute('d', `M136 40L${t.x} ${t.y}`); };
+    setTimeout(end, 4200);   // garde-fou : jamais plus de 4,2 s, même si le téléphone ne dessine plus
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) { set(0); return setTimeout(end, 900); }
+    const t0 = performance.now(), D = 1600;
+    const step = now => { const k = Math.max(0, Math.min(1, (now - t0) / D)), e = k < 0.86 ? Math.pow(k / 0.86, 2.2) : 1 - Math.sin((k - 0.86) / 0.14 * Math.PI) * 0.035;   // il tombe, puis rebondit à peine sur la berge
+      set(PONT_UP * (1 - e)); if (k < 1) requestAnimationFrame(step); else { set(0); if (navigator.vibrate) navigator.vibrate(40); setTimeout(end, 750); } };
+    requestAnimationFrame(step);
+  });
+}
 function pontCard() {
   if (inWalls() || isPlebe()) return ''; const d = PONT_AT - Date.now();
-  if (d > 0) { const h = Math.floor(d / 3600000), m = Math.floor(d % 3600000 / 60000); return `<div class="card pontc"><h3>Le pont-levis</h3><p>Il s'abaisse vendredi à 15 h, pour ceux qui sont sur place au château. Encore ${h ? h + ' h ' : ''}${m} min. D'ici là, tu regardes la cour se remplir.</p></div>`; }
-  return `<div class="card pontc"><h3>Le pont-levis</h3><p>Tu es hors les murs : tu regardes, tu ne marques pas encore.</p><button class="btn" data-act="pontask">Je suis au château</button></div>`;
+  if (d > 0) { const h = Math.floor(d / 3600000), m = Math.floor(d % 3600000 / 60000); return `<div class="card pontc">${pontSvg()}<h3>Le pont-levis</h3><p>Il s'abaisse vendredi à 15 h, pour ceux qui sont sur place au château. Encore ${h ? h + ' h ' : ''}${m} min. D'ici là, tu regardes la cour se remplir.</p></div>`; }
+  return `<div class="card pontc">${pontSvg()}<h3>Le pont-levis</h3><p>Tu es hors les murs : tu regardes, tu ne marques pas encore.</p><button class="btn" data-act="pontask">Je suis au château</button></div>`;
 }
 function villagePanel(st) {
   if (inWalls()) return '';
@@ -1962,7 +1992,7 @@ const ACT = {
     <p>Une fois franchi, tu joues pour de bon : photos, défis, quiz, et tes points comptent pour ta corporation. Toute la cour est prévenue de ton entrée.</p>
     <p class="pontw">Le franchir avant d'être arrivé est interdit. Ça se voit tout de suite, et ça se paiera...</p>
     <button class="btn" data-hold="pontgo">Je suis au château (reste appuyé)</button>`),
-  pontgo: async () => { try { await call('pont_cross', {}); const m = document.querySelector('.modal'); if (m) m.remove(); toast('Le pont-levis s\'abaisse. Bienvenue dans les murs.'); S.tab = 'cour'; await refresh(true); paintChrome(); render(); setTimeout(() => rulesShow(false), 1500); setTimeout(claimQr, 4000); } catch (e) { toast(e.message); } },
+  pontgo: async () => { try { await call('pont_cross', {}); const m = document.querySelector('.modal'); if (m) m.remove(); try { await pontLower(); } catch (e) { /* le dessin ne doit jamais retenir l'entrée */ } toast('Bienvenue dans les murs.'); S.tab = 'cour'; await refresh(true); paintChrome(); render(); setTimeout(() => rulesShow(!store.get('evp_rules')), 1500); setTimeout(claimQr, 4000); } catch (e) { toast(e.message); } },
   leave: async () => { try { await call('presence', { p_action: 'leave' }); const m = document.querySelector('.modal'); if (m) m.remove(); toast('Tu as quitté le château'); await refresh(true); paintChrome(); render(); } catch (e) { toast(e.message); } },
   admin2: async d => { try { await call('presence', { p_action: d.a, p_arg: JSON.parse(d.arg || '{}') }); toast('Fait'); await refresh(true).catch(() => {}); viewAdmin(); } catch (e) { toast(e.message); } },
   pontprint: () => { const po = AD && AD.pont; if (!po || !po.bits) return toast('Affiche indisponible'); const old = $('#sheet'); if (old) old.remove(); const el = document.createElement('div'); el.id = 'sheet';

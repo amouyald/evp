@@ -122,7 +122,8 @@ body.xp .courbtn{bottom:calc(16px + env(safe-area-inset-bottom))}
 @keyframes chb{50%{transform:scale(1.14) rotate(-6deg)}}
 .house{position:relative}.house .graal{position:absolute;top:-15px;left:50%;width:24px;height:24px;margin-left:-12px;fill:var(--gold);stroke:#2b1a0b;stroke-width:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6));animation:graal 2.6s ease-in-out infinite}
 @keyframes graal{50%{transform:translateY(-3px) rotate(4deg)}}
-.pontc{border-color:var(--gold)}.pontc .btn{width:100%}.pontw{color:#ffd56a;font-weight:700}
+.pontc{border-color:var(--gold)}.pontsvg{display:block;width:100%;max-width:330px;margin:0 auto 6px;color:var(--gold)}.pontsvg .pwater{opacity:.45;stroke-width:1.6}
+.pontfx{position:fixed;top:0;right:0;bottom:0;left:0;z-index:40;background:radial-gradient(circle at 50% 42%,#1a2440,#060914 72%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;transition:opacity .35s}.pontfx.out{opacity:0}.pontfx .pontsvg{max-width:440px}.pontfx p{font-family:'Fondamento',Georgia,serif;color:var(--gold);font-size:1.35rem;margin:0}/* le pont-levis s'abaisse quand le joueur valide son serment */.pontc .btn{width:100%}.pontw{color:#ffd56a;font-weight:700}
 .quote{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-size:1.18rem;line-height:1.25;color:#eadfbd;text-align:center;max-width:420px;margin:0 auto 2px}
 #betadm textarea,#betadm select{width:100%;box-sizing:border-box;margin:4px 0 8px}
 .log b.up{color:var(--ok)}.log b.dn{color:var(--ko)}
@@ -433,6 +434,6 @@ html.intro .hero.stage canvas{touch-action:none}
 })();
 </script>
 <script nomodule>window.__evpFail && window.__evpFail('navigateur trop ancien (pas de modules)');</script>
-<script type="module" src="app.js?v=77"></script>
+<script type="module" src="app.js?v=78"></script>
 </body>
 </html>
