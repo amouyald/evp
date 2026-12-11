@@ -48,6 +48,7 @@ function rpcFor(db, { admin }) {
     roster_list: () => P.map((x, i) => ({ p: x.p, pris: i < 5 })),
     group_list: () => ({ list: [{ p: 'Ronce', role: 'plebe', pris: false }, { p: 'Ortie', role: 'plebe', pris: false }, { p: 'Chardon', role: 'plebe', pris: true }] }), group_claim: a => { db.inv = { p: a.p_prenom }; return { code: 'abcdef0123' }; },
     rumor_draw: a => { (db.draw = db.draw || []).push(a); return { ok: true }; },
+    my_room: () => ({ ok: true, room: db.room || null }),   // la missive de chambre : rien, sauf si l'essai en pose une
     pont_cross: () => { db.out = false; (db.pres = db.pres || []).push({ p_action: 'cross' }); return { ok: true }; },
     portraits: () => P.slice(0, 5).map(x => ({ p: x.p, h: x.h, img: JPEG })),
     selfies: () => P.map(x => ({ id: x.id, v: 1, img: JPEG })),

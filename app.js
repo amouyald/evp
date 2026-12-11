@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '80';
+const V = '81';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -1066,7 +1066,7 @@ setInterval(() => { const d = PONT_AT - Date.now(), e = document.getElementById(
 function pontCard() {
   if (inWalls() || isPlebe()) return ''; const d = PONT_AT - Date.now();
   if (d > 0) return `<div class="card pontc pontcd${d < 60000 ? ' hot' : ''}">${pontSvg(PONT_UP, true)}<p class="pcdt">Le pont-levis s'abaisse dans</p><div class="pcd" id="pcd">${pcdHtml(d)}</div><p class="pcds">Vendredi, 19 h · pour ceux qui sont au château</p></div>`;
-  return `<div class="card pontc">${pontSvg()}<h3>Le pont-levis</h3><p>Tu es hors les murs : tu regardes, tu ne marques pas encore.</p><button class="btn" data-act="pontask">Je suis au château</button></div>`;
+  return `<div class="card pontc pontcd">${pontSvg(0, true)}<p class="pcdt">Le pont-levis est abaissé</p><p class="pcds">David t'ouvre les portes à ton arrivée au château</p></div>`;
 }
 function villagePanel(st) {
   if (inWalls()) return '';
@@ -1155,11 +1155,40 @@ function playerCard(id) {
     ${jail && jail.tomv ? `<p class="mut">${+jail.tomv} tomate${jail.tomv > 1 ? 's' : ''} venue${jail.tomv > 1 ? 's' : ''} du village</p>` : ''}
     ${(p.it || []).map(n => perkCard(n, me)).join('')}${me ? ((S.st.me.perks || {}).spare || []).map(n => `<div class="pk">${pk3d(n)}<div class="pkt"><b>${esc(lootName(n).replace(/^(le |la |l')/, '').replace(/^./, c => c.toUpperCase()))}</b><span>Trouvé en plus du tien : offre-le à qui tu veux.</span><button class="btn sm" data-act="pkgive" data-n="${+n}">L'offrir</button></div></div>`).join('') : ''}
     ${me ? `<p class="mut">Secrets : ${myEggs(S.st).length} sur 6${q ? ` · Parchemins : ${+q.n} sur ${+q.tot}` : ''}</p><div class="acct" id="account"><div class="acth">Le jeu</div><div class="agrid"><button class="btn sm" data-act="ranks">Le classement</button><button class="btn sec sm" data-act="rules">Les règles</button><button class="btn sec sm" data-act="cfopen">Confessionnal</button></div>
-      <div class="acth">Mon dossier</div><div class="agrid"><button class="btn sec sm" data-act="contract">Mon contrat</button><button class="btn sec sm" data-act="answers">Mon pire job</button><button class="btn sec sm" data-act="chgselfie">Refaire mon selfie</button></div>
-      <div class="acth">Partir</div><div class="agrid two">${S.st.me.role === 'joueur' && S.st.me.in === true ? '<button class="btn sec sm hold" data-hold="leave"><i></i>Quitter le château</button>' : ''}<button class="btn sec sm hold" data-hold="logout"><i></i>Me déconnecter</button></div></div>` : ''}`);
+      <div class="acth">Mon dossier</div><div class="agrid"><button class="btn sec sm" data-act="contract">Mon contrat</button>${S.st.me.role === 'joueur' && S.st.me.in === true ? '<button class="btn sec sm" data-act="room">Ma chambre</button>' : ''}<button class="btn sec sm" data-act="answers">Mon pire job</button><button class="btn sec sm" data-act="chgselfie">Refaire mon selfie</button></div>
+      <div class="acth">Partir</div><div class="agrid two"><button class="btn sec sm hold" data-hold="logout"><i></i>Me déconnecter</button></div></div>` : ''}`);
   lootMount();
 }
 // Les règles du château : six sceaux, une règle sous chacun. Montré une fois, après l'entrée dans le jeu ; on le retrouve dans sa fiche.
+// La missive de chambre. Le château ne la donne qu'à un joueur que David a fait entrer (my_room répond « rien » sinon).
+// Elle vient une fois, à l'arrivée, sur chaque appareil ; ensuite dans la fiche, « Ma chambre ». La promesse se tient quand la missive est refermée, ou tout de suite s'il n'y en a pas.
+let ROOM_DONE = null;
+function roomShow(force) {
+  return new Promise(done => {
+    if (!S.st || !S.token || isPlebe() || !inWalls() || (!force && store.get('evp_room')) || $('#rules')) return done(false);
+    call('my_room', {}, 8000).then(r => {
+      const m = r && r.room; if (!m || $('#rules')) return done(false);
+      const el = document.createElement('div'); el.id = 'rules'; el.className = 'roomlt';
+      el.innerHTML = `<p class="rhint">Touche le sceau pour le rompre</p>
+        <button class="env" data-act="rule" aria-label="Rompre le sceau"><span class="envf"></span><span class="seal2"><i class="h1"><b>EVP</b></i><i class="h2"><b>EVP</b></i></span></button>
+        <div class="letter"><div class="lbody roomb"><h2>Tes appartements</h2><p class="lead">${nb('Le château a fait préparer pour toi')}</p>
+          <p class="roomn"><small>Chambre</small><b>${esc(m.n)}</b></p><p class="rooms">${esc(m.floor || '')}${m.with ? ` · avec ${esc(m.with)}` : ''}</p>${m.note ? `<p class="roomx">${esc(nb(m.note))}</p>` : ''}</div>
+          <button class="gzb" data-act="roomok" id="rulesok">J'y vais</button></div>`;
+      ROOM_DONE = done; document.body.appendChild(el);
+      setTimeout(() => { if (el.isConnected && !el.classList.contains('open')) el.classList.add('hint'); }, 4000);
+    }).catch(() => done(false));   // pas de réseau, château d'avant les chambres : on n'insiste pas, elle reviendra à la prochaine ouverture
+  });
+}
+// L'arrivée dans les murs, déclarée par David : le pont s'abaisse (si on vient de le voir changer), la missive de chambre, puis la lettre des règles.
+let ARRIVING = false;
+async function arrival(live) {
+  if (ARRIVING || !S.st || !inWalls() || isPlebe() || S.tv) return; ARRIVING = true;
+  try {
+    if (live) { try { await pontLower(); } catch (e) { /* le dessin ne retient jamais l'entrée */ } toast('Bienvenue dans les murs.'); }
+    if (!document.querySelector('.modal,.reveal,#cer,#confess')) await roomShow(false);
+  } catch (e) { /* rien ne doit empêcher de jouer */ } finally { ARRIVING = false; }
+  rulesShow(live ? !store.get('evp_rules') : false);
+}
 function rulesShow(force) {
   if (!S.st || (!force && (store.get('evp_rules') || !store.get('evp_new')))) return; if ($('#rules')) return;   // d'elle-même, la lettre ne vient qu'une fois, sur le téléphone de l'inscription
   const R = [['🏰', 'Cour', 'Le classement, la gazette et les nouvelles du château.'], ['📸', 'Photo', 'Pose avec d\'autres invités. Plus vous êtes nombreux, et nouveaux les uns pour les autres, plus ça rapporte.'],
@@ -1802,6 +1831,8 @@ const ACT = {
   rule: () => { const R0 = $('#rules'); if (!R0 || R0.classList.contains('crack')) return; R0.classList.remove('hint'); R0.classList.add('crack'); if (navigator.vibrate) navigator.vibrate([12, 30, 25]); setTimeout(() => R0.classList.add('open'), 520); },
   rules: () => { document.querySelectorAll('.modal').forEach(m => m.remove()); rulesShow(true); },
   rulesok: () => { store.set('evp_rules', '1'); store.set('evp_new', null); const r = $('#rules'); if (r) r.remove(); },
+  roomok: () => { store.set('evp_room', '1'); const r = $('#rules'); if (r) r.remove(); const f = ROOM_DONE; ROOM_DONE = null; if (f) f(true); },
+  room: async () => { closeModal(); const ok = await roomShow(true); if (ok === false && !$('#rules')) toast('Ta chambre te sera donnée à ton arrivée au château'); },
   gzroll: () => { GZ.user = true; gzSet(!GZ.open); },
   gzmore: () => { GZ.all = true; paintCourList(); },
   msseal: (d, el) => {   // le sceau se rompt, la mission se lit
@@ -2160,7 +2191,8 @@ async function refresh(force) {
   const my = ++seq, st = await call('state');
   if (my < applied || !S.token) return;   // une réponse plus récente est déjà affichée
   applied = my;
-  const sig = JSON.stringify(st), same = sig === S.sig && !S.offline;
+  const sig = JSON.stringify(st), same = sig === S.sig && !S.offline, wasOut = !!(S.st && S.st.me && S.st.me.in === false);
+  if (wasOut && st.me && st.me.in === true && st.me.role === 'joueur') setTimeout(() => { S.tab = 'cour'; try { render(); } catch (e) { /* la vue se redessinera au prochain passage */ } arrival(true); }, 60);
   S.st = st; S.sig = sig; S.offline = false; markBadges(st);
   syncFaces(st);   // les têtes arrivent ensuite, sans retarder l'affichage
   if (!$('#top') || (same && !force)) return;
@@ -2216,7 +2248,7 @@ async function enter(token) {
   syncFaces(S.st);
   claimQr(); pontLevis();
   if (!S.tv && S.st.me.billets === 0 && !store.get('evp_cf')) confessOpen(true);   // l'accueil passe par le confessionnal : un premier billet, ou « Plus tard » (retenu sur le téléphone)
-  if (!S.tv && inWalls()) setTimeout(() => { if (S.token && $('#top') && !document.querySelector('.modal,.reveal,#cer,#confess')) rulesShow(false); }, 1200);
+  if (!S.tv && inWalls()) setTimeout(() => { if (S.token && $('#top') && !document.querySelector('.modal,.reveal,#cer,#confess')) arrival(false); }, 1200);
 }
 function poll() {
   if (!S.token || !S.st || document.hidden) return;
