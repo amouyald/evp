@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '100';
+const V = '101';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -149,10 +149,14 @@ async function rpc(fn, args = {}, ms = 15000) {
   if (r.status === 401 && authMode === 0) { authMode = 1; return rpc(fn, args, ms); }
   const j = await r.json().catch(() => null);
   if (!r.ok) throw new Error('Le château ne répond pas (' + r.status + '), réessaie');
-  if (j && j.err) { if (j.err === 'auth') { logout(); throw new Error('Session expirée'); } throw new Error(j.err); }
+  if (j && j.err) { if (j.err === 'auth' && TVK) throw new Error('Lien d\'écran inconnu'); if (j.err === 'auth') { logout(); throw new Error('Session expirée'); } throw new Error(j.err); }
   return j;
 }
-const call = (fn, args = {}, ms) => rpc(fn, { p_token: S.token, ...args }, ms);
+// Écran de télé (?tv=clé) : aucun compte, lecture seule. Seuls l'état et les têtes passent, par leurs fonctions dédiées ; tout le reste est refusé ici.
+const TVK = (() => { try { const v = new URLSearchParams(location.search).get('tv'); return v && /^[a-z0-9]{3,12}$/i.test(v) ? v : null; } catch (e) { return null; } })();
+const call = (fn, args = {}, ms) => TVK
+  ? (fn === 'state' ? rpc('tv_state', { p_key: TVK }, ms) : fn === 'selfies' ? rpc('tv_selfies', { p_key: TVK, p_known: args.p_known }, ms) : Promise.reject(new Error('Écran en lecture seule')))
+  : rpc(fn, { p_token: S.token, ...args }, ms);
 async function act(fn, args, okMsg, ms) {
   try { const r = await call(fn, args, ms); if (okMsg) toast(typeof okMsg === 'function' ? okMsg(r) : okMsg); await refresh(true).catch(() => {}); return r; }
   catch (e) { toast(e.message); return null; }
@@ -765,7 +769,7 @@ async function backToGame() { shell(); await refresh(true).catch(() => {}); if (
 const MS = { open: false, busy: false, arm: null, armT: 0 }, GF = { open: false, sel: null, reason: '', busy: false }, DISCO = { on: false }, SKY = { on: false };
 function viewCour() {
   if (S.tv) {   // grand écran : la cour en plein cadre, le classement et la gazette sur les côtés
-    $('#view').innerHTML = `<div id="courSlot"></div><div id="tvl"></div><div id="tvr"></div><div class="tvx"><button data-act="tvfull" aria-label="Plein écran">⛶</button><button data-act="disco" id="discob" aria-label="Musique">🪩</button><button data-act="tvoff" aria-label="Quitter le grand écran">✕</button></div>`;
+    $('#view').innerHTML = `<div id="courSlot"></div><div id="tvl"></div><div id="tvr"></div>${TVK ? '<button id="tvk" data-act="tvfull" aria-label="Plein écran"></button>' : '<div class="tvx"><button data-act="tvfull" aria-label="Plein écran">⛶</button><button data-act="disco" id="discob" aria-label="Musique">🪩</button><button data-act="tvoff" aria-label="Quitter le grand écran">✕</button></div>'}`;
     paintTv(); mountCour(); paintCourBtns(); return;
   }
   $('#view').innerHTML = `<div id="courSlot"><div class="courtop"><button data-act="tvon" class="tvb" aria-label="Affichage pour une télé ou un ordinateur" title="Affichage télé"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v12H3zM8 21h8M12 17v4"/></svg></button><button data-act="xp" id="xpb" aria-label="Explorer la cour en grand" title="Explorer en grand"><svg class="e" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="courbtn"><button data-act="skyin" class="skyz" aria-label="Zoomer dans le ciel">+</button><button data-act="skyout" class="skyz" aria-label="Dézoomer">−</button><button data-act="cheer" id="cheerb" hidden aria-label="Faire acclamer le village"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5c2.6 3 4.2 4.8 4.2 7.3a4.2 4.2 0 0 1-8.4 0c0-1.7.9-2.8 1.9-3.8.2 1.3.8 1.9 1.5 2.1-.2-2 .2-3.8.8-5.6z"/><path d="M9.8 15h4.4l-1 6.5h-2.4z"/></svg></button><button data-act="sky" id="skyb" aria-label="Lever les yeux vers le ciel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l1.9 5.6 5.6 1.9-5.6 1.9L12 18l-1.9-5.6-5.6-1.9 5.6-1.9z"/><path d="M19 16.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg></button><button data-act="disco" id="discob" aria-label="Musique"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1.5v3.7"/><circle cx="12" cy="13.4" r="8.2"/><g transform="rotate(-18 12 13.4)"><path d="M4.3 10.6h15.4M4.3 16.2h15.4M8.6 6v14.8M15.4 6v14.8"/><path d="M8.6 10.6h6.8v5.6H8.6z" fill="currentColor" fill-opacity=".55" stroke="none"/><path d="M15.4 6.6l3.6 4h-3.6zM5 16.2h3.6v4z" fill="currentColor" fill-opacity=".3" stroke="none"/></g><path d="M21 2v3.2M19.4 3.6h3.2M2.8 4.8v2.4M1.6 6h2.4" stroke-width="1.2"/></svg></button></div></div><div class="pad" id="courList"></div>`;
@@ -2330,8 +2334,8 @@ const ACT = {
   vph: async d => { try { const r = await call('vote_photo', { p_photo: d.id }); S.st.me.pv = r.mine; S.sig = ''; if (S.tab === 'galerie') viewGalerie(); } catch (e) { toast(e.message); } },
   annok: d => { store.set('evp_ann', String(d.id)); seenMark('ann' + d.id); paintAlerts(); if (S.tab === 'cour') paintCourList(); },
   tvon: () => { setTv(true); ACT.tvfull(); },
-  tvoff: () => setTv(false),
-  tvfull: () => { try { const e = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (e.requestFullscreen) e.requestFullscreen().catch(() => {}); } catch (e) {} },
+  tvoff: () => { if (!TVK) setTv(false); },
+  tvfull: () => { try { const e = document.documentElement; if (document.fullscreenElement) { if (!TVK) document.exitFullscreen(); } else if (e.requestFullscreen) e.requestFullscreen().catch(() => {}); } catch (e) {} },
   // crieur
   criwa: d => { const ta = $('#cri' + d.id); if (!ta) return; window.open('https://wa.me/?text=' + encodeURIComponent(ta.value.trim() + '\n' + gameLink()), '_blank', 'noopener'); return ACT.cri({ a: 'done', id: d.id }); },
   cricopy: d => { const ta = $('#cri' + d.id); if (ta) copyText(ta.value.trim() + '\n' + gameLink()); },
@@ -2580,7 +2584,7 @@ function paintWait() {
   el.innerHTML = `<div class="gzin"><header class="gzh"><h2>Le château n'a pas encore ouvert</h2><p>la file s'allonge devant la grille</p></header><div class="queue">${Array.from({ length: Math.max(5, +w.n) }, (_, i) => `<i class="${i < w.n ? 'in' : ''}"></i>`).join('')}</div><div class="houses">${HOUSES.map((H, k) => `<div class="house ${(w.h || [])[k] ? '' : 'off'}" style="--hc:${H.c}">${H.e}<span>${esc(H.n)}</span></div>`).join('')}</div><p class="gznote">${nb(`${+w.n} dans la file. Il en faut cinq, et un par corporation.`)}</p></div>`;
 }
 async function enter(token) {
-  S.token = token; store.set('evp_token', token); stopHall();
+  S.token = token; if (!TVK) store.set('evp_token', token); stopHall();
   S.st = await call('state'); S.sig = ''; markBadges(S.st);
   if (okImg(R.selfie) && !pic(S.st.me.id)) S.small[S.st.me.id] = R.selfie;   // on vient de s'inscrire : sa propre tête est déjà là
   shell(); cerSync(); paintChrome(); render(); debugPanel(); paintWait();   // le jeu s'affiche dès que le château a répondu ; les têtes et la 3D suivent
@@ -2782,6 +2786,13 @@ async function linkSwitch() {
 }
 async function boot() {
   loadCache();
+  if (TVK) {   // écran de télé : directement le grand écran, sans compte ni accueil
+    S.tv = true; document.body.classList.add('tv', 'tvk');
+    try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { tvWake = w; }).catch(() => {}); } catch (e) {}
+    document.addEventListener('visibilitychange', () => { try { if (!document.hidden && navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { tvWake = w; }).catch(() => {}); } catch (e) {} });
+    try { await enter('tv'); } catch (e) { app.innerHTML = `<div class="pad"><h1>EVP</h1><div class="card">${esc(e.message)}</div></div>`; setTimeout(() => location.reload(), 30000); }
+    return;
+  }
   if (new URLSearchParams(location.search).has('tv')) { S.tv = true; document.body.classList.add('tv'); }
   if (S.token && !new URLSearchParams(location.search).has('gratter')) {   // ?gratter : revoir la page d'arrivée, même déjà inscrit
     try { await enter(S.token); linkSwitch(); return; }
