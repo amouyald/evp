@@ -55,7 +55,8 @@ function rpcFor(db, { admin }) {
     duel_confirm: b => { const d = (db.duels || []).find(x => x.id === b.p_duel); if (!d) return { err: 'Rien à confirmer sur ce défi' }; d.status = 'done'; d.winner = d.winners[0]; d.at = new Date().toISOString(); return { ok: true, status: 'done' }; },
     duel_cancel: b => { const d = (db.duels || []).find(x => x.id === b.p_duel); if (d) d.status = 'annule'; return { ok: true, status: 'annule' }; },
     duel_contest: b => { const d = (db.duels || []).find(x => x.id === b.p_duel); if (!d) return { err: 'Défi introuvable' }; d.status = 'dispute'; d.cby = me.id; d.why = b.p_why; return { ok: true, status: 'dispute' }; },
-    seen: b => { db.seen = db.seen || []; (b.p_keys || []).forEach(k => { if (!db.seen.includes(k)) db.seen.push(k); }); return { ok: true, keys: db.seen }; },   // la mémoire des missives, côté château
+    seen: b => { db.seen = db.seen || []; (b.p_keys || []).forEach(k => { if (!db.seen.includes(k)) db.seen.push(k); }); return { ok: true, keys: db.seen, call: db.call && !db.seen.includes('call' + db.call) ? db.call : null }; },
+    billet_call: () => ({ ok: true, id: 77, n: 4, who: 'Brume, Cèdre, Dune, Écume' }),   // la mémoire des missives, côté château
     reveil: () => { const f = !!db.coq; db.coq = false; return f ? { ok: true, first: true, pts: 5, ann: 9999 } : { ok: true, first: false }; },   // la missive de chambre : rien, sauf si l'essai en pose une
     pont_cross: () => { db.out = false; (db.pres = db.pres || []).push({ p_action: 'cross' }); return { ok: true }; },
     portraits: () => P.slice(0, 5).map(x => ({ p: x.p, h: x.h, img: JPEG })),

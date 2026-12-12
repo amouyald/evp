@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '90';
+const V = '91';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -1222,14 +1222,16 @@ function roomShow(force) {
   });
 }
 // La mémoire des missives lues (chambre, règles, annonces) : le téléphone la garde, le château aussi. Un autre appareil, une déconnexion ou une mise à jour ne les font plus revenir.
-const SEEN = { ready: false, keys: new Set(), p: null };
+const SEEN = { ready: false, keys: new Set(), p: null, call: null, at: 0 };
 function seenLoad() {
   if (SEEN.p) return SEEN.p;
   const loc = []; if (store.get('evp_room')) loc.push('room'); if (store.get('evp_rules')) loc.push('rules'); const a = store.get('evp_ann'); if (a && /^[0-9]+$/.test(a)) loc.push('ann' + a);
-  SEEN.p = call('seen', { p_keys: loc.length ? loc : null }, 6000).then(r => { (r && r.keys || []).forEach(k => SEEN.keys.add(k)); if (SEEN.keys.has('room')) store.set('evp_room', '1'); if (SEEN.keys.has('rules')) store.set('evp_rules', '1'); })
+  SEEN.at = Date.now();
+  SEEN.p = call('seen', { p_keys: loc.length ? loc : null }, 6000).then(r => { (r && r.keys || []).forEach(k => SEEN.keys.add(k)); SEEN.call = r && r.call ? r.call : null; if (SEEN.keys.has('room')) store.set('evp_room', '1'); if (SEEN.keys.has('rules')) store.set('evp_rules', '1'); })
     .catch(() => { SEEN.p = null; }).then(() => { SEEN.ready = true; });   // château injoignable : on se fie au téléphone, et on réessaiera
   return SEEN.p;
 }
+function seenSync() { if (!SEEN.ready || Date.now() - SEEN.at < 170000) return; SEEN.at = Date.now(); call('seen', { p_keys: null }, 6000).then(r => { (r && r.keys || []).forEach(k => SEEN.keys.add(k)); SEEN.call = r && r.call ? r.call : null; }).catch(() => {}); }
 function seenMark(k) { SEEN.keys.add(k); call('seen', { p_keys: [k] }, 6000).catch(() => {}); }
 // Le premier debout : entre 5 h 30 et 11 h, le premier joueur dans les murs qui ouvre le jeu est salué par le coq. Une seule demande par téléphone et par matin.
 function coqCheck() {
@@ -1290,23 +1292,42 @@ function lossShow() {
   if (d) lossLetter(d, false);
 }
 // L'annonce du château arrive en missive cachetée chez chaque joueur dans les murs, une fois par annonce et par appareil. Elle reste aussi en avis dans la gazette.
+const FALC = `<div class="falc" aria-hidden="true"><svg viewBox="0 0 220 150"><g class="fwa"><path d="M112 70C92 30 62 8 22 10c26 12 44 32 62 66z" fill="#5a3d24"/></g>
+    <path d="M52 74c24-14 62-16 96-8l16-9c8-3 17 1 20 8l14 4-14 5c-4 8-14 12-24 10-32 12-72 12-104 2l-34 16 12-20-20-4z" fill="#3b2614"/><path d="M150 67c8-6 20-6 28 0-6 8-20 9-28 0z" fill="#e9d9b8"/><circle cx="170" cy="66" r="2.6" fill="#1a0f06"/><path d="M184 65l14 4-13 4z" fill="#d9a441"/>
+    <path d="M96 90l-4 16m18-15l2 16" stroke="#d9a441" stroke-width="3" stroke-linecap="round"/><g class="fpl"><rect x="78" y="104" width="46" height="30" rx="2" fill="#efe3c2" stroke="#8a6f44"/><path d="M78 104l23 16 23-16" fill="none" stroke="#8a6f44"/><circle cx="101" cy="122" r="5" fill="#a3241b"/></g>
+    <g class="fwb"><path d="M118 72C104 22 70-6 26-8c30 16 48 40 64 84z" fill="#3b2614"/><path d="M110 66C96 34 74 14 50 6" fill="none" stroke="#6b4a22" stroke-width="2"/></g></svg></div>`;
+// Le faucon apporte le pli : en 3D ; s'il ne peut pas voler (pas de WebGL, module introuvable), le faucon dessiné prend le relais. La missive doit porter la classe « wait » avant d'être posée.
+function falconDeliver(el) {
+  const flat = () => { if (!el.isConnected) return; el.classList.remove('wait'); el.classList.add('fly'); setTimeout(() => el.classList.remove('fly'), 3400); };
+  import('./faucon.js?v=' + V).then(m => { if (!el.isConnected) return; const f = m.flyFalcon(el); el.classList.remove('wait'); el.classList.add('fly3'); f.done.then(() => el.classList.remove('fly3')); }).catch(flat);
+}
+// La relance du confessionnal : l'admin la lance, chaque joueur dans les murs qui n'a glissé aucun billet la reçoit par faucon. Lue dès le sceau rompu.
+function callShow() {
+  if (!SEEN.call || !S.st || !S.token || !inWalls() || isPlebe() || S.tv || S.tab === 'bt' || ARRIVING || +S.st.me.billets > 0) return;
+  if (SEEN.keys.has('call' + SEEN.call) || document.querySelector('.modal,.reveal,#cer,#confess,#rules,#coq,.pontfx')) return;
+  const el = document.createElement('div'); el.id = 'rules'; el.className = 'annlt calllt wait'; el.dataset.call = String(SEEN.call);
+  el.innerHTML = `${FALC}<div class="rwel"><b>${nb('Un pli qui sent l\'encens vient de tomber du ciel.')}</b><span>${nb('Le confessionnal s\'impatiente. Romps le sceau.')}</span></div><p class="rhint">Touche le sceau pour le rompre</p>
+    <button class="env" data-act="rule" aria-label="Rompre le sceau"><span class="envf"></span><span class="seal2"><i class="h1"><b>EVP</b></i><i class="h2"><b>EVP</b></i></span></button>
+    <div class="letter"><div class="lbody roomb"><h2>Le confessionnal t'attend</h2><p class="lead">${nb('Le château a remarqué ton silence')}</p>
+      <p class="annt">${nb('Tout le monde ici a son dossier. Sauf ceux que tu protèges.')}</p>
+      <p class="lossc">${nb('Glisse un billet sur quelqu\'un : une vérité embarrassante, de préférence vérifiable. C\'est anonyme pour tous, sauf pour le château, qui n\'oublie rien.')}</p>
+      <p class="lossc">${nb('Sans billets, pas de rumeurs. Sans rumeurs, pas de pilori. Et un château sans pilori, c\'est un séminaire.')}</p>
+      <button class="glink" data-act="lossok">Je n'ai rien à dire (c'est faux)</button></div>
+      <button class="gzb" data-act="callgo" id="rulesok">Passer à confesse</button></div>`;
+  document.body.appendChild(el); falconDeliver(el);
+  setTimeout(() => { if (el.isConnected && !el.classList.contains('open')) el.classList.add('hint'); }, 4000);
+}
 function annShow() {
   const a = S.st && S.st.ann; if (!a || !a.id || !a.t || !S.token || !inWalls() || isPlebe() || S.tv || S.tab === 'bt' || ARRIVING) return;
   if (!SEEN.ready) { seenLoad(); return; }   // on attend de savoir ce que le château a déjà vu partir
   if (store.get('evp_ann') === String(a.id) || store.get('evp_anns') === String(a.id) || SEEN.keys.has('ann' + a.id) || document.querySelector('.modal,.reveal,#cer,#confess,#rules,#coq,.pontfx')) return;
   const el = document.createElement('div'); el.id = 'rules'; el.className = 'annlt'; el.dataset.ann = String(a.id);
-  const FALC = `<div class="falc" aria-hidden="true"><svg viewBox="0 0 220 150"><g class="fwa"><path d="M112 70C92 30 62 8 22 10c26 12 44 32 62 66z" fill="#5a3d24"/></g>
-    <path d="M52 74c24-14 62-16 96-8l16-9c8-3 17 1 20 8l14 4-14 5c-4 8-14 12-24 10-32 12-72 12-104 2l-34 16 12-20-20-4z" fill="#3b2614"/><path d="M150 67c8-6 20-6 28 0-6 8-20 9-28 0z" fill="#e9d9b8"/><circle cx="170" cy="66" r="2.6" fill="#1a0f06"/><path d="M184 65l14 4-13 4z" fill="#d9a441"/>
-    <path d="M96 90l-4 16m18-15l2 16" stroke="#d9a441" stroke-width="3" stroke-linecap="round"/><g class="fpl"><rect x="78" y="104" width="46" height="30" rx="2" fill="#efe3c2" stroke="#8a6f44"/><path d="M78 104l23 16 23-16" fill="none" stroke="#8a6f44"/><circle cx="101" cy="122" r="5" fill="#a3241b"/></g>
-    <g class="fwb"><path d="M118 72C104 22 70-6 26-8c30 16 48 40 64 84z" fill="#3b2614"/><path d="M110 66C96 34 74 14 50 6" fill="none" stroke="#6b4a22" stroke-width="2"/></g></svg></div>`;
   el.classList.add('wait');   // le pli reste caché tant que le faucon ne l'a pas lâché
   el.innerHTML = `${FALC}<div class="rwel"><b>${nb('Un faucon du château vient de te lâcher un pli.')}</b><span>${nb('Romps le sceau pour le lire.')}</span></div><p class="rhint">Touche le sceau pour le rompre</p>
     <button class="env" data-act="rule" aria-label="Rompre le sceau"><span class="envf"></span><span class="seal2"><i class="h1"><b>EVP</b></i><i class="h2"><b>EVP</b></i></span></button>
     <div class="letter"><div class="lbody roomb"><h2>Oyez, oyez !</h2><p class="annt">${esc(nb(a.t))}</p></div><button class="gzb" data-act="annmis" id="rulesok">J'ai lu</button></div>`;
   document.body.appendChild(el);
-  // Le faucon en 3D ; s'il ne peut pas voler (pas de WebGL, module introuvable), le faucon dessiné prend le relais.
-  const flat = () => { if (!el.isConnected) return; el.classList.remove('wait'); el.classList.add('fly'); setTimeout(() => el.classList.remove('fly'), 3400); };
-  import('./faucon.js?v=' + V).then(m => { if (!el.isConnected) return; const f = m.flyFalcon(el); el.classList.remove('wait'); el.classList.add('fly3'); f.done.then(() => el.classList.remove('fly3')); }).catch(flat);
+  falconDeliver(el);
   setTimeout(() => { if (el.isConnected && !el.classList.contains('open')) el.classList.add('hint'); }, 4000);
 }
 // L'arrivée dans les murs, déclarée par David : le pont s'abaisse (si on vient de le voir changer), la missive de chambre, puis la lettre des règles.
@@ -1545,14 +1566,17 @@ function gossipTab(a) {
       ${g.t == null ? '<p class="mut">Sous scellé : ce billet te concerne.</p>' : `${BLIND() ? `<p class="mut">Billet scellé.</p><input type="hidden" id="gq${+g.id}" value="${esc(g.t)}">` : `<input type="text" id="gq${+g.id}" maxlength="200" value="${esc(g.t)}" style="margin:6px 0">`}<button class="btn sm" data-act="gosok" data-id="${+g.id}">Approuver</button> <button class="btn sm sec" data-act="adm" data-a="gossip_no" data-arg="${arg({ id: g.id })}">Refuser</button>`}</div>`).join('')}</div>` : '';
   const ru = S.st.rumor && S.st.rumor.st === 'open' ? S.st.rumor : null;
   const rumCard = ru ? `<div class="card alert"><h3>Rumeur en cours</h3><p>« ${esc(ru.t)} » · ${+ru.n} votes · fin à ${esc(h2m(ru.ends))}</p><button class="btn sm" data-act="rumadm" data-a="stop">Clore maintenant</button> <button class="btn sm sec" data-act="rumadm" data-a="void">Annuler sans résultat</button></div>` : '';
-  return `${rumCard}${queue}<div class="card" id="asks"><h3>Récolte (${asks.length})</h3><p class="mut">À envoyer ${cnt('todo')} · En attente ${cnt('sent')} · Reçues ${cnt('done')} · Sans réponse ${cnt('none')}</p>${groups || '<p class="mut">Personne à interroger pour l\'instant.</p>'}</div>
+  const launch = `<div class="card rumtop"><h3>🤫 Rumeurs</h3><p class="mut">Le château tire un billet neuf sur quelqu'un qui est dans les murs. Tout le monde vote, toi compris : tu ne sais pas lequel sort. ${G.length} billet${G.length > 1 ? 's' : ''} en réserve.</p>
+    ${ru ? '' : '<button class="btn" data-act="rumrand">🤫 Lancer une rumeur (20 min)</button>'}
+    <p class="mut" style="margin:12px 0 6px">Pas assez de billets ? Le faucon va secouer ceux qui sont dans les murs et n'ont encore rien confié.</p><button class="btn sm sec" data-act="billetcall">🦅 Relancer les silencieux par missive</button></div>`;
+  return `${rumCard}${launch}${queue}<div class="card" id="asks"><h3>Récolte (${asks.length})</h3><p class="mut">À envoyer ${cnt('todo')} · En attente ${cnt('sent')} · Reçues ${cnt('done')} · Sans réponse ${cnt('none')}</p>${groups || '<p class="mut">Personne à interroger pour l\'instant.</p>'}</div>
     <div class="card"><h3>Demander à quelqu'un</h3>
       <select id="askwho"><option value="">Quelqu'un hors de la liste</option>${everyone.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select>
       <input type="text" id="askname" maxlength="40" placeholder="Son prénom, si elle ne vient pas" style="margin:8px 0"><input type="tel" id="asktel" maxlength="20" placeholder="Téléphone (facultatif)">
       <p class="mut" style="margin:10px 0 6px">Sur qui ?</p><div class="chips">${guests.map(n => `<button class="chip pick" data-act="askpick" data-p="${esc(n)}">${esc(n)}</button>`).join('')}</div>
       <button class="btn sm" data-act="askadd">Ajouter</button></div>
-    <div class="card" id="gossip"><h3>Indiscrétions gardées (${G.length})</h3>
-      <div class="row">${ru ? '' : '<button class="btn sm" data-act="rumrand">Rumeur au hasard (20 min)</button>'}<button class="btn sm sec" data-act="blindtog">${BLIND() ? 'Lire les billets' : 'Sceller les billets'}</button></div>${bare.length ? `<p class="mut">Rien encore sur ${bare.length} invités : ${bare.map(esc).join(', ')}.</p>` : ''}
+    <div class="card" id="gossip"><h3>Billets gardés (${G.length})</h3>
+      <div class="row"><button class="btn sm sec" data-act="blindtog">${BLIND() ? 'Lire les billets' : 'Sceller les billets'}</button></div>${bare.length ? `<p class="mut">Rien encore sur ${bare.length} invités : ${bare.map(esc).join(', ')}.</p>` : ''}
       <select id="goswho"><option value="">Qui est concerné ?</option>${guests.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select>
       <input type="text" id="gostxt" maxlength="200" placeholder="a déjà…" style="margin:8px 0"><input type="text" id="gossrc" maxlength="60" placeholder="Source (pour toi seul)">
       <select id="gosguest" style="margin:8px 0"><option value="">La source ne joue pas</option>${everyone.map(n => `<option value="${esc(n)}">Source : ${esc(n)} (écarté de la question)</option>`).join('')}</select>
@@ -1642,7 +1666,7 @@ async function viewAdmin() {
   if (S.tab !== 'admin' || !$('#view')) return;
   paintAdmin(); if (keep >= 0) window.scrollTo(0, keep);
 }
-const ADTABS = [['direct', 'En direct'], ['gossip', 'Indiscrétions'], ['setup', 'Préparer'], ['players', 'Joueurs'], ['final', 'Final']];
+const ADTABS = [['direct', 'En direct'], ['gossip', 'Rumeurs'], ['setup', 'Préparer'], ['players', 'Joueurs'], ['final', 'Final']];
 function paintAdmin() {
   if (!AD || S.tab !== 'admin' || !$('#view')) return;
   const HL = ADH;
@@ -2001,7 +2025,7 @@ const ACT = {
     if (cour && cour.tomato) cour.tomato(d.id); const m = document.querySelector('.modal'); if (m) m.classList.add('peek');
     try { const r = await call('tomato', { p_player: d.id }); const e = $('#tomn'); if (e && r.tom) e.textContent = `${+r.tom} tomate${r.tom > 1 ? 's' : ''} reçue${r.tom > 1 ? 's' : ''}`; } catch (e) { toast(e.message); }
   },
-  rule: () => { const R0 = $('#rules'); if (!R0 || R0.classList.contains('crack')) return; if (R0.dataset.ann) { store.set('evp_ann', R0.dataset.ann); seenMark('ann' + R0.dataset.ann); } if (R0.dataset.duel) seenMark('duel' + R0.dataset.duel); R0.classList.remove('hint'); R0.classList.add('crack'); if (navigator.vibrate) navigator.vibrate([12, 30, 25]); setTimeout(() => R0.classList.add('open'), 520); },
+  rule: () => { const R0 = $('#rules'); if (!R0 || R0.classList.contains('crack')) return; if (R0.dataset.ann) { store.set('evp_ann', R0.dataset.ann); seenMark('ann' + R0.dataset.ann); } if (R0.dataset.duel) seenMark('duel' + R0.dataset.duel); if (R0.dataset.call) seenMark('call' + R0.dataset.call); R0.classList.remove('hint'); R0.classList.add('crack'); if (navigator.vibrate) navigator.vibrate([12, 30, 25]); setTimeout(() => R0.classList.add('open'), 520); },
   rules: () => { document.querySelectorAll('.modal').forEach(m => m.remove()); rulesShow(true); },
   grim: () => { const r = $('#rules'); if (r) { r.classList.add('grim'); const b = r.querySelector('.gbody'); if (b) b.scrollTop = 0; } },
   enig: () => { if (ENIG.res || store.get('evp_enig')) return; ENIG.open = !ENIG.open; enigPaint(); },
@@ -2182,6 +2206,8 @@ const ACT = {
   duelout: d => sheet(`<h2>Annuler ce défi ?</h2><p class="mut">Tout le monde reprend sa mise. Possible seulement dans le quart d'heure qui suit la déclaration.</p><button class="btn" data-act="dueloutgo" data-id="${esc(d.id)}">Oui, annuler</button>`),
   dueloutgo: async d => { const r = await act('duel_cancel', { p_duel: d.id }, 'Défi annulé, les mises sont rendues.'); if (r) closeModal(); },
   contest: d => { const du = S.st.duels.find(x => x.id === d.id); if (du) lossLetter(du, true); },
+  callgo: () => { const r = $('#rules'); if (r) r.remove(); confessOpen(false); },
+  billetcall: async () => { try { const r = await call('billet_call', {}); toast(+r.n ? `Le faucon part chez ${+r.n} silencieux : ${r.who}` : 'Tout le monde dans les murs a déjà confié quelque chose'); } catch (e) { toast(e.message); } },
   lossok: () => { const r = $('#rules'); if (r) r.remove(); },
   losswarn: () => { const r = $('#rules'); if (r) r.classList.add('warn'); },
   lossgo: async () => { const r = $('#rules'); if (!r || !r.dataset.duel) return; const why = ($('#lossw') || {}).value || '';
@@ -2400,7 +2426,7 @@ async function refresh(force) {
   if (wasOut && st.me && st.me.in === true && st.me.role === 'joueur') setTimeout(() => { S.tab = 'cour'; try { render(); } catch (e) { /* la vue se redessinera au prochain passage */ } arrival(true); }, 60);
   S.st = st; S.sig = sig; S.offline = false; markBadges(st);
   if (st.ann && st.ann.id) setTimeout(annShow, 2500);
-  setTimeout(lossShow, 4200);
+  setTimeout(lossShow, 4200); setTimeout(callShow, 6000); seenSync();
   syncFaces(st);   // les têtes arrivent ensuite, sans retarder l'affichage
   if (!$('#top') || (same && !force)) return;
   repaint();
