@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '88';
+const V = '89';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -661,7 +661,7 @@ const names = ids => ids.map(id => esc(P(id).p)).join(', ');
 const todo = st => {
   const me = st.me.id;
   return { ph: st.photos.filter(p => p.members.some(m => m.id === me && m.c === null)).length,
-    du: st.duels.filter(d => (d.status === 'invite' && d.members.some(m => m.id === me && m.a === null)) || (d.status === 'playing' && d.members.some(m => m.id === me && !m.v)) || (d.status === 'dispute' && d.members.some(m => m.id === me))).length };
+    du: st.duels.filter(d => (d.status === 'invite' && d.members.some(m => m.id === me && m.a === null)) || (d.status === 'playing' && d.members.some(m => m.id === me) && (!duClaim(d) || !duWins(d).includes(me)))).length };
 };
 
 function shell() {
@@ -686,6 +686,17 @@ const hm = x => { const d = ts(x); return isNaN(d) ? '' : d.getHours() + 'h' + S
 const ord = n => n === 1 ? '1re' : (+n) + 'e';
 const gameLink = () => location.origin + location.pathname.replace(/index\.html$/, '');
 // Désigner le gagnant d'un défi se fait en deux temps (toucher, puis valider) : un doigt qui glisse ne règle plus un défi.
+// Les vainqueurs d'un défi (un seul, ou une équipe) ; duClaim : quelqu'un s'est déclaré vainqueur, un perdant doit confirmer.
+const duWins = d => (d.winners && d.winners.length ? d.winners : d.winner ? [d.winner] : []);
+const duClaim = d => d.status === 'playing' && !!d.by && !!(d.winners && d.winners.length);
+const DR = { duel: null, sel: new Set() };   // le résultat que je suis en train de désigner
+const DU_NEW = Date.parse('2026-12-12T09:30:00+01:00');   // les défaites d'avant ne partent pas en missive
+function resBox(d, me) {
+  const sel = DR.duel === d.id ? DR.sel : new Set();
+  return `<div class="faces" style="margin-top:8px">${d.members.map(m => face(m.id, sel.has(m.id) ? 'on' : '', 'ressel', `data-duel="${esc(d.id)}"`)).join('')}</div>
+    ${sel.size ? `<p class="mut" style="margin:8px 0 0">${sel.has(me) ? 'Tu te déclares vainqueur : un perdant devra confirmer.' : 'Tu t\'inclines : le résultat est enregistré tout de suite.'}</p><div class="row" style="margin-top:8px"><button class="btn sm" data-act="resgo">Valider : ${names([...sel])} ${sel.size > 1 ? 'ont' : 'a'} gagné</button><button class="btn sm sec" style="flex:0 0 auto" data-act="rescancel">Annuler</button></div>`
+      : '<p class="mut" style="margin:8px 0 0">Touche le ou les vainqueurs, puis valide.</p>'}`;
+}
 const DV = { duel: null, sel: null };
 function voteBox(d) {
   const sel = DV.duel === d.id ? DV.sel : null;
@@ -725,7 +736,6 @@ function paintAlerts() {
     if (!mine) continue;
     if (d.status === 'invite' && mine.a === null) h += `<div class="card alert">⚔️ <b>${esc(P(d.creator).p)}</b> te lance un défi${d.topic ? ' : ' + topicOf(d) : ''}${others.length > 1 ? ` (avec ${names(others.filter(i => i !== d.creator))})` : ''}. Mise : ${stake} points chacun, le gagnant rafle ${+d.pot}, les perdants récupèrent 3 points.
       <div class="row" style="margin-top:8px"><button class="btn sm" data-act="duelyes" data-id="${esc(d.id)}">J'accepte</button><button class="btn sm sec" data-act="duelno" data-id="${esc(d.id)}">Je refuse</button></div></div>`;
-    if (d.status === 'playing' && !mine.v) h += `<div class="card alert">⚔️ ${d.topic ? topicOf(d) + ' · ' : ''}Défi en cours avec ${names(others)}, ${+d.pot} points en jeu. Quand c'est joué : <b>qui a gagné ?</b>${voteBox(d)}</div>`;
   }
   el.innerHTML = h;
 }
@@ -1253,6 +1263,32 @@ function coqShow(pts) {
       <p class="cqsub">${nb('Tu es le premier debout du château.')}</p><p class="cqpts">+${pts} points</p><p class="cqleg">${nb('L\'aurore t\'appartient. Les autres dorment encore.')}</p><button class="gzb" data-act="coqok">Fièrement</button></div>`;
   document.body.appendChild(el); if (navigator.vibrate) navigator.vibrate([60, 80, 60, 80, 220]);
 }
+// La missive de défaite : chaque perdant d'un défi réglé la reçoit, quand qu'il rouvre le jeu. Il s'incline ou il conteste (deux confirmations), sans limite de durée.
+function lossLetter(d, direct) {
+  if ($('#rules')) return; const me = S.st.me.id, w = duWins(d), stake = +d.stake || 10;
+  const el = document.createElement('div'); el.id = 'rules'; el.className = 'losslt' + (direct ? ' crack open warn' : ''); el.dataset.duel = d.id;
+  el.innerHTML = `<div class="rwel"><b>${nb('Un pli scellé de noir vient d\'arriver.')}</b><span>${nb('Mauvais présage. Romps le sceau.')}</span></div><p class="rhint">Touche le sceau pour le rompre</p>
+    <button class="env" data-act="rule" aria-label="Rompre le sceau"><span class="envf"></span><span class="seal2"><i class="h1"><b>EVP</b></i><i class="h2"><b>EVP</b></i></span></button>
+    <div class="letter"><div class="lbody roomb lossa"><h2>Défaite</h2>${d.topic ? `<p class="lead">${esc(d.topic)}</p>` : ''}
+        <p class="annt">${nb(`${names(w)} ${w.length > 1 ? 'ont gagné' : 'a gagné'} ce défi contre toi${d.by ? `, d'après ${d.by === me ? 'toi-même' : esc(P(d.by).p)}` : ''}.`)}</p>
+        <p class="lossc">Il t'en coûte ${stake} points de mise. Le château t'en rend 3, par pitié.</p>
+        <button class="glink" data-act="losswarn">Je conteste</button></div>
+      <div class="lbody roomb lossb"><h2>Contester, vraiment ?</h2>
+        <p class="annt">${nb('Le château prend les contestations très au sérieux : il les confie à David.')}</p>
+        <p class="lossc">${nb('Si cette défaite est une invention, tes points reviennent et le menteur en répondra.')}</p>
+        <p class="lossc">${nb('Si tu as vraiment perdu, tu perds une deuxième fois, en public, avec 5 points d\'amende. Les mauvais perdants finissent au pilori plus souvent qu\'à leur tour.')}</p>
+        <input type="text" id="lossw" maxlength="120" placeholder="Ta version des faits (facultatif)">
+        <button class="glink" data-act="lossgo">Je conteste, et je l'assume</button></div>
+      <button class="gzb" data-act="lossok" id="rulesok">Je m'incline</button></div>`;
+  document.body.appendChild(el);
+  if (!direct) setTimeout(() => { if (el.isConnected && !el.classList.contains('open')) el.classList.add('hint'); }, 4000);
+}
+function lossShow() {
+  if (!S.st || !S.token || !inWalls() || isPlebe() || S.tv || S.tab === 'bt' || ARRIVING || !SEEN.ready) return;
+  if (document.querySelector('.modal,.reveal,#cer,#confess,#rules,#coq,.pontfx')) return; const me = S.st.me.id;
+  const d = (S.st.duels || []).find(x => x.status === 'done' && Date.parse(x.at) > DU_NEW && x.members.some(m => m.id === me) && !duWins(x).includes(me) && x.by !== me && !SEEN.keys.has('duel' + x.id));
+  if (d) lossLetter(d, false);
+}
 // L'annonce du château arrive en missive cachetée chez chaque joueur dans les murs, une fois par annonce et par appareil. Elle reste aussi en avis dans la gazette.
 function annShow() {
   const a = S.st && S.st.ann; if (!a || !a.id || !a.t || !S.token || !inWalls() || isPlebe() || S.tv || S.tab === 'bt' || ARRIVING) return;
@@ -1402,7 +1438,7 @@ async function viewQuiz() {
 // ----------------------------------------------------------------- défi
 const DF = { sel: new Set(), type: '', detail: '' };
 const DTYPES = ['🎯 Fléchettes', '🎮 Switch', '🎲 Jeu de société', '🃏 Cartes', '✊ Pierre-feuille-ciseaux', '💪 Bras de fer', '🧠 Culture générale', '🏃 Épreuve sportive', '✨ Autre'];
-const dfWhy = () => !DF.sel.size ? 'Touche d\'abord au moins un adversaire' : 'Choisis un type de défi, ou précise-le';
+const dfWhy = () => !DF.sel.size ? 'Touche d\'abord au moins un joueur' : 'Choisis un type de défi, ou précise-le';
 const dfOk = () => DF.sel.size >= 1 && DF.sel.size <= 7 && (!!DF.type || DF.detail.trim().length >= 3);
 const PKP = { act: '', n: 0, to: null };
 function pickSheet(title, ok, label) { const me = S.st.me.id; PKP.to = null;
@@ -1413,24 +1449,31 @@ function viewDefi() {
   const st = S.st, me = st.me.id, lance = DF.lance && perkN(5) > 0, stake = (DF.sel.size >= 4 ? 5 : 10) * (lance ? 3 : 1);
   let h = `<div class="pad"><h2>Défi</h2>`;
   const live = st.duels.filter(d => d.status !== 'invite' || d.creator === me || d.members.some(m => m.id === me && m.a));
-  h += live.map(d => {
+  const isOld = d => d.status === 'done' && Date.now() - Date.parse(d.at) > 20 * 60000;   // les défaites anciennes restent contestables : elles descendent sous le formulaire
+  const card = d => {
     const ids = d.members.map(m => m.id), my = d.members.find(m => m.id === me), tp = d.topic ? topicOf(d) + ' · ' : '';
     if (d.status === 'invite') return `<div class="card">${tp}Défi lancé à ${names(ids.filter(i => i !== me))} (${+d.pot} points en jeu). En attente de : <b>${names(d.members.filter(m => !m.a).map(m => m.id))}</b>${d.creator === me ? `<p></p><button class="btn sm sec" data-act="duelno" data-id="${esc(d.id)}">Annuler</button>` : ''}</div>`;
     if (d.status === 'playing') {
-      if (!my || !my.v) return `<div class="card">⚔️ ${tp}En jeu : ${names(ids)}. Désigne le gagnant ci-dessus.</div>`;
-      return `<div class="card">⚔️ ${tp}En jeu : ${names(ids)}. Tu as désigné <b>${esc(P(my.v).p)}</b>. En attente du vote de : ${names(d.members.filter(m => !m.v).map(m => m.id)) || 'personne'}.
-        ${DV.duel === d.id ? voteBox(d) : `<p></p><button class="btn sm sec" data-act="votechg" data-id="${esc(d.id)}">Changer mon vote</button>`}</div>`;
+      const w = duWins(d), young = Date.now() - Date.parse(d.at) < 15 * 60000;
+      if (duClaim(d) && DR.duel !== d.id) return w.includes(me)
+        ? `<div class="card">⚔️ ${tp}${names(ids)}. ${d.by === me ? 'Tu as annoncé' : esc(P(d.by).p) + ' a annoncé'} la victoire de <b>${names(w)}</b>. En attente qu'un perdant confirme : ${names(ids.filter(i => !w.includes(i)))}.</div>`
+        : `<div class="card alert">⚔️ ${tp}<b>${esc(P(d.by).p)}</b> annonce la victoire de <b>${names(w)}</b> (${+d.pot} points en jeu).<div class="row" style="margin-top:8px"><button class="btn sm" data-act="resok" data-id="${esc(d.id)}">Je confirme ma défaite</button><button class="btn sm sec" data-act="resno" data-id="${esc(d.id)}">Ce n'est pas ça</button></div></div>`;
+      return `<div class="card alert">⚔️ ${tp}En jeu : ${names(ids)}, ${+d.pot} points en jeu. Quand c'est joué : <b>qui a gagné ?</b>${resBox(d, me)}${young && !DR.sel.size ? `<p></p><button class="btn sm sec" data-act="duelout" data-id="${esc(d.id)}">Je n'ai rien demandé : annuler ce défi</button>` : ''}</div>`;
     }
-    if (d.status === 'dispute') return `<div class="card" style="border-color:var(--ko)">${tp}Désaccord sur le gagnant : ${d.members.map(m => `${esc(P(m.id).p)} désigne <b>${m.v ? esc(P(m.v).p) : 'personne'}</b>`).join(' ; ')}.
+    if (d.status === 'dispute') return d.cby ? `<div class="card" style="border-color:var(--ko)">⚖️ ${tp}Défi contesté par <b>${esc(P(d.cby).p)}</b> (${names(ids)}). Les gains sont suspendus : le château tranche.</div>`
+      : `<div class="card" style="border-color:var(--ko)">${tp}Désaccord sur le gagnant : ${d.members.map(m => `${esc(P(m.id).p)} désigne <b>${m.v ? esc(P(m.v).p) : 'personne'}</b>`).join(' ; ')}.
       <p class="mut">Mettez-vous d'accord : dès que tout le monde désigne le même gagnant, le défi se règle tout seul. Sinon un admin tranche.</p>${my ? voteBox(d) : ''}</div>`;
-    if (d.status === 'done') return `<div class="card" style="border-color:var(--ok)">🏆 ${tp}<b>${esc(P(d.winner).p)}</b> a gagné le défi (${names(ids)}) et rafle ${+d.pot} points.${d.winner !== me && perkN(4) ? `<p></p><button class="btn sm" data-act="pksword" data-id="${esc(d.id)}">Dégainer l'épée</button>` : ''}</div>`;
+    if (d.status === 'done') { const w = duWins(d), lost = !w.includes(me);
+      return `<div class="card" style="border-color:var(--ok)">🏆 ${tp}<b>${names(w)}</b> ${w.length > 1 ? `ont gagné le défi (${names(ids)}) et se partagent` : `a gagné le défi (${names(ids)}) et rafle`} ${+d.pot} points.${lost && w.length === 1 && perkN(4) ? `<p></p><button class="btn sm" data-act="pksword" data-id="${esc(d.id)}">Dégainer l'épée</button>` : ''}${lost && !d.cby ? `<p></p><button class="btn sm sec" data-act="contest" data-id="${esc(d.id)}">Contester</button>` : ''}</div>`; }
     return `<div class="card mut">Défi ${d.status === 'refused' ? 'refusé' : 'annulé'} (${names(ids)}).</div>`;
-  }).join('');
+  };
+  h += live.filter(d => !isOld(d)).map(card).join('');
   if (st.frozen) h += FROZEN('Plus de nouveau défi.') + `</div>`;
-  else h += `<h3 style="margin-top:14px">Lancer un défi</h3><p class="mut">1. Touche 1 à 7 adversaires. Ils devront accepter.</p><div class="faces">${st.players.filter(p => p.id !== me).map(p => face(p.id, (DF.sel.has(p.id) ? 'on' : '') + (p.in === false ? ' away' : ''), 'dfsel')).join('')}</div>
-    <p class="mut" style="margin-top:14px">2. Quel défi ? Que chacun sache à quoi il s'engage.</p><div class="chips">${DTYPES.map((t, i) => `<button class="${DF.type === t ? 'on' : ''}" data-act="dftype" data-i="${i}">${esc(t)}</button>`).join('')}</div>
+  else h += `<h3 style="margin-top:14px">Déclarer un défi</h3><p class="mut">1. Touche 1 à 7 joueurs, adversaires ou coéquipiers. Personne n'a rien à accepter : le défi part tout de suite.</p><div class="faces">${st.players.filter(p => p.id !== me).map(p => face(p.id, (DF.sel.has(p.id) ? 'on' : '') + (p.in === false ? ' away' : ''), 'dfsel')).join('')}</div>
+    <p class="mut" style="margin-top:14px">2. Quel défi ? Une fois joué, tu désigneras le ou les vainqueurs.</p><div class="chips">${DTYPES.map((t, i) => `<button class="${DF.type === t ? 'on' : ''}" data-act="dftype" data-i="${i}">${esc(t)}</button>`).join('')}</div>
     ${perkN(5) ? `<div class="chips" style="margin-top:8px"><button class="${lance ? 'on' : ''}" data-act="dflance">Lance : mise ×3</button></div>` : ''}<input type="text" id="dfdetail" maxlength="40" placeholder="Précision, si tu veux (ex. : en 301, en 3 manches)" value="${esc(DF.detail)}"><p></p>
-    <button class="btn" data-act="dfsend" ${off(!dfOk(), dfWhy())}>⚔️ Lancer le défi (mise ${stake} points)</button></div>`;
+    <button class="btn" data-act="dfsend" ${off(!dfOk(), dfWhy())}>⚔️ Déclarer le défi (mise ${stake} points chacun)</button></div>`;
+  const old = live.filter(isOld); if (old.length) h += `<div class="pad" style="padding-top:0"><h3>Tes défaites, toujours contestables</h3>${old.map(card).join('')}</div>`;
   $('#view').innerHTML = h;
   const di = $('#dfdetail'); if (di) di.addEventListener('input', e => { DF.detail = e.target.value; setOff($('[data-act="dfsend"]'), !dfOk(), dfWhy()); });
 }
@@ -1598,7 +1641,7 @@ function paintAdmin() {
       <input type="text" id="hpreason" maxlength="80" placeholder="Motif (ex. : a fait la vaisselle de tout le monde)">
       ${ht.map((h, i) => `<div class="log"><b>${h.e} ${esc(h.n)}</b> · ${h.tot} (moyenne ${h.avg}${h.b ? `, corporation ${h.b > 0 ? '+' : ''}${h.b}` : ''})<br>${[-3, -2, -1, 1, 2, 3].map(d => `<button class="btn sm ${d < 0 ? 'sec' : ''}" data-act="admhp" data-h="${i}" data-d="${d}">${d > 0 ? '+' : '−'}${Math.abs(d)}</button>`).join(' ')}</div>`).join('')}</div>
     ${betAdminCard(S.st)}
-    <div class="card"><h3>Défis à arbitrer (${a.disputes.length})</h3>${a.disputes.map(d => `<div class="log">${d.status === 'dispute' ? 'Désaccord' : 'Sans résultat depuis 3h'} : ${d.members.map(m => `${nm(m.id)} vote ${m.v ? nm(m.v) : 'rien'}`).join(' ; ')}<br>${d.members.some(m => m.id === S.st.me.id) ? '<span class="mut">Tu es l\'un des joueurs de ce défi : laisse plutôt un autre admin trancher.</span><br>' : ''}
+    <div class="card"><h3>Défis à arbitrer (${a.disputes.length})</h3>${a.disputes.map(d => `<div class="log">${d.cby ? `${d.topic ? esc(d.topic) + ' · ' : ''}<b>${nm(d.cby)}</b> conteste la victoire de ${(d.winners || []).map(nm).join(', ') || 'personne'}${d.why ? ` : « ${esc(d.why)} »` : ''}` : `${d.status === 'dispute' ? 'Désaccord' : 'Sans résultat depuis 3h'} : ${d.members.map(m => `${nm(m.id)} vote ${m.v ? nm(m.v) : 'rien'}`).join(' ; ')}`}<br>${d.cby && (d.winners || []).length ? `<button class="btn sm" data-act="adm" data-a="resolve" data-confirm="Le résultat annoncé était le bon ? Les vainqueurs sont repayés, le contestataire perd 5 points." data-arg="${arg({ duel: d.id, winner: '', keep: '1' })}">Résultat confirmé</button> ` : ''}${d.members.some(m => m.id === S.st.me.id) ? '<span class="mut">Tu es l\'un des joueurs de ce défi : laisse plutôt un autre admin trancher.</span><br>' : ''}
       ${d.members.map(m => `<button class="btn sm" data-act="adm" data-a="resolve" data-confirm="${esc(P(m.id).p + ' gagne ce défi ? Les points sont versés tout de suite.')}" data-arg="${arg({ duel: d.id, winner: m.id })}">${nm(m.id)} gagne</button>`).join(' ')} <button class="btn sm sec" data-act="adm" data-a="resolve" data-confirm="Rembourser ce défi ? Chacun reprend sa mise." data-arg="${arg({ duel: d.id, winner: '' })}">Rembourser</button></div>`).join('') || '<p class="mut">Rien.</p>'}</div>
     <div class="card"><h3>🎵 Blind test</h3><p class="mut">Préparer une playlist, lancer une partie, passer les morceaux : tout se fait dans la régie.</p><button class="btn sm" data-act="tab" data-t="bt">Ouvrir la régie du blind test</button></div>
     <div class="card"><h3>Gazette (${(a.feed || []).length})</h3><p class="mut">Retirer une ligne l'efface de la gazette, sans changer les points.</p>${(a.feed || []).map(f => `<div class="log"><span class="mut">${NEWS[f.k] || 'Brève'} ·</span> ${feedLine(f)} <button class="btn sm sec" data-act="adm" data-a="feed_hide" data-arg="${arg({ id: f.id })}">Retirer</button></div>`).join('') || '<p class="mut">Rien pour l\'instant.</p>'}</div>`,
@@ -1941,7 +1984,7 @@ const ACT = {
     if (cour && cour.tomato) cour.tomato(d.id); const m = document.querySelector('.modal'); if (m) m.classList.add('peek');
     try { const r = await call('tomato', { p_player: d.id }); const e = $('#tomn'); if (e && r.tom) e.textContent = `${+r.tom} tomate${r.tom > 1 ? 's' : ''} reçue${r.tom > 1 ? 's' : ''}`; } catch (e) { toast(e.message); }
   },
-  rule: () => { const R0 = $('#rules'); if (!R0 || R0.classList.contains('crack')) return; if (R0.dataset.ann) { store.set('evp_ann', R0.dataset.ann); seenMark('ann' + R0.dataset.ann); } R0.classList.remove('hint'); R0.classList.add('crack'); if (navigator.vibrate) navigator.vibrate([12, 30, 25]); setTimeout(() => R0.classList.add('open'), 520); },
+  rule: () => { const R0 = $('#rules'); if (!R0 || R0.classList.contains('crack')) return; if (R0.dataset.ann) { store.set('evp_ann', R0.dataset.ann); seenMark('ann' + R0.dataset.ann); } if (R0.dataset.duel) seenMark('duel' + R0.dataset.duel); R0.classList.remove('hint'); R0.classList.add('crack'); if (navigator.vibrate) navigator.vibrate([12, 30, 25]); setTimeout(() => R0.classList.add('open'), 520); },
   rules: () => { document.querySelectorAll('.modal').forEach(m => m.remove()); rulesShow(true); },
   grim: () => { const r = $('#rules'); if (r) { r.classList.add('grim'); const b = r.querySelector('.gbody'); if (b) b.scrollTop = 0; } },
   grimback: () => { const r = $('#rules'); if (r) r.classList.remove('grim'); },
@@ -2098,12 +2141,26 @@ const ACT = {
   dfsend: async () => {
     if (!dfOk()) return;
     const topic = [DF.type, DF.detail.trim()].filter(Boolean).join(' : ');
-    const r = await act('create_duel2', { p_members: [...DF.sel], p_topic: topic }, 'Défi lancé ! Ils doivent accepter sur leur téléphone.');
-    if (r && r.id && DF.lance && perkN(5)) await act('perk', { p_action: 'lance', p_arg: { duel: r.id } }, 'Lance en avant : la mise est triplée.');
+    const r = await act('duel_declare', { p_members: [...DF.sel], p_topic: topic, p_lance: !!(DF.lance && perkN(5)) }, x => `Défi déclaré, ${+x.stake || 10} points misés chacun. Une fois joué, désigne le ou les vainqueurs.`);
     if (r) { DF.sel.clear(); DF.type = ''; DF.detail = ''; DF.lance = false; } if (S.tab === 'defi' && $('#view')) viewDefi();
   },
   duelyes: d => act('respond_duel', { p_duel: d.id, p_ok: true }, r => r.msg || (r.status === 'playing' ? `C'est parti ! ${+r.stake || 10} points misés.` : 'Accepté, on attend les autres')),
   duelno: d => act('respond_duel', { p_duel: d.id, p_ok: false }, 'Défi annulé'),
+  ressel: d => { const du = S.st.duels.find(x => x.id === d.duel); if (!du) return; if (DR.duel !== d.duel) { DR.duel = d.duel; DR.sel = new Set(); }
+    if (DR.sel.has(d.id)) DR.sel.delete(d.id); else if (DR.sel.size >= du.members.length - 1) return toast('Il faut au moins un perdant'); else DR.sel.add(d.id); viewDefi(); },
+  rescancel: () => { DR.duel = null; DR.sel = new Set(); viewDefi(); },
+  resgo: async () => { if (!DR.duel || !DR.sel.size) return;
+    const r = await act('duel_result', { p_duel: DR.duel, p_winners: [...DR.sel] }, x => x.status === 'done' ? 'Résultat enregistré, les points sont versés.' : 'Annoncé. Un perdant doit confirmer.');
+    if (r) { DR.duel = null; DR.sel = new Set(); } if (S.tab === 'defi' && $('#view')) viewDefi(); },
+  resok: d => act('duel_confirm', { p_duel: d.id }, 'Défaite confirmée. Beau joueur.'),
+  resno: d => { DR.duel = d.id; DR.sel = new Set(); viewDefi(); },
+  duelout: d => sheet(`<h2>Annuler ce défi ?</h2><p class="mut">Tout le monde reprend sa mise. Possible seulement dans le quart d'heure qui suit la déclaration.</p><button class="btn" data-act="dueloutgo" data-id="${esc(d.id)}">Oui, annuler</button>`),
+  dueloutgo: async d => { const r = await act('duel_cancel', { p_duel: d.id }, 'Défi annulé, les mises sont rendues.'); if (r) closeModal(); },
+  contest: d => { const du = S.st.duels.find(x => x.id === d.id); if (du) lossLetter(du, true); },
+  lossok: () => { const r = $('#rules'); if (r) r.remove(); },
+  losswarn: () => { const r = $('#rules'); if (r) r.classList.add('warn'); },
+  lossgo: async () => { const r = $('#rules'); if (!r || !r.dataset.duel) return; const why = ($('#lossw') || {}).value || '';
+    const x = await act('duel_contest', { p_duel: r.dataset.duel, p_why: why }, 'Contestation déposée. Le château tranchera.'); if (x) { r.remove(); if (S.tab === 'defi' && $('#view')) viewDefi(); } },
   votesel: d => { const same = DV.duel === d.duel && DV.sel === d.id; DV.duel = d.duel; DV.sel = same ? null : d.id; paintAlerts(); if (S.tab === 'defi') viewDefi(); },
   votechg: d => { DV.duel = d.id; DV.sel = null; viewDefi(); },
   votecancel: () => { DV.duel = DV.sel = null; paintAlerts(); if (S.tab === 'defi') viewDefi(); },
@@ -2318,6 +2375,7 @@ async function refresh(force) {
   if (wasOut && st.me && st.me.in === true && st.me.role === 'joueur') setTimeout(() => { S.tab = 'cour'; try { render(); } catch (e) { /* la vue se redessinera au prochain passage */ } arrival(true); }, 60);
   S.st = st; S.sig = sig; S.offline = false; markBadges(st);
   if (st.ann && st.ann.id) setTimeout(annShow, 2500);
+  setTimeout(lossShow, 4200);
   syncFaces(st);   // les têtes arrivent ensuite, sans retarder l'affichage
   if (!$('#top') || (same && !force)) return;
   repaint();
