@@ -1343,11 +1343,11 @@ const ENIG = { open: false, busy: false, res: null };
 function enigHtml() {
   const done = ENIG.res || (store.get('evp_enig') ? { already: true } : null);
   const res = !done ? '' : done.already ? `<p class="genr">${nb('Ta copie est déjà rendue. Gontran ne corrige pas deux fois.')}</p>`
-    : done.right ? `<p class="genr">${nb(`Exact : tu finis seul à table, les 23 autres au pilori. Gontran n'a jamais su faire ce calcul de tête. +${done.pts} points, et le droit de le rappeler à tout le monde jusqu'à dimanche.`)}</p>`
-    : `<p class="genr">${nb(`Faux. À cette place, tu aurais rejoint les autres au pilori. Mais trouver la copie cachée dans un grimoire de comptabilité mérite salaire : +${done.pts} points de consolation. Ne dis rien aux autres.`)}</p>`;
-  const form = ENIG.open && !done ? `<div class="genf"><input id="enigin" inputmode="numeric" maxlength="20" autocomplete="off" placeholder="Place n°"><button class="btn" data-act="enigok">Rendre ma copie</button></div>` : '';
-  return `<div class="gs genig"><h3>Problème du pilori</h3><button class="gfx genb" data-act="enig"><i>J</i>(24) = ?</button>
-    <p>${nb('Vingt-quatre convives autour de la table ronde, numérotés de 1 à 24. Gontran épargne le 1, envoie le 2 au pilori, épargne le 3, envoie le 4, et tourne ainsi autour de la table, un sur deux, tant qu\'il reste plus d\'un convive. Quelle place prendre pour finir seul à table ? Problème ouvert : le château récompense toute copie, même fausse. Une seule par taupin.')}</p>${form}${res}</div>`;
+    : done.right ? `<p class="genr">${nb(`Exact. Un mètre de guirlande en plus, et Gontran recule bien plus loin que ne le croyait ta khôlleuse. Tu as su qu'une tangente ne se linéarise pas impunément. +${done.pts} points, et le droit d'expliquer ça au dîner.`)}</p>`
+    : `<p class="genr">${nb(`Faux. Si tu as trouvé 16 cm, tu as résolu le problème d'Internet, pas celui du château : la guirlande ne s'écarte pas partout, elle est tirée en un point. Trouver la copie cachée dans un grimoire de comptabilité mérite tout de même salaire : +${done.pts} points. Ne dis rien aux autres.`)}</p>`;
+  const form = ENIG.open && !done ? `<div class="genf"><input id="enigin" inputmode="decimal" maxlength="20" autocomplete="off" placeholder="en cm"><button class="btn" data-act="enigok">Rendre ma copie</button></div>` : '';
+  return `<div class="gs genig"><h3>Problème de la guirlande</h3><button class="gfx genb" data-act="enig"><i>ℓ</i> = 2π<i>R</i> + 1 &nbsp;⟹&nbsp; <i>h</i> = ?</button>
+    <p>${nb('La tour ronde du château a 5 m de rayon. Gontran l\'enlace d\'une guirlande, bien tendue au ras des pierres, puis lui ajoute 1 m. Il saisit la guirlande en un seul point et recule, tant qu\'elle reste tendue. À combien du mur se trouve sa main ? Réponse au centimètre près, ou presque. Problème ouvert : le château récompense toute copie, même fausse. Une seule par taupin.')}</p>${form}${res}</div>`;
 }
 function enigPaint() { const g = document.querySelector('#rules .genig'); if (!g) return; const t = document.createElement('div'); t.innerHTML = enigHtml(); g.replaceWith(t.firstElementChild); const i = $('#enigin'); if (i) i.focus(); }
 function rulesShow(force) {
@@ -2003,7 +2003,7 @@ const ACT = {
   enig: () => { if (ENIG.res || store.get('evp_enig')) return; ENIG.open = !ENIG.open; enigPaint(); },
   enigok: async () => {
     const i = $('#enigin'), v = i ? i.value.trim() : '';
-    if (!/[0-9]/.test(v)) return toast('Une place, c\'est un nombre.');
+    if (!/[0-9]/.test(v)) return toast('Une distance, c\'est un nombre.');
     if (ENIG.busy) return; ENIG.busy = true;
     try { const r = await call('enigme', { p_answer: v }); ENIG.res = r; store.set('evp_enig', '1'); ENIG.open = false; enigPaint(); if (r && !r.already) setTimeout(refresh, 300); }
     catch (e) { toast(e.message); } finally { ENIG.busy = false; }

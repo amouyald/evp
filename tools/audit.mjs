@@ -171,16 +171,16 @@ block('pont-levis et parchemin', async () => {   // parchemin scanné avant le p
   const v = await open({ store: { ...TOKEN, evp_q: 'abcdef01' }, mut: OUT('plebe'), n: 24 }); await v.p.waitForSelector('#tabs button', { timeout: 20000 }); await v.p.waitForTimeout(1500);
   ok('parchemin au village : oublié sans appel au château', !v.db.calls.claim_qr && await ls(v.p, 'evp_q') === null && !v.errs.length, v.errs.join(' | '));
 });
-block('grimoire : énigme du pilori', async () => {   // l'encadré se touche, une seule copie, réponse corrigée par le château
+block('grimoire : énigme de la guirlande', async () => {   // l'encadré se touche, une seule copie, réponse corrigée par le château
   const { p, db, errs } = await open({ store: { evp_token: TOKEN.evp_token, evp_intro: '1', evp_new: '1' }, patch: { enigme: (a, d) => { d.en = a; return { ok: true, right: false, pts: 4 }; } } });
   await p.waitForSelector('#rules [data-act="rule"]', { timeout: 20000 }); await p.click('#rules [data-act="rule"]'); await p.waitForTimeout(900);
   await tap(p, '#rules [data-act="grim"]'); await p.waitForTimeout(300);
   const arts = await p.evaluate(() => [...document.querySelectorAll('#rules .gbody .gs h3')].map(h => h.textContent));
-  ok('grimoire : l\'énigme est un article parmi les autres, vers le milieu', arts.length === 10 && arts.indexOf('Problème du pilori') >= 4 && arts.indexOf('Problème du pilori') <= 6, arts.join(' | '));
-  ok('grimoire : la réponse n\'est pas dans la page', !/17/.test(await p.evaluate(() => document.querySelector('#rules .genig').textContent)));
+  ok('grimoire : l\'énigme est un article parmi les autres, vers le milieu', arts.length === 10 && arts.indexOf('Problème de la guirlande') >= 4 && arts.indexOf('Problème de la guirlande') <= 6, arts.join(' | '));
+  ok('grimoire : la réponse n\'est pas dans la page', !/11[5-9]|12[0-4]|1,2/.test(await p.evaluate(() => document.querySelector('#rules .genig').textContent)));
   await tap(p, '#rules .genb'); await p.waitForSelector('#enigin', { timeout: 3000 }).catch(() => {}); await shot(p, 'grimoire-enigme');
   await p.fill('#enigin', 'bof'); await tap(p, '[data-act="enigok"]'); await p.waitForTimeout(200); const t1 = await toast(p);
-  ok('grimoire : une copie sans nombre est refusée avec un message, sans appel', /nombre/.test(t1) && !(db.seen || {}).enigme, t1);
+  ok('grimoire : une copie sans nombre est refusée avec un message, sans appel', /Une distance, c'est un nombre/.test(t1) && !(db.seen || {}).enigme, t1);
   await p.fill('#enigin', '16'); await tap(p, '[data-act="enigok"]'); await p.waitForSelector('#rules .genr', { timeout: 5000 }).catch(() => {}); const r = await txt(p, '#rules .genig'); await shot(p, 'grimoire-enigme-faux');
   ok('grimoire : la copie part une fois, la réponse s\'affiche, le champ disparaît', (db.seen || {}).enigme === 1 && db.en && db.en.p_answer === '16' && /\+4 points/.test(r) && await p.locator('#enigin').count() === 0 && !errs.length, r.replace(/\n/g, ' ').slice(-120) + ' ' + errs.join(' | '));
   await tap(p, '#rules .genb'); await p.waitForTimeout(200);
