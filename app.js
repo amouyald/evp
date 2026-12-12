@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '97';
+const V = '98';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -687,7 +687,7 @@ function paintChrome() {
   const tabs = out ? [['cour', '🏰', 'Cour', 0], ['galerie', '🖼️', 'Galerie', 0]] : [['cour', '🏰', 'Cour', 0], ['photo', '📸', 'Photo', n.ph], ['quiz', '❓', 'Quiz', 0], ['defi', '⚔️', 'Défi', n.du], ['galerie', '🖼️', 'Galerie', 0]];
   if (!out && (st.bt || S.tab === 'bt')) tabs.push(['bt', '🎵', 'Blind', 0]);
   const ad = st.me.admin && st.me.adm ? st.me.adm : null, adN = ad ? (+ad.falcons || 0) + (+ad.disputes || 0) + (+ad.billets || 0) : 0;
-  if (st.me.admin) tabs.push(['admin', '🛠️', 'Admin', (+st.me.crier || 0) + adN]);
+  if (st.me.admin) tabs.push(['admin', '🛠️', 'Admin', (CRIER_ON ? +st.me.crier || 0 : 0) + adN]);
   admNote(ad, adN);
   if (!tabs.some(t => t[0] === S.tab)) { S.tab = 'cour'; setTimeout(render, 0); }   // hors les murs : pas de photo, de quiz ni de défi
   $('#tabs').innerHTML = tabs.map(t => `<button class="${S.tab === t[0] ? 'on' : ''}" data-act="tab" data-t="${t[0]}"><b>${t[1]}</b>${t[2]}${t[3] ? `<span class="dot">${t[3]}</span>` : ''}</button>`).join('');
@@ -869,6 +869,7 @@ function betAdminCard(st) {
 // Le Crieur : Gontran, crieur du château. Tricorne, cloche, joues rouges, et un avis sur tout. Il signe les annonces dans la gazette et prête sa voix aux messages pour WhatsApp.
 const CRIER = '<svg class="crier" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="37" r="15" fill="#f1c9a5" stroke="#2b1a0b" stroke-width="2"/><circle cx="22" cy="40" r="4" fill="#e2574b" opacity=".7"/><circle cx="42" cy="40" r="4" fill="#e2574b" opacity=".7"/><circle cx="26" cy="33" r="1.8" fill="#2b1a0b"/><circle cx="38" cy="33" r="1.8" fill="#2b1a0b"/><path d="M21 28.5l6 2M43 28.5l-6 2" stroke="#2b1a0b" stroke-width="2" stroke-linecap="round"/><ellipse cx="32" cy="44" rx="5.5" ry="6" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.6"/><path d="M6 25c7-15 45-15 52 0l-7 2c-10-5-28-5-38 0z" fill="#1f2c4d" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><path d="M12 25c10-5.5 30-5.5 40 0" fill="none" stroke="#e7c36a" stroke-width="2.5"/><path d="M50 47c0-5.5 9-5.5 9 0v6h-9z" fill="#e7c36a" stroke="#2b1a0b" stroke-width="1.6" stroke-linejoin="round"/><circle cx="54.5" cy="55" r="1.8" fill="#2b1a0b"/><path d="M54.5 43v-3" stroke="#2b1a0b" stroke-width="2" stroke-linecap="round"/></svg>';
 const CRIER_END = ['Qu\'on se le dise.', 'Et que nul ne prétende ne pas avoir entendu.', 'J\'ai dit.', 'Le château a parlé.', 'Faites passer.', 'Les absents auront tort, comme d\'habitude.'];
+const CRIER_ON = false;   // 12/12 15h30, demande de David : plus de messages à crier dans WhatsApp ; l'annonce reste
 const crierVoice = (t, id) => `🔔 Oyez, oyez ! ${String(t).trim()}\n${CRIER_END[Math.abs(+id || 0) % CRIER_END.length]}\nGontran, crieur du château`;
 // La gazette : un parchemin qui se déroule sous les corporations, écrit à la plume. Tout ce qui se lit dans la cour y tient, en sections titrées :
 // « À ton nom » (ce qui t'attend, toi), « Avis » (annonces, paris ouverts), « Nouvelles » (les brèves : l'heure en marge, un filet entre deux) et « La cour » (les quatre premiers).
@@ -956,7 +957,7 @@ function rumorBox(r) {
 function gzMine(st) {
   const me = st.me, n = todo(st), L = [], jail = pilOf(P(me.id));
   if (jail) L.push(gzPli(`Tu es au pilori jusqu'à ${h2m(jail.u)} : « ${esc(jail.r)} »${jail.f ? `. Amende : ${pts(jail.f)}` : ''}.`));
-  if (me.admin && me.crier) L.push(gzPli(`${un(me.crier)} message${me.crier > 1 ? 's' : ''} à crier dans WhatsApp.`, gzBtn('data-act="tab" data-t="admin"', 'Ouvrir')));
+  if (CRIER_ON && me.admin && me.crier) L.push(gzPli(`${un(me.crier)} message${me.crier > 1 ? 's' : ''} à crier dans WhatsApp.`, gzBtn('data-act="tab" data-t="admin"', 'Ouvrir')));
   // Les trois questions libres en plus (talent caché, à 8 ans, ce que personne ne sait) ne sont plus posées nulle part : une seule à l'accueil, le confessionnal fait le reste.
   if (n.ph) L.push(gzPli(`${un(n.ph, 1)} photo${n.ph > 1 ? 's' : ''} à confirmer.`, gzBtn('data-act="tab" data-t="photo"', 'Voir')));
   if (n.du) L.push(gzPli(`${un(n.du)} défi${n.du > 1 ? 's t\'attendent' : ' t\'attend'}.`, gzBtn('data-act="tab" data-t="defi"', 'Voir')));
@@ -1007,7 +1008,7 @@ function mirAvis(st) {
   else if (mine) foot = '<p class="wnote">On te regarde.</p>';
   return `<div class="avis wanted">${gzRow('Avis de recherche', `jusqu'à ${h2m(m.until)}`)}<div class="wpost">${WANTED}<div><p class="wt">Wanted</p><p class="big">Qui a peint ça ?</p><p class="wd">Faux en peinture : soleil imaginaire, maillots hors saison. Le village y croit, il est à genoux.</p><p class="wr">Récompense : 15 minutes de pilori, sans amende.</p></div></div>${MIR.img ? gzBtn('data-act="mirshow"', 'Voir la pièce à conviction') : ''}${foot}</div>`;
 }
-// La table du château : les menus du week-end, affichés en permanence dans les avis de la gazette. Aucun prénom ici, le dépôt est public.
+// La table du château : les menus du week-end, dans le profil de chaque joueur (« Mon séjour »). Aucun prénom ici, le dépôt est public.
 const MENUS = [
   ['2026-12-12T13:30', 'Samedi', 'Brunch', 'en libre-service, de 9 h 30 à 13 h 30', 'Pain et viennoiseries de la boulangerie de Saint-Père, avocats, fromage blanc, granola, fruits, jus et café. Saumon fumé sur un plat à part. Œufs brouillés à la demande, quiches chaudes à partir de 12 h 30.', 'Tout sauf le saumon. Les quiches aux légumes et au chèvre sont pour vous.'],
   ['2026-12-12T17:30', 'Samedi', 'Goûter au brasero', '16 h 15, dehors', 'Vin chaud aux oranges et aux épices, chocolat chaud, pain d\'épices et marshmallows à griller.', ''],
@@ -1023,13 +1024,9 @@ const tblOn = () => { const t = TBL.t; return t && MENUS[+t.i] && !(t.until && t
 const menuNext = () => { const t = tblOn(); return t ? MENUS[+t.i] : MENUS.find(m => m.end > Date.now()); };
 async function tableSync() {
   if (!S.token || document.hidden) return;
-  try { const r = await call('table_now', {}, 8000), was = JSON.stringify(TBL.t); if (!r || r.err) return; TBL.t = r.t || null; if (JSON.stringify(TBL.t) !== was && S.tab === 'cour' && S.st) paintCourList(); } catch (e) {}
+  try { const r = await call('table_now', {}, 8000); if (!r || r.err) return; TBL.t = r.t || null; } catch (e) {}
 }
 setTimeout(tableSync, 6000); setInterval(tableSync, 180000);
-function menuAvis() {
-  const n = menuNext(), t = tblOn();
-  return `<div class="avis" data-menus>${gzRow('La table du château', n ? n.day.toLowerCase() : 'tout le week-end')}<p class="big">${n ? `${nb(esc(n.t))} : ${nb(esc(t && t.when ? t.when : n.when))}.` : 'La carte du week-end.'}</p>${t && t.note ? `<p class="wnote">${nb(esc(t.note))}</p>` : ''}${gzBtn('data-act="menus"', 'Voir tous les menus')}</div>`;
-}
 function menuSheet() {
   const n = menuNext(), t = tblOn(), ni = MENUS.indexOf(n); let day = '';
   const rows = MENUS.map((m, i) => { let h = ''; if (m.day !== day) { day = m.day; h = `<h3>${esc(m.day)}</h3>`; }
@@ -1049,12 +1046,11 @@ function gazette(st, o = {}) {
     if (st.bt && inWalls()) A.push(`<div class="avis">${gzRow('Blind test', 'en cours')}<p class="big">${nb(esc(st.bt.name))}</p>${gzBtn('data-act="tab" data-t="bt"', 'Venir jouer')}</div>`);
     for (const k of ((st.me.perks || {}).asks || [])) A.push(`<div class="avis">${gzRow('La Chope', '')}<p class="big"><b>${esc(P(k.by).p)}</b> exige d'être servi : ${nb(esc(k.drink))}</p></div>`);
     for (const t of (Array.isArray(st.trib) ? st.trib : [])) if (!(mirOn() && t.t === MIR.st.culprit)) A.push(`<div class="avis">${gzRow('Tribunal', `${+t.n} sur ${+t.need}`)}<p class="big"><b>${esc(P(t.by).p)}</b> accuse <b>${esc(P(t.t).p)}</b> : « ${nb(esc(t.r))} »</p>${!t.me && t.t !== st.me.id && inWalls() ? gzBtn(`data-act="tribsign" data-id="${esc(t.id)}"`, 'Signer') : ''}</div>`);
-    if (st.rumor) A.push(rumorBox(st.rumor));
+    if (st.rumor && st.rumor.st === 'open') A.push(rumorBox(st.rumor));   // une rumeur finie quitte la gazette
     for (const b of (st.bets || [])) if ((b.st === 'open' && !st.frozen) || b.st === 'closed') A.push(betBox(b));
-    A.push(menuAvis());   // les menus, toujours en bas des avis
     if (mirOn()) A.unshift(mirAvis(st));   // l'avis de recherche du miracle, épinglé en tête
   }
-  let news = st.feed || [];
+  let news = (st.feed || []).filter(f => f.k !== 'rum0' || (st.rumor && st.rumor.st === 'open' && st.rumor.t === f.t));   // « Une rumeur court… » ne reste que le temps de la rumeur
   if (annNew) { const k = news.findIndex(f => f.k === 'ann' && f.t === st.ann.t); if (k >= 0) news = news.filter((_, i) => i !== k); }   // l'annonce du moment est déjà dans les avis
   const max = tv ? 4 : GZ.all ? news.length : 6; let day = '', newest = 0, nw = 0;
   const items = news.slice(0, max).map((f, i) => {
@@ -1251,7 +1247,7 @@ function playerCard(id) {
     ${me && (S.st.me.fans || []).length ? `<p class="mut">${S.st.me.fans.length} soutien${S.st.me.fans.length > 1 ? 's' : ''} au village</p><div class="faces">${S.st.me.fans.map(f => face(f)).join('')}</div>` : ''}
     ${jail && jail.tomv ? `<p class="mut">${+jail.tomv} tomate${jail.tomv > 1 ? 's' : ''} venue${jail.tomv > 1 ? 's' : ''} du village</p>` : ''}
     ${(p.it || []).map(n => perkCard(n, me)).join('')}${me ? ((S.st.me.perks || {}).spare || []).map(n => `<div class="pk">${pk3d(n)}<div class="pkt"><b>${esc(lootName(n).replace(/^(le |la |l')/, '').replace(/^./, c => c.toUpperCase()))}</b><span>Trouvé en plus du tien : offre-le à qui tu veux.</span><button class="btn sm" data-act="pkgive" data-n="${+n}">L'offrir</button></div></div>`).join('') : ''}
-    ${me ? `<p class="mut">Secrets : ${myEggs(S.st).length} sur 6${q ? ` · Parchemins : ${+q.n} sur ${+q.tot}` : ''}</p><div class="acct" id="account">${S.st.me.role === 'joueur' && S.st.me.in === true ? '<div class="acth">Mon séjour</div><div class="agrid two"><button class="btn sm" data-act="sejour">Ma chambre et le plan</button></div>' : ''}<div class="acth">Le jeu</div><div class="agrid"><button class="btn sm" data-act="ranks">Le classement</button><button class="btn sec sm" data-act="rules">Les règles</button><button class="btn sec sm" data-act="cfopen">Confessionnal</button></div>
+    ${me ? `<p class="mut">Secrets : ${myEggs(S.st).length} sur 6${q ? ` · Parchemins : ${+q.n} sur ${+q.tot}` : ''}</p><div class="acct" id="account">${S.st.me.role === 'joueur' ? `<div class="acth">Mon séjour</div><div class="agrid two">${S.st.me.in === true ? '<button class="btn sm" data-act="sejour">Ma chambre et le plan</button>' : ''}<button class="btn sm" data-act="menus">Les menus</button></div>` : ''}<div class="acth">Le jeu</div><div class="agrid"><button class="btn sm" data-act="ranks">Le classement</button><button class="btn sec sm" data-act="rules">Les règles</button><button class="btn sec sm" data-act="cfopen">Confessionnal</button></div>
       <div class="acth">Mon dossier</div><div class="agrid"><button class="btn sec sm" data-act="contract">Mon contrat</button><button class="btn sec sm" data-act="answers">Mon pire job</button><button class="btn sec sm" data-act="chgselfie">Refaire mon selfie</button></div>
       <div class="acth">Partir</div><div class="agrid two"><button class="btn sec sm hold" data-hold="logout"><i></i>Me déconnecter</button></div></div>` : ''}`);
   lootMount();
@@ -1677,6 +1673,9 @@ function gossipTab(a) {
 }
 function crierCard(C) {
   if (!C) return '';
+  if (!CRIER_ON) return `<div class="card"><h3>${CRIER} Faire une annonce</h3><p class="mut">Elle arrive en pli cacheté, par le faucon, chez chaque joueur dans les murs, et dans la gazette.</p>
+    <div class="chips">${ANN.map((t, i) => `<button data-act="annpre" data-i="${i}">${esc(t)}</button>`).join('')}</div>
+    <div class="row"><input type="text" id="anntxt" maxlength="280" placeholder="Ton annonce"><button class="btn sm" style="flex:0 0 auto" data-act="anngo">Publier</button></div></div>`;
   return `<div class="card ${C.todo.length ? 'alert' : ''}"><h3>${CRIER} Gontran, le Crieur (${C.todo.length})</h3><p class="mut">Ses messages pour le groupe WhatsApp, déjà dans sa voix. Corrige si tu veux, puis « WhatsApp ».</p>${C.todo.length > 1 ? `<button class="btn sm sec" data-act="cri" data-a="skip_all" data-id="0" data-confirm="Ignorer les ${C.todo.length} messages en attente ?">Tout ignorer (${C.todo.length})</button>` : ''}
     ${C.todo.map(m => `<div class="log"><textarea rows="4" id="cri${+m.id}">${esc(crierVoice(m.t, m.id))}</textarea><div class="row" style="margin-top:6px"><button class="btn sm" data-act="criwa" data-id="${+m.id}">WhatsApp</button><button class="btn sm sec" data-act="cricopy" data-id="${+m.id}">Copier</button><button class="btn sm sec" data-act="cri" data-a="skip" data-id="${+m.id}">Ignorer</button></div><span class="mut">${ago(m.at)}</span></div>`).join('') || '<p class="mut">Rien à crier pour l\'instant.</p>'}
     <h3 style="margin-top:12px">Faire une annonce</h3><p class="mut">Elle s'affiche en bandeau dans le jeu de chacun et dans la gazette, puis arrive ici, prête pour WhatsApp.</p>
@@ -1799,7 +1798,7 @@ function paintAdmin() {
     ${cerAdminCard(CE)}`,
   };
   if (ADS !== 'all' && !SEC[ADS]) ADS = 'direct';   // « all » : tout sur une page, pour les essais automatiques
-  const dots = { direct: ((CR && CR.todo) || []).length + a.disputes.length, gossip: (a.asks || []).filter(x => x.st === 'sent').length + (a.gossip || []).filter(g => g.st === 'pending').length, setup: a.missing.length, players: a.cheats.length };
+  const dots = { direct: (CRIER_ON ? ((CR && CR.todo) || []).length : 0) + a.disputes.length, gossip: (a.asks || []).filter(x => x.st === 'sent').length + (a.gossip || []).filter(g => g.st === 'pending').length, setup: a.missing.length, players: a.cheats.length };
   $('#view').innerHTML = `<div class="pad" id="admroot"><h2>Admin</h2><div class="admnav">${ADTABS.map(([k, l]) => `<button class="${k === ADS ? 'on' : ''}" data-act="admtab" data-s="${k}">${l}${dots[k] ? `<i>${dots[k]}</i>` : ''}</button>`).join('')}</div>${ADS === 'all' ? ADTABS.map(([k]) => SEC[k]()).join('') : SEC[ADS]()}</div>`;
   const nav = $('.admnav'), on = nav && nav.querySelector('.on'); if (on) nav.scrollLeft = on.offsetLeft - 60;
 }

@@ -111,11 +111,10 @@ try {
     ok('gazette : ce qui attend le joueur est « à son nom » (photo, défi, mission scellée, cadeau)', await p.locator('#gz .pli').count() >= 4 && await p.locator('#gz .wax').count() === 1);
     await p.click('#gz .wax'); await p.waitForSelector('#mission', { timeout: 3000 }).catch(() => {});
     ok('gazette : rompre le sceau fait lire la mission', /dresseur de puces/.test(await p.locator('#mission').innerText().catch(() => '')));
-    const tbl = await p.waitForFunction(() => /en cours, essai/.test((document.querySelector('#gz .avis[data-menus]') || {}).innerText || ''), null, { timeout: 12000 }).then(() => true).catch(() => false);
-    await p.screenshot({ path: '/tmp/avis.png' }).catch(() => {});
-    await p.click('#gz [data-act="menus"]'); await p.waitForSelector('.modal .mnu', { timeout: 3000 }).catch(() => {});
+    await p.waitForTimeout(6500);   // la table du château est lue 6 secondes après l'ouverture
+    await p.click('[data-act="top"]'); await p.waitForSelector('.modal [data-act="menus"]', { timeout: 3000 }).catch(() => {}); await p.click('.modal [data-act="menus"]').catch(() => {}); await p.waitForSelector('.modal .mnu', { timeout: 3000 }).catch(() => {});
     await p.screenshot({ path: '/tmp/menus.png' }).catch(() => {});
-    ok('gazette : les menus du week-end, toujours dans les avis, sept services, le service en cours dit par la régie', tbl && await p.locator('#gz .avis[data-menus]').count() === 1 && await p.locator('.modal .mnu').count() === 7 && await p.locator('.modal .mnu.now').count() === 1 && await p.locator('.modal .mnu.past').count() === 1 && /Goûter/.test(await p.locator('.modal .mnu.now').innerText())); await p.locator('.modal > button.btn.sec').click();
+    ok('profil : les menus dans « Mon séjour », plus dans la gazette, sept services, le service en cours dit par la régie', await p.locator('#gz [data-menus]').count() === 0 && await p.locator('.modal .mnu').count() === 7 && await p.locator('.modal .mnu.now').count() === 1 && await p.locator('.modal .mnu.past').count() === 1 && /Goûter/.test(await p.locator('.modal .mnu.now').innerText().catch(() => '')) && /glisse/.test(await p.locator('.modal').innerText())); await p.locator('.modal > button.btn.sec').click();
     await p.click('#gz .gzc [data-act="card"]'); await p.waitForSelector('.modal [data-act="plog"]', { timeout: 3000 }).catch(() => {}); await p.click('.modal [data-act="plog"]').catch(() => {}); await p.waitForSelector('.modal .pllines', { timeout: 3000 }).catch(() => {});
     await p.screenshot({ path: '/tmp/plog.png' }).catch(() => {});
     ok('fiche : le journal des points, quatre lignes, le total et le retour à la fiche', await p.locator('.modal .pllines li:not(.day)').count() === 4 && /89 points/.test(await p.locator('.modal').innerText()) && await p.locator('.modal [data-act="card"]').count() === 1); await p.locator('.modal > button.btn.sec').click();
@@ -213,8 +212,8 @@ try {
     ok('règles : le sceau rompu, la lettre se déplie, tient à l\'écran, une ligne par onglet, sans pilori ni secrets ni rumeur', await p.locator('.letter .rl').count() === 5 && await p.locator('.rnav span').count() === 5 && fits && !/pilori|secret|rumeur|écu/i.test(lt) && /corporation/.test(lt), 'tient : ' + fits);
     for (const [w, hh] of [[393, 600], [375, 540], [360, 560]]) { await p.setViewportSize({ width: w, height: hh }); await p.waitForTimeout(250); const vis = await p.evaluate(() => { const b = document.querySelector('#rulesok').getBoundingClientRect(), l = document.querySelector('.letter').getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight && l.top >= 0 && l.bottom <= innerHeight + 1; }); ok(`règles : « Entrer dans la cour » visible sans défiler sur ${w} × ${hh}`, vis); } await p.setViewportSize({ width: 390, height: 844 });
     await p.click('#rulesok'); ok('règles : montrées une seule fois', await p.locator('#rules').count() === 0 && await p.evaluate(() => localStorage.getItem('evp_rules') === '1'));
-    await p.click('#tabs button[data-t="admin"]'); await p.waitForSelector('#admroot textarea[id^="cri"]', { timeout: 8000 }).catch(() => {});
-    ok('Crieur : ses messages sont écrits dans sa voix', /Oyez, oyez ! À table !/.test(await p.locator('textarea[id^="cri"]').first().inputValue().catch(() => '')) && /Gontran/.test(await p.locator('textarea[id^="cri"]').first().inputValue().catch(() => '')));
+    await p.click('#tabs button[data-t="admin"]'); await p.waitForSelector('#admroot #anntxt', { timeout: 8000 }).catch(() => {});
+    ok('Crieur coupé : plus de message à relayer sur WhatsApp, seulement « Faire une annonce »', await p.locator('#admroot #anntxt').count() === 1 && await p.locator('textarea[id^="cri"]').count() === 0 && !/à crier/.test(await p.locator('#gz').innerText().catch(() => '')));
     await p.click('.admnav [data-s="gossip"]'); await p.waitForSelector('#gossip', { timeout: 8000 }).catch(() => {});
     ok('billets : scellés par défaut dans l\'admin, lisibles et modifiables sur demande', await p.locator('#gqueue .log').count() === 1 && await p.locator('#gq9').getAttribute('type') === 'hidden' && /Billet scellé/.test(await p.locator('#gqueue').innerText()));
     await p.click('[data-act="blindtog"]'); await p.waitForSelector('#gq9[type="text"]');
@@ -265,8 +264,8 @@ try {
       ok('rumeur : quatre suspects et « quelqu\'un d\'autre », les voix visibles', await pr.locator('.avis.rum button.bopt').count() === 5 && (await pr.locator('.avis.rum .bopt small').allInnerTexts()).join(',') === '0,2,0,0,1' && /On murmure que quelqu.un, ici, a déjà dormi/.test((await pr.locator('.avis.rum').innerText()).replace(/\u00a0/g, ' ')));
       await pr.locator('.avis.rum button.bopt').nth(1).click(); await pr.waitForTimeout(700);
       ok('rumeur : un vote part, puis plus de bouton', (dbr.rum || []).length === 1 && dbr.rum[0].p_arg.choice === dbr.players[2].id && await pr.locator('.avis.rum button.bopt').count() === 0 && await pr.locator('.avis.rum .bopt.on').count() === 1);
-      dbr.rumor.st = 'found'; await pr.reload(); await pr.waitForSelector('.avis.rum', { timeout: 20000 }).catch(() => {});
-      ok('rumeur : percée, le nom tombe', /Démasqué : /.test((await pr.locator('.avis.rum').innerText()).replace(/\u00a0/g, ' ')) && await pr.locator('.avis.rum .bopt.hit').count() === 1 && !er.length, er.join(' | ')); await cr.close(); }
+      dbr.rumor.st = 'found'; await pr.reload(); await pr.waitForSelector('#gz .gzs', { timeout: 20000 }).catch(() => {}); await pr.waitForTimeout(1500);
+      ok('rumeur : finie, elle quitte la gazette', await pr.locator('#gz').count() === 1 && await pr.locator('.avis.rum').count() === 0 && !er.length, er.join(' | ')); await cr.close(); }
     { // présence : hors les murs, pont-levis, départ
       const dv = makeDb(8), cv = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true }), v = await cv.newPage(), ev = []; dv.out = true;
       await cv.addInitScript(() => { localStorage.setItem('evp_token', '11111111-1111-4111-8111-111111111117'); });
