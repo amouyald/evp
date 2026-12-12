@@ -111,6 +111,9 @@ try {
     ok('gazette : ce qui attend le joueur est « à son nom » (photo, défi, mission scellée, cadeau)', await p.locator('#gz .pli').count() >= 4 && await p.locator('#gz .wax').count() === 1);
     await p.click('#gz .wax'); await p.waitForSelector('#mission', { timeout: 3000 }).catch(() => {});
     ok('gazette : rompre le sceau fait lire la mission', /dresseur de puces/.test(await p.locator('#mission').innerText().catch(() => '')));
+    await p.click('#gz [data-act="menus"]'); await p.waitForSelector('.modal .mnu', { timeout: 3000 }).catch(() => {});
+    await p.screenshot({ path: '/tmp/menus.png' }).catch(() => {});
+    ok('gazette : les menus du week-end, toujours dans les avis, sept services', await p.locator('#gz .avis[data-menus]').count() === 1 && await p.locator('.modal .mnu').count() === 7); await p.locator('.modal > button.btn.sec').click();
     await p.click('[data-act="ranks"]'); await p.waitForSelector('.modal .rank', { timeout: 3000 }).catch(() => {});
     ok('classement : une ligne par joueur, ouvert depuis la gazette', await p.locator('.modal .rank').count() === N); await p.locator('.modal > button.btn.sec').click();
     await p.click('#courList .house'); await p.waitForSelector('.modal .rank', { timeout: 3000 }).catch(() => {});

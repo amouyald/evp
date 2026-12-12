@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '94';
+const V = '95';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -1007,6 +1007,27 @@ function mirAvis(st) {
   else if (mine) foot = '<p class="wnote">On te regarde.</p>';
   return `<div class="avis wanted">${gzRow('Avis de recherche', `jusqu'à ${h2m(m.until)}`)}<div class="wpost">${WANTED}<div><p class="wt">Wanted</p><p class="big">Qui a peint ça ?</p><p class="wd">Faux en peinture : soleil imaginaire, maillots hors saison. Le village y croit, il est à genoux.</p><p class="wr">Récompense : 15 minutes de pilori, sans amende.</p></div></div>${MIR.img ? gzBtn('data-act="mirshow"', 'Voir la pièce à conviction') : ''}${foot}</div>`;
 }
+// La table du château : les menus du week-end, affichés en permanence dans les avis de la gazette. Aucun prénom ici, le dépôt est public.
+const MENUS = [
+  ['2026-12-12T13:30', 'Samedi', 'Brunch', 'en libre-service, de 9 h 30 à 13 h 30', 'Pain et viennoiseries de la boulangerie de Saint-Père, avocats, fromage blanc, granola, fruits, jus et café. Saumon fumé sur un plat à part. Œufs brouillés à la demande, quiches chaudes à partir de 12 h 30.', 'Tout sauf le saumon. Les quiches aux légumes et au chèvre sont pour vous.'],
+  ['2026-12-12T17:30', 'Samedi', 'Goûter au brasero', '16 h 15, dehors', 'Vin chaud aux oranges et aux épices, chocolat chaud, pain d\'épices et marshmallows à griller.', ''],
+  ['2026-12-12T20:00', 'Samedi', 'Apéro', '18 h 45, champagne à 19 h', 'Gougères de la boulangerie, fromages, crudités, houmous et chips.', ''],
+  ['2026-12-12T22:30', 'Samedi', 'Dîner', '20 h 30, gâteau à 21 h 45', 'Bœuf bourguignon du chef, braisé quatre heures au bourgogne rouge : joue, paleron et queue de bœuf, avec champignons, oignons grelots et magret de canard fumé. Purée maison, salade d\'hiver, pain. Puis le gâteau d\'anniversaire.', 'Bourguignon de champignons au bouillon de légumes, dans une cocotte à part, avec la même purée.'],
+  ['2026-12-13T05:00', 'Nuit de samedi', 'Pizzas', 'vers 3 h, pour ceux qui tiennent encore debout', 'Pizzas au four, à cuire soi-même, deux ou trois à la fois.', 'La moitié des pizzas est sans viande.'],
+  ['2026-12-13T12:30', 'Dimanche', 'Brunch', 'de 10 h 30 à 12 h 30', 'Pain et viennoiseries du matin, fromages, fruits, jus et café, œufs brouillés. Bresaola et dinde sur un plat à part.', ''],
+  ['2026-12-13T15:00', 'Dimanche', 'Déjeuner', '14 h 30, avant le rangement de 15 h', 'Pâtes à la sauce tomate, parmesan à part, taboulé, les pizzas qui restent et la fin du bourguignon.', 'Pâtes, taboulé et pizzas sans viande.'],
+].map(m => ({ end: new Date(m[0] + ':00+01:00').getTime(), day: m[1], t: m[2], when: m[3], menu: m[4], veg: m[5] }));
+const menuNext = () => MENUS.find(m => m.end > Date.now());
+function menuAvis() {
+  const n = menuNext();
+  return `<div class="avis" data-menus>${gzRow('La table du château', n ? n.day.toLowerCase() : 'tout le week-end')}<p class="big">${n ? `${nb(esc(n.t))} : ${nb(esc(n.when))}.` : 'La carte du week-end.'}</p>${gzBtn('data-act="menus"', 'Voir tous les menus')}</div>`;
+}
+function menuSheet() {
+  const n = menuNext(); let day = '';
+  const rows = MENUS.map(m => { let h = ''; if (m.day !== day) { day = m.day; h = `<h3>${esc(m.day)}</h3>`; }
+    return `${h}<div class="mnu${m === n ? ' now' : m.end < Date.now() ? ' past' : ''}"><p class="mt"><b>${esc(m.t)}</b><i>${esc(m.when)}</i></p><p>${esc(m.menu)}</p>${m.veg ? `<p class="mv">Sans viande : ${esc(m.veg)}</p>` : ''}</div>`; }).join('');
+  sheet(`<h2>La table du château</h2><div class="carte">${rows}<p class="mf">Aucun plat ne contient de porc. Un régime particulier ? Dis-le en cuisine avant le service.</p></div>`, 'tall');
+}
 function gazette(st, o = {}) {
   const tv = !!o.tv, date = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   const sec = (title, arr) => arr.length ? `<h3 class="gzs"><span>${title}</span></h3>${arr.join('')}` : '';
@@ -1022,6 +1043,7 @@ function gazette(st, o = {}) {
     for (const t of (Array.isArray(st.trib) ? st.trib : [])) if (!(mirOn() && t.t === MIR.st.culprit)) A.push(`<div class="avis">${gzRow('Tribunal', `${+t.n} sur ${+t.need}`)}<p class="big"><b>${esc(P(t.by).p)}</b> accuse <b>${esc(P(t.t).p)}</b> : « ${nb(esc(t.r))} »</p>${!t.me && t.t !== st.me.id && inWalls() ? gzBtn(`data-act="tribsign" data-id="${esc(t.id)}"`, 'Signer') : ''}</div>`);
     if (st.rumor) A.push(rumorBox(st.rumor));
     for (const b of (st.bets || [])) if ((b.st === 'open' && !st.frozen) || b.st === 'closed') A.push(betBox(b));
+    A.push(menuAvis());   // les menus, toujours en bas des avis
     if (mirOn()) A.unshift(mirAvis(st));   // l'avis de recherche du miracle, épinglé en tête
   }
   let news = st.feed || [];
@@ -2053,6 +2075,7 @@ const ACT = {
   },
   tab: d => { const same = S.tab === d.t; if (!same) QZ.why = ''; go(d.t); if (same) window.scrollTo(0, 0); },
   top: () => (S.tab === 'cour' && !S.tv ? playerCard(S.st.me.id) : go('cour')),   // l'en-tête : retour à la cour, ou sa propre fiche si on y est déjà
+  menus: () => menuSheet(),
   ranks: () => { const st = S.st; sheet(`<h2>Le classement</h2><div class="ranks">${st.players.map((p, i) => rankRow(p, i, st.me.id)).join('')}</div>`, 'tall'); },
   house: d => {
     const st = S.st, i = +d.h, h = houseTotals(st)[i]; if (!h) return; const L = st.players.map((p, k) => [p, k]).filter(x => x[0].h === i);
