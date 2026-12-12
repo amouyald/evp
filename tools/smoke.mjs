@@ -114,6 +114,9 @@ try {
     await p.click('#gz [data-act="menus"]'); await p.waitForSelector('.modal .mnu', { timeout: 3000 }).catch(() => {});
     await p.screenshot({ path: '/tmp/menus.png' }).catch(() => {});
     ok('gazette : les menus du week-end, toujours dans les avis, sept services', await p.locator('#gz .avis[data-menus]').count() === 1 && await p.locator('.modal .mnu').count() === 7); await p.locator('.modal > button.btn.sec').click();
+    await p.click('#gz .gzc [data-act="card"]'); await p.waitForSelector('.modal [data-act="plog"]', { timeout: 3000 }).catch(() => {}); await p.click('.modal [data-act="plog"]').catch(() => {}); await p.waitForSelector('.modal .pllines', { timeout: 3000 }).catch(() => {});
+    await p.screenshot({ path: '/tmp/plog.png' }).catch(() => {});
+    ok('fiche : le journal des points, quatre lignes, le total et le retour à la fiche', await p.locator('.modal .pllines li:not(.day)').count() === 4 && /89 points/.test(await p.locator('.modal').innerText()) && await p.locator('.modal [data-act="card"]').count() === 1); await p.locator('.modal > button.btn.sec').click();
     await p.click('[data-act="ranks"]'); await p.waitForSelector('.modal .rank', { timeout: 3000 }).catch(() => {});
     ok('classement : une ligne par joueur, ouvert depuis la gazette', await p.locator('.modal .rank').count() === N); await p.locator('.modal > button.btn.sec').click();
     await p.click('#courList .house'); await p.waitForSelector('.modal .rank', { timeout: 3000 }).catch(() => {});

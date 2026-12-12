@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '95';
+const V = '96';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -1219,9 +1219,25 @@ function lootMount() {
     if (lootV) lootV.dispose(); lootV = v;
   });
 }
+// Le journal des points : d'où vient le score d'un joueur, ligne à ligne, lu depuis sa fiche (le château le calcule, points_log).
+const PLOG = { depart: 'Capital de départ', arrivee: 'Arrivée au château', photo: 'Photo', photo_corpo: 'Photo, corporation au complet', photo_orion: 'Photo, bonus caché', quiz: 'Quiz', defi_mise: 'Défi, mise', defi_gain: 'Défi gagné, le pot', defi_consolation: 'Défi perdu, consolation', defi_rembourse: 'Défi annulé, mise rendue', defi_conteste: 'Défi contesté',
+  oeuf: 'Secret trouvé', secret: 'Secret trouvé', qr: 'Parchemin', cadeau: 'Largesse reçue', pilori: 'Pilori', admin: 'Le château', luth: 'Luth', soutien: 'Soutien du village', blindtest: 'Blind test', mission: 'Mission', rumeur: 'Rumeur', sort: 'Sort', chope: 'Chope', epee: 'Épée', bouclier: 'Bouclier', maison: 'Corporation',
+  pari: 'Pari', pari_mise: 'Pari, mise', pari_gagne: 'Pari gagné', pari_rembourse: 'Pari remboursé', pari_rendu: 'Pari rendu' };
+const plogCat = k => /^photo/.test(k) ? 'Photos' : /^defi/.test(k) ? 'Défis' : /^pari/.test(k) ? 'Paris' : k === 'quiz' ? 'Quiz' : k === 'depart' ? 'Départ' : k === 'arrivee' ? 'Arrivée' : /^(oeuf|secret|qr)$/.test(k) ? 'Secrets' : k === 'pilori' ? 'Pilori' : 'Divers';
+const sgn = d => (d < 0 ? '−' : '+') + Math.abs(+d || 0);
+function plogSheet(id, rows) {
+  const p = P(id), cats = new Map(); let tot = 0;
+  for (const r of rows) { const c = plogCat(r.k); cats.set(c, (cats.get(c) || 0) + (+r.d || 0)); tot += +r.d || 0; }
+  const sum = [...cats].sort((a, b) => b[1] - a[1]).map(([c, v]) => `<li><span>${esc(c)}</span><b class="${v < 0 ? 'neg' : ''}">${sgn(v)}</b></li>`).join('');
+  let day = null;
+  const lines = rows.map(r => { const d = dayName(r.at) || 'Aujourd\'hui'; let h = ''; if (d !== day) { day = d; h = `<li class="day">${esc(d)}</li>`; }
+    const lab = (PLOG[r.k] || 'Divers') + (r.k === 'photo' && r.n ? ` à ${+r.n}` : '') + (r.t ? ` : ${String(r.t).replace(/^\S+\s(Autre : )?/, '')}` : '');
+    return `${h}<li><time>${h2m(r.at)}</time><span>${nb(esc(lab))}</span><b class="${r.d < 0 ? 'neg' : ''}">${sgn(r.d)}</b></li>`; }).join('');
+  sheet(`<h2>Journal de ${esc(p.p)}</h2><p>${pts(tot)}${S.st.fog ? ' · arrêté au brouillard' : ''}</p><div class="plog">${rows.length ? `<ul class="plsum">${sum}</ul><ol class="pllines">${lines}</ol>` : '<p class="mut">Aucun point pour l\'instant.</p>'}</div><button class="btn sm" style="max-width:240px;flex:0 0 auto" data-act="card" data-id="${esc(id)}">Retour à la fiche</button>`, 'tall');
+}
 function playerCard(id) {
   const p = P(id), h = HOUSES[p.h] || VILLAGE, rank = S.st.players.findIndex(x => x.id === id) + 1, jail = pilOf(p), me = id === S.st.me.id, q = S.st.me.qr;
-  sheet(`<div class="face big" style="--hc:${h.c}">${img(id)}</div><h2>${esc(p.p)}</h2><span class="chip" style="--hc:${h.c}">${esc(h.n)}</span><p>${rank <= 4 && p.s > 0 ? COUR[rank - 1].replace(/^\S+\s/, '') + ' · ' : ''}${pts(p.s)} · ${rankTxt(S.st.players, rank - 1)} sur ${S.st.players.length}</p>${HOUSES[p.h] && rank > 0 ? quote(playerQuote(p, rank, S.st.players.length)) : ''}
+  sheet(`<div class="face big" style="--hc:${h.c}">${img(id)}</div><h2>${esc(p.p)}</h2><span class="chip" style="--hc:${h.c}">${esc(h.n)}</span><p>${rank <= 4 && p.s > 0 ? COUR[rank - 1].replace(/^\S+\s/, '') + ' · ' : ''}${pts(p.s)} · ${rankTxt(S.st.players, rank - 1)} sur ${S.st.players.length}</p>${HOUSES[p.h] && rank > 0 ? quote(playerQuote(p, rank, S.st.players.length)) : ''}${HOUSES[p.h] && rank > 0 ? `<button class="btn sm" style="width:auto;flex:0 0 auto" data-act="plog" data-id="${esc(id)}">Journal des points</button>` : ''}
     ${jail ? `<p style="color:var(--ko);max-width:420px;text-align:center">Au pilori jusqu'à ${h2m(jail.u)} : « ${esc(jail.r)} »${jail.f ? ` · amende de ${pts(jail.f)}` : ''}</p>${me ? '' : `<button class="btn" style="max-width:300px;flex:0 0 auto" data-act="tomato" data-id="${esc(id)}">Lancer une tomate</button><p class="mut" id="tomn">${jail.tom ? `${+jail.tom} tomate${jail.tom > 1 ? 's' : ''} reçue${jail.tom > 1 ? 's' : ''}` : ''}</p>`}${perkN(3) ? `<button class="btn sm" style="width:auto;flex:0 0 auto" data-act="pkcrown" data-id="${esc(id)}">Gracier</button>` : ''}${S.st.me.admin ? `<button class="btn sm" style="width:auto;flex:0 0 auto" data-act="pilfree" data-id="${esc(id)}">Libérer</button>` : ''}` : ''}
     ${!me && !jail && p.in !== false && HOUSES[p.h] && inWalls() && Array.isArray(S.st.trib) && !S.st.trib.some(t => t.t === id) ? `<button class="btn sm" style="width:auto;flex:0 0 auto" data-act="tribask" data-id="${esc(id)}">Dénoncer</button>` : ''}
     ${me && (S.st.me.fans || []).length ? `<p class="mut">${S.st.me.fans.length} soutien${S.st.me.fans.length > 1 ? 's' : ''} au village</p><div class="faces">${S.st.me.fans.map(f => face(f)).join('')}</div>` : ''}
@@ -2076,6 +2092,7 @@ const ACT = {
   tab: d => { const same = S.tab === d.t; if (!same) QZ.why = ''; go(d.t); if (same) window.scrollTo(0, 0); },
   top: () => (S.tab === 'cour' && !S.tv ? playerCard(S.st.me.id) : go('cour')),   // l'en-tête : retour à la cour, ou sa propre fiche si on y est déjà
   menus: () => menuSheet(),
+  plog: async d => { let r = null; try { r = await call('points_log', { p_player: d.id }, 8000); } catch (e) { return toast('Le château ne répond pas, réessaie'); } if (!r || !Array.isArray(r.rows)) return toast('Journal introuvable'); plogSheet(d.id, r.rows); },
   ranks: () => { const st = S.st; sheet(`<h2>Le classement</h2><div class="ranks">${st.players.map((p, i) => rankRow(p, i, st.me.id)).join('')}</div>`, 'tall'); },
   house: d => {
     const st = S.st, i = +d.h, h = houseTotals(st)[i]; if (!h) return; const L = st.players.map((p, k) => [p, k]).filter(x => x[0].h === i);
