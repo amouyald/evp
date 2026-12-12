@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '87';
+const V = '88';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -1211,10 +1211,53 @@ function roomShow(force) {
     }).catch(() => done(false));   // pas de réseau, château d'avant les chambres : on n'insiste pas, elle reviendra à la prochaine ouverture
   });
 }
+// La mémoire des missives lues (chambre, règles, annonces) : le téléphone la garde, le château aussi. Un autre appareil, une déconnexion ou une mise à jour ne les font plus revenir.
+const SEEN = { ready: false, keys: new Set(), p: null };
+function seenLoad() {
+  if (SEEN.p) return SEEN.p;
+  const loc = []; if (store.get('evp_room')) loc.push('room'); if (store.get('evp_rules')) loc.push('rules'); const a = store.get('evp_ann'); if (a && /^[0-9]+$/.test(a)) loc.push('ann' + a);
+  SEEN.p = call('seen', { p_keys: loc.length ? loc : null }, 6000).then(r => { (r && r.keys || []).forEach(k => SEEN.keys.add(k)); if (SEEN.keys.has('room')) store.set('evp_room', '1'); if (SEEN.keys.has('rules')) store.set('evp_rules', '1'); })
+    .catch(() => { SEEN.p = null; }).then(() => { SEEN.ready = true; });   // château injoignable : on se fie au téléphone, et on réessaiera
+  return SEEN.p;
+}
+function seenMark(k) { SEEN.keys.add(k); call('seen', { p_keys: [k] }, 6000).catch(() => {}); }
+// Le premier debout : entre 5 h 30 et 11 h, le premier joueur dans les murs qui ouvre le jeu est salué par le coq. Une seule demande par téléphone et par matin.
+function coqCheck() {
+  if (!S.st || !S.token || !inWalls() || isPlebe() || S.tv) return;
+  const d = new Date(), hm = d.getHours() + d.getMinutes() / 60, day = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+  if (hm < 5.5 || hm >= 11 || store.get('evp_coq') === day) return; store.set('evp_coq', day);
+  call('reveil', {}, 8000).then(r => { if (!r || !r.first) return; if (r.ann) store.set('evp_ann', String(r.ann)); coqShow(r.pts || 5); refresh(true); }).catch(() => store.set('evp_coq', null));
+}
+function coqShow(pts) {
+  if ($('#coq')) return; document.querySelectorAll('#rules.annlt').forEach(e => e.remove());
+  const el = document.createElement('div'); el.id = 'coq';
+  const rays = Array.from({ length: 12 }, (_, i) => `<path d="M0 -58L7 -128L-7 -128Z" transform="rotate(${i * 30})"/>`).join('');
+  el.innerHTML = `<svg class="coqs" viewBox="0 0 390 470" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs><linearGradient id="cqn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070b1c"/><stop offset="1" stop-color="#1b2140"/></linearGradient>
+      <linearGradient id="cqd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b4a86"/><stop offset=".45" stop-color="#e88a6a"/><stop offset=".75" stop-color="#ffc56e"/><stop offset="1" stop-color="#ffe9a8"/></linearGradient>
+      <radialGradient id="cqs"><stop offset="0" stop-color="#fff6c8"/><stop offset=".6" stop-color="#ffd35e"/><stop offset="1" stop-color="#ff9d3c"/></radialGradient></defs>
+    <rect width="390" height="470" fill="url(#cqn)"/><rect class="cqdawn" width="390" height="470" fill="url(#cqd)"/>
+    <g class="cqsun"><g class="cqrays" fill="#ffe08a" opacity=".55">${rays}</g><circle r="54" fill="url(#cqs)"/></g>
+    <path d="M0 400C70 372 130 392 195 384C270 374 320 396 390 378V470H0Z" fill="#2a2338"/><path d="M0 430C90 410 150 426 230 418C300 412 350 424 390 416V470H0Z" fill="#1a1626"/>
+    <path d="M150 470V330h-8v-22h14v10h12v-10h14v10h12v-10h14v10h12v-10h14v22h-8v140Z" fill="#120f1c"/><path d="M186 470v-46a12 12 0 0124 0v46Z" fill="#ffcf6b" opacity=".85"/>
+    <g class="cqbird" transform="translate(196 308)">
+      <g class="cqtail"><path d="M-22 -34C-58 -78 -92 -70 -104 -40C-84 -56 -62 -52 -40 -22Z" fill="#12403a"/><path d="M-20 -30C-64 -60 -98 -40 -100 -8C-82 -30 -58 -32 -36 -16Z" fill="#1d6b5c"/><path d="M-18 -26C-56 -40 -86 -14 -82 14C-70 -8 -50 -14 -32 -10Z" fill="#0c2622"/><path d="M-24 -38C-50 -96 -84 -98 -100 -74C-78 -82 -58 -70 -40 -28Z" fill="#2a8a72"/></g>
+      <path d="M-8 -2l-4 26m18-26l4 26" stroke="#e8a92a" stroke-width="5" stroke-linecap="round"/><path d="M-22 24h18m2 0h20" stroke="#e8a92a" stroke-width="4" stroke-linecap="round"/>
+      <ellipse cx="0" cy="-26" rx="36" ry="28" fill="#b5451b"/><path d="M-30 -30C-20 -52 14 -52 26 -34C10 -24 -14 -22 -30 -30Z" fill="#d9692a"/><path d="M-22 -26C-6 -14 16 -16 28 -28C22 -6 -10 0 -22 -26Z" fill="#7d2c10"/>
+      <g class="cqhead"><path d="M10 -40C14 -70 22 -84 34 -92C48 -86 50 -66 40 -40Z" fill="#e0a12c"/><path d="M14 -44C20 -60 26 -70 34 -76" stroke="#b5741a" stroke-width="3" fill="none"/>
+        <circle cx="38" cy="-96" r="17" fill="#d9692a"/><path d="M24 -108c-2-12 6-18 10-8c2-12 12-14 13-2c6-8 14-2 9 8Z" fill="#d1281e"/><path d="M44 -84c8 2 8 16 0 20c-6-4-6-14 0-20Z" fill="#d1281e"/>
+        <path d="M52 -100l22 5l-21 5Z" fill="#f2b632"/><path class="cqjaw" d="M52 -92l17 3l-17 6Z" fill="#d99a1e"/><circle cx="42" cy="-100" r="3.4" fill="#120c08"/><circle cx="43" cy="-101" r="1.1" fill="#fff"/></g>
+      <g class="cqwaves" fill="none" stroke="#fff3c4" stroke-width="3.5" stroke-linecap="round"><path d="M92 -128a26 26 0 010 44"/><path d="M108 -140a44 44 0 010 68"/><path d="M124 -152a62 62 0 010 92"/></g>
+    </g></svg>
+    <div class="cqtxt"><p class="cqbig">${'COCORICO'.split('').map((c, i) => `<i style="animation-delay:${(1.5 + i * 0.07).toFixed(2)}s">${c}</i>`).join('')}<i style="animation-delay:2.1s">&nbsp;!</i></p>
+      <p class="cqsub">${nb('Tu es le premier debout du château.')}</p><p class="cqpts">+${pts} points</p><p class="cqleg">${nb('L\'aurore t\'appartient. Les autres dorment encore.')}</p><button class="gzb" data-act="coqok">Fièrement</button></div>`;
+  document.body.appendChild(el); if (navigator.vibrate) navigator.vibrate([60, 80, 60, 80, 220]);
+}
 // L'annonce du château arrive en missive cachetée chez chaque joueur dans les murs, une fois par annonce et par appareil. Elle reste aussi en avis dans la gazette.
 function annShow() {
   const a = S.st && S.st.ann; if (!a || !a.id || !a.t || !S.token || !inWalls() || isPlebe() || S.tv || S.tab === 'bt' || ARRIVING) return;
-  if (store.get('evp_ann') === String(a.id) || store.get('evp_anns') === String(a.id) || document.querySelector('.modal,.reveal,#cer,#confess,#rules,.pontfx')) return;
+  if (!SEEN.ready) { seenLoad(); return; }   // on attend de savoir ce que le château a déjà vu partir
+  if (store.get('evp_ann') === String(a.id) || store.get('evp_anns') === String(a.id) || SEEN.keys.has('ann' + a.id) || document.querySelector('.modal,.reveal,#cer,#confess,#rules,#coq,.pontfx')) return;
   const el = document.createElement('div'); el.id = 'rules'; el.className = 'annlt'; el.dataset.ann = String(a.id);
   const FALC = `<div class="falc" aria-hidden="true"><svg viewBox="0 0 220 150"><g class="fwa"><path d="M112 70C92 30 62 8 22 10c26 12 44 32 62 66z" fill="#5a3d24"/></g>
     <path d="M52 74c24-14 62-16 96-8l16-9c8-3 17 1 20 8l14 4-14 5c-4 8-14 12-24 10-32 12-72 12-104 2l-34 16 12-20-20-4z" fill="#3b2614"/><path d="M150 67c8-6 20-6 28 0-6 8-20 9-28 0z" fill="#e9d9b8"/><circle cx="170" cy="66" r="2.6" fill="#1a0f06"/><path d="M184 65l14 4-13 4z" fill="#d9a441"/>
@@ -1234,6 +1277,7 @@ function annShow() {
 let ARRIVING = false;
 async function arrival(live) {
   if (ARRIVING || !S.st || !inWalls() || isPlebe() || S.tv) return; ARRIVING = true; let seen = false;
+  try { await seenLoad(); } catch (e) { /* on se fie au téléphone */ }
   // Un nouvel arrivant ne reçoit pas par faucon l'annonce d'avant son entrée : elle reste lisible dans la gazette.
   if ((live || !store.get('evp_room')) && S.st.ann && S.st.ann.id) store.set('evp_anns', String(S.st.ann.id));
   try {
@@ -1897,14 +1941,15 @@ const ACT = {
     if (cour && cour.tomato) cour.tomato(d.id); const m = document.querySelector('.modal'); if (m) m.classList.add('peek');
     try { const r = await call('tomato', { p_player: d.id }); const e = $('#tomn'); if (e && r.tom) e.textContent = `${+r.tom} tomate${r.tom > 1 ? 's' : ''} reçue${r.tom > 1 ? 's' : ''}`; } catch (e) { toast(e.message); }
   },
-  rule: () => { const R0 = $('#rules'); if (!R0 || R0.classList.contains('crack')) return; R0.classList.remove('hint'); R0.classList.add('crack'); if (navigator.vibrate) navigator.vibrate([12, 30, 25]); setTimeout(() => R0.classList.add('open'), 520); },
+  rule: () => { const R0 = $('#rules'); if (!R0 || R0.classList.contains('crack')) return; if (R0.dataset.ann) { store.set('evp_ann', R0.dataset.ann); seenMark('ann' + R0.dataset.ann); } R0.classList.remove('hint'); R0.classList.add('crack'); if (navigator.vibrate) navigator.vibrate([12, 30, 25]); setTimeout(() => R0.classList.add('open'), 520); },
   rules: () => { document.querySelectorAll('.modal').forEach(m => m.remove()); rulesShow(true); },
   grim: () => { const r = $('#rules'); if (r) { r.classList.add('grim'); const b = r.querySelector('.gbody'); if (b) b.scrollTop = 0; } },
   grimback: () => { const r = $('#rules'); if (r) r.classList.remove('grim'); },
   scores: () => { document.querySelectorAll('.modal').forEach(m => m.remove()); rulesShow(true); const r = $('#rules'); if (r && !r.classList.contains('roomlt')) r.classList.add('crack', 'open', 'grim'); },
-  rulesok: () => { store.set('evp_rules', '1'); store.set('evp_new', null); const r = $('#rules'); if (r) r.remove(); },
+  coqok: () => { const c = $('#coq'); if (c) c.remove(); },
+  rulesok: () => { store.set('evp_rules', '1'); seenMark('rules'); store.set('evp_new', null); const r = $('#rules'); if (r) r.remove(); },
   annmis: () => { const r = $('#rules'); if (r) { if (r.dataset.ann) store.set('evp_ann', r.dataset.ann); r.remove(); } paintAlerts(); if (S.tab === 'cour') paintCourList(); },
-  roomok: () => { store.set('evp_room', '1'); const r = $('#rules'); if (r) r.remove(); const f = ROOM_DONE; ROOM_DONE = null; if (f) f(true); },
+  roomok: () => { store.set('evp_room', '1'); seenMark('room'); const r = $('#rules'); if (r) r.remove(); const f = ROOM_DONE; ROOM_DONE = null; if (f) f(true); },
   sejour: async () => {
     let m = null; try { m = (await call('my_room', {}, 8000)).room; } catch (e) { return toast('Le château ne répond pas, réessaie'); }
     if (!m) return toast('Ta chambre te sera donnée à ton arrivée au château');
@@ -2069,7 +2114,7 @@ const ACT = {
     if ($('#top') && S.st) { paintAlerts(); if (S.tab === 'defi') viewDefi(); }
   },
   vph: async d => { try { const r = await call('vote_photo', { p_photo: d.id }); S.st.me.pv = r.mine; S.sig = ''; if (S.tab === 'galerie') viewGalerie(); } catch (e) { toast(e.message); } },
-  annok: d => { store.set('evp_ann', String(d.id)); paintAlerts(); if (S.tab === 'cour') paintCourList(); },
+  annok: d => { store.set('evp_ann', String(d.id)); seenMark('ann' + d.id); paintAlerts(); if (S.tab === 'cour') paintCourList(); },
   tvon: () => { setTv(true); ACT.tvfull(); },
   tvoff: () => setTv(false),
   tvfull: () => { try { const e = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (e.requestFullscreen) e.requestFullscreen().catch(() => {}); } catch (e) {} },
@@ -2327,7 +2372,7 @@ async function enter(token) {
   syncFaces(S.st);
   claimQr(); pontLevis();
   if (!S.tv && S.st.me.billets === 0 && !store.get('evp_cf')) confessOpen(true);   // l'accueil passe par le confessionnal : un premier billet, ou « Plus tard » (retenu sur le téléphone)
-  if (!S.tv && inWalls()) setTimeout(() => { if (S.token && $('#top') && !document.querySelector('.modal,.reveal,#cer,#confess')) arrival(false); }, 1200);
+  if (!S.tv && inWalls()) setTimeout(() => { if (S.token && $('#top') && !document.querySelector('.modal,.reveal,#cer,#confess')) arrival(false); coqCheck(); }, 1200);
 }
 function poll() {
   if (!S.token || !S.st || document.hidden) return;
@@ -2339,7 +2384,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { tperf(); stopDisco(); btMic(false); if (cour) cour.setActive(false); return; }
   if (S.tab === 'bt') btTick();
   checkVersion();
-  if (S.token && S.st) { poll(); claimQr(); if (S.tab === 'cour' && $('#courSlot')) mountCour(); }
+  if (S.token && S.st) { poll(); claimQr(); coqCheck(); if (S.tab === 'cour' && $('#courSlot')) mountCour(); }
 });
 
 // ----------------------------------------------------------------- parchemins cachés
@@ -2493,7 +2538,7 @@ async function checkVersion() {
 function busyNow() {
   const a = document.activeElement;
   return (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || PH.busy || !!PH.full || !!$('.modal') || !!$('.reveal') || GF.open || MS.open
-    || (S.tab === 'bt' && BT.st && !!BT.st.game) || (!$('#top') && !$('#cards')) || !!(S.st && S.st.cer) || S.tv || !!$('#sheet') || IN.on;
+    || (S.tab === 'bt' && BT.st && !!BT.st.game) || (!$('#top') && !$('#cards')) || !!(S.st && S.st.cer) || S.tv || !!$('#sheet') || IN.on || !!$('#rules') || !!$('#coq') || !!$('.pontfx');
 }
 function doUpdate(manual) {
   if (!UP.target) return;
