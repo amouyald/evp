@@ -112,6 +112,7 @@ try {
     await p.click('#gz .wax'); await p.waitForSelector('#mission', { timeout: 3000 }).catch(() => {});
     ok('gazette : rompre le sceau fait lire la mission', /dresseur de puces/.test(await p.locator('#mission').innerText().catch(() => '')));
     await p.waitForTimeout(6500);   // la table du château est lue 6 secondes après l'ouverture
+    ok('annonce : le séparateur invisible ne s\'affiche nulle part dans la gazette', !(await p.locator('#gz').innerText()).includes('\u2063'));
     await p.click('[data-act="top"]'); await p.waitForSelector('.modal [data-act="menus"]', { timeout: 3000 }).catch(() => {}); await p.click('.modal [data-act="menus"]').catch(() => {}); await p.waitForSelector('.modal .mnu', { timeout: 3000 }).catch(() => {});
     await p.screenshot({ path: '/tmp/menus.png' }).catch(() => {});
     ok('profil : les menus dans « Mon séjour », plus dans la gazette, sept services, le service en cours dit par la régie', await p.locator('#gz [data-menus]').count() === 0 && await p.locator('.modal .mnu').count() === 7 && await p.locator('.modal .mnu.now').count() === 1 && await p.locator('.modal .mnu.past').count() === 1 && /Goûter/.test(await p.locator('.modal .mnu.now').innerText().catch(() => '')) && /glisse/.test(await p.locator('.modal').innerText())); await p.locator('.modal > button.btn.sec').click();

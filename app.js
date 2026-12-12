@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '98';
+const V = '99';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -870,6 +870,8 @@ function betAdminCard(st) {
 const CRIER = '<svg class="crier" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="37" r="15" fill="#f1c9a5" stroke="#2b1a0b" stroke-width="2"/><circle cx="22" cy="40" r="4" fill="#e2574b" opacity=".7"/><circle cx="42" cy="40" r="4" fill="#e2574b" opacity=".7"/><circle cx="26" cy="33" r="1.8" fill="#2b1a0b"/><circle cx="38" cy="33" r="1.8" fill="#2b1a0b"/><path d="M21 28.5l6 2M43 28.5l-6 2" stroke="#2b1a0b" stroke-width="2" stroke-linecap="round"/><ellipse cx="32" cy="44" rx="5.5" ry="6" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.6"/><path d="M6 25c7-15 45-15 52 0l-7 2c-10-5-28-5-38 0z" fill="#1f2c4d" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><path d="M12 25c10-5.5 30-5.5 40 0" fill="none" stroke="#e7c36a" stroke-width="2.5"/><path d="M50 47c0-5.5 9-5.5 9 0v6h-9z" fill="#e7c36a" stroke="#2b1a0b" stroke-width="1.6" stroke-linejoin="round"/><circle cx="54.5" cy="55" r="1.8" fill="#2b1a0b"/><path d="M54.5 43v-3" stroke="#2b1a0b" stroke-width="2" stroke-linecap="round"/></svg>';
 const CRIER_END = ['Qu\'on se le dise.', 'Et que nul ne prétende ne pas avoir entendu.', 'J\'ai dit.', 'Le château a parlé.', 'Faites passer.', 'Les absents auront tort, comme d\'habitude.'];
 const CRIER_ON = false;   // 12/12 15h30, demande de David : plus de messages à crier dans WhatsApp ; l'annonce reste
+// Une annonce qui finit par le séparateur invisible U+2063 porte le bouton « Voir les menus » (invisible sur les anciennes versions).
+const ANN_MENU = '\u2063', annTxt = t => String(t || '').split(ANN_MENU).join('').trim(), annMenu = t => String(t || '').includes(ANN_MENU);
 const crierVoice = (t, id) => `🔔 Oyez, oyez ! ${String(t).trim()}\n${CRIER_END[Math.abs(+id || 0) % CRIER_END.length]}\nGontran, crieur du château`;
 // La gazette : un parchemin qui se déroule sous les corporations, écrit à la plume. Tout ce qui se lit dans la cour y tient, en sections titrées :
 // « À ton nom » (ce qui t'attend, toi), « Avis » (annonces, paris ouverts), « Nouvelles » (les brèves : l'heure en marge, un filet entre deux) et « La cour » (les quatre premiers).
@@ -900,7 +902,7 @@ function feedLine(f) {
   if (f.k === 'gift') return `<b>${A}</b> offre ${pts(f.d)} à <b>${esc(P(f.b).p)}</b> : « ${esc(f.t)} »`;
   if (f.k === 'mission') return `<b>${A}</b> a réussi une mission secrète : ${pts(f.d)}`;
   if (f.k === 'egg') return `<b>${A}</b> a percé un secret du château : ${pts(f.d)}`;
-  if (f.k === 'ann') return `Oyez, oyez ! ${esc(f.t)}`;
+  if (f.k === 'ann') return `Oyez, oyez ! ${esc(annTxt(f.t))}`;
   if (f.k === 'badge') { const hh = HOUSES[f.h] || HOUSES[0]; return `Les <b>${esc(hh.n)}</b> ont posé au complet : ${pts(f.d || 10)} chacun, et l'insigne de la corporation pour tous ses membres`; }
   if (f.k === 'gos') return f.a ? `C'était <b>${A}</b> : ${esc(f.t)}` : `On murmure que quelqu'un, ici, ${esc(f.t)} Qui ?`;
   if (f.k === 'spell') return `Un sort s'abat sur <b>${A}</b> : le voilà ${(SPELLS[f.t] || ['', '', 'ensorcelé'])[2]}`;
@@ -1011,7 +1013,7 @@ function mirAvis(st) {
 // La table du château : les menus du week-end, dans le profil de chaque joueur (« Mon séjour »). Aucun prénom ici, le dépôt est public.
 const MENUS = [
   ['2026-12-12T13:30', 'Samedi', 'Brunch', 'en libre-service, de 9 h 30 à 13 h 30', 'Pain et viennoiseries de la boulangerie de Saint-Père, avocats, fromage blanc, granola, fruits, jus et café. Saumon fumé sur un plat à part. Œufs brouillés à la demande, quiches chaudes à partir de 12 h 30.', 'Tout sauf le saumon. Les quiches aux légumes et au chèvre sont pour vous.'],
-  ['2026-12-12T17:30', 'Samedi', 'Goûter au brasero', '16 h 15, dehors', 'Vin chaud aux oranges et aux épices, chocolat chaud, pain d\'épices et marshmallows à griller.', ''],
+  ['2026-12-12T17:30', 'Samedi', 'Goûter au brasero', '16 h 15, dehors', 'Vin chaud aux oranges et aux épices, chocolat chaud maison, pain d\'épices et marshmallows à griller au feu.', ''],
   ['2026-12-12T20:00', 'Samedi', 'Apéro', '18 h 45, champagne à 19 h', 'Gougères de la boulangerie, fromages, crudités, houmous et chips.', ''],
   ['2026-12-12T22:30', 'Samedi', 'Dîner', '20 h 30, gâteau à 21 h 45', 'Bœuf bourguignon du chef, braisé quatre heures au bourgogne rouge : joue, paleron et queue de bœuf, avec champignons, oignons grelots et magret de canard fumé. Purée maison, salade d\'hiver, pain. Puis le gâteau d\'anniversaire.', 'Bourguignon de champignons au bouillon de légumes, dans une cocotte à part, avec la même purée.'],
   ['2026-12-13T05:00', 'Nuit de samedi', 'Pizzas', 'vers 3 h, pour ceux qui tiennent encore debout', 'Pizzas au four, à cuire soi-même, deux ou trois à la fois.', 'La moitié des pizzas est sans viande.'],
@@ -1042,7 +1044,7 @@ function gazette(st, o = {}) {
     if (st.fog) A.push(`<div class="avis">${gzRow('Brouillard', '')}<p class="big">Le classement est figé jusqu'à la cérémonie. Les points, eux, continuent de tomber.</p></div>`);
     const nx = nextMove(st); if (nx) A.push(`<div class="avis next">${gzRow('À toi de jouer', '')}<p class="big">${nx[0]}</p>${gzBtn(`data-act="tab" data-t="${nx[1]}"`, nx[2])}</div>`);
     if (st.cer && CER.hidden) A.push(`<div class="avis">${gzRow('Cérémonie', 'en cours')}${gzBtn('data-act="cershow"', 'Y retourner')}</div>`);
-    if (annNew) A.push(`<div class="avis">${gzRow('Le Crieur', h2m(st.ann.at))}${CRIER}<p class="big">Oyez, oyez ! ${nb(esc(st.ann.t))}</p>${gzBtn(`data-act="annok" data-id="${esc(st.ann.id)}"`, 'Vu')}</div>`);
+    if (annNew) A.push(`<div class="avis">${gzRow('Le Crieur', h2m(st.ann.at))}${CRIER}<p class="big">Oyez, oyez ! ${nb(esc(annTxt(st.ann.t)))}</p>${annMenu(st.ann.t) ? gzBtn('data-act="menus"', 'Voir les menus') : ''}${gzBtn(`data-act="annok" data-id="${esc(st.ann.id)}"`, 'Vu')}</div>`);
     if (st.bt && inWalls()) A.push(`<div class="avis">${gzRow('Blind test', 'en cours')}<p class="big">${nb(esc(st.bt.name))}</p>${gzBtn('data-act="tab" data-t="bt"', 'Venir jouer')}</div>`);
     for (const k of ((st.me.perks || {}).asks || [])) A.push(`<div class="avis">${gzRow('La Chope', '')}<p class="big"><b>${esc(P(k.by).p)}</b> exige d'être servi : ${nb(esc(k.drink))}</p></div>`);
     for (const t of (Array.isArray(st.trib) ? st.trib : [])) if (!(mirOn() && t.t === MIR.st.culprit)) A.push(`<div class="avis">${gzRow('Tribunal', `${+t.n} sur ${+t.need}`)}<p class="big"><b>${esc(P(t.by).p)}</b> accuse <b>${esc(P(t.t).p)}</b> : « ${nb(esc(t.r))} »</p>${!t.me && t.t !== st.me.id && inWalls() ? gzBtn(`data-act="tribsign" data-id="${esc(t.id)}"`, 'Signer') : ''}</div>`);
@@ -1408,7 +1410,7 @@ function annShow() {
   el.classList.add('wait');   // le pli reste caché tant que le faucon ne l'a pas lâché
   el.innerHTML = `${FALC}<div class="rwel"><b>${nb('Un faucon du château vient de te lâcher un pli.')}</b><span>${nb('Romps le sceau pour le lire.')}</span></div><p class="rhint">Touche le sceau pour le rompre</p>
     <button class="env" data-act="rule" aria-label="Rompre le sceau"><span class="envf"></span><span class="seal2"><i class="h1"><b>EVP</b></i><i class="h2"><b>EVP</b></i></span></button>
-    <div class="letter"><div class="lbody roomb"><h2>Oyez, oyez !</h2><p class="annt">${esc(nb(a.t))}</p></div><button class="gzb" data-act="annmis" id="rulesok">J'ai lu</button></div>`;
+    <div class="letter"><div class="lbody roomb"><h2>Oyez, oyez !</h2><p class="annt">${esc(nb(annTxt(a.t)))}</p></div>${annMenu(a.t) ? '<button class="gzb" data-act="annmenus">Voir les menus</button>' : ''}<button class="gzb" data-act="annmis" id="rulesok">J'ai lu</button></div>`;
   document.body.appendChild(el);
   falconDeliver(el);
   setTimeout(() => { if (el.isConnected && !el.classList.contains('open')) el.classList.add('hint'); }, 4000);
@@ -2129,6 +2131,7 @@ const ACT = {
   admnote: d => { ADS = d.s || 'direct'; go('admin'); },
   coqok: () => { const c = $('#coq'); if (c) c.remove(); },
   rulesok: () => { store.set('evp_rules', '1'); seenMark('rules'); store.set('evp_new', null); const r = $('#rules'); if (r) r.remove(); },
+  annmenus: () => { ACT.annmis(); menuSheet(); },
   annmis: () => { const r = $('#rules'); if (r) { if (r.dataset.ann) store.set('evp_ann', r.dataset.ann); r.remove(); } paintAlerts(); if (S.tab === 'cour') paintCourList(); },
   roomok: () => { store.set('evp_room', '1'); seenMark('room'); const r = $('#rules'); if (r) r.remove(); const f = ROOM_DONE; ROOM_DONE = null; if (f) f(true); },
   sejour: async () => {
