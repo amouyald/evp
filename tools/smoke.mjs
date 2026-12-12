@@ -175,6 +175,19 @@ try {
       if (await p.locator('.modal').count()) { hit = true; break; } } if (hit) break; }
     ok('cour 3D : toucher un pantin ouvre sa carte', hit, hit ? (await p.locator('.modal h2').innerText()) : 'aucun pantin sous le doigt');
     if (hit) await p.locator('.modal > button.btn.sec').click();
+    if (st) {   // Le miracle (événement temporaire) : l'avis de recherche dans la gazette, la dénonciation en un geste, l'image dans la cour sans faire exploser les passes
+      db.miracleImg = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 64; c.height = 48; c.getContext('2d').fillRect(0, 0, 64, 48); return c.toDataURL('image/jpeg', 0.7); });
+      db.miracle = { on: true, from: new Date(Date.now() - 60000).toISOString(), until: new Date(Date.now() + 3600000).toISOString(), culprit: db.players[5].id, prenom: db.players[5].p, reason: 'Faux en peinture', pilori: false, open: null };
+      await p.evaluate(() => window.__evp.mirSync(true));
+      const seen = await p.locator('.avis.wanted').count() === 1 && await p.locator('.avis.wanted .wsvg').count() === 1;
+      await p.locator('.avis.wanted [data-act="mirgo"]').click({ timeout: 3000 }).catch(() => {}); await p.waitForTimeout(400);
+      const acc = (db.tr || []).some(a => a.p_action === 'accuse' && a.p_arg.player === db.players[5].id && a.p_arg.reason === 'Faux en peinture');
+      await p.waitForTimeout(4500); const s1 = await p.evaluate(() => window.__evp.cour.stats().calls);
+      ok(`miracle : avis de recherche dans la gazette, dénonciation en un geste, image et béret dans la cour (${budget + 6} passes au plus)`, seen && acc && s1 > st.calls && s1 <= budget + 6, `avis ${seen}, accusation ${acc}, ${s1} passes`);
+      db.miracle = null; await p.evaluate(() => window.__evp.mirSync(true)); await p.waitForTimeout(4500);
+      const s2 = await p.evaluate(() => window.__evp.cour.stats().calls);
+      ok('miracle éteint : l\'avis disparaît, la cour revient sous son budget', await p.locator('.avis.wanted').count() === 0 && s2 <= budget, `${s2} passes`);
+    }
     ok('jeu : aucune erreur, aucun appel inconnu', !errs.length && !db.unknown.length, errs.concat(db.unknown).join(' | '));
     await ctx.close();
   }

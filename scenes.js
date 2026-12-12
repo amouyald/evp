@@ -751,6 +751,64 @@ export function createCour(canvas, houses, onPick, onEgg) {
     for (const c of capes) if (c) { c.visible = c.count > 0; c.instanceMatrix.needsUpdate = true; }
   }
 
+  // ----- le miracle (événement temporaire) : une image géante se lève derrière le château, auréolée ; le village se met à genoux, coiffe ses chapeaux de paille
+  // et se croit en plein été sous un rayon de soleil. Le coupable porte un béret et un pinceau. Cinq passes de dessin au plus, aucune quand l'événement est éteint.
+  const MIR = { on: false, k: 0, g: null, pic: null, aura: null, beam: null, src: null, who: null, hat: null, brush: null, worn: null, next: 0, tap: null, sun: new THREE.Color(0xfff0b4), torch: new THREE.Color(0xff9248), PW: 18, Y: 16.4 };
+  const CRIS_MIR = ['Quel été !', 'On étouffe !', 'Miracle !', 'Tu as de la crème ?', 'Il fait 31 degrés !', 'Plus jamais de manteau !', 'À la plage !', 'Gloire au soleil !', 'Qui a une ombrelle ?'];
+  function mirInit() {
+    const g = MIR.g = new THREE.Group(); g.position.set(0, MIR.Y, -25); g.visible = false; scene.add(g);
+    const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), gr = x.createRadialGradient(128, 128, 0, 128, 128, 128);   // l'auréole : une lueur et seize rayons
+    gr.addColorStop(0, 'rgba(255,238,180,1)'); gr.addColorStop(0.4, 'rgba(255,205,110,.5)'); gr.addColorStop(1, 'rgba(255,170,60,0)'); x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
+    x.fillStyle = 'rgba(255,228,150,.2)'; for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, w = i % 2 ? 0.045 : 0.085; x.beginPath(); x.moveTo(128, 128); x.lineTo(128 + Math.cos(a - w) * 180, 128 + Math.sin(a - w) * 180); x.lineTo(128 + Math.cos(a + w) * 180, 128 + Math.sin(a + w) * 180); x.fill(); }
+    const fade = x.createRadialGradient(128, 128, 0, 128, 128, 128); fade.addColorStop(0, 'rgba(0,0,0,1)'); fade.addColorStop(0.55, 'rgba(0,0,0,.8)'); fade.addColorStop(1, 'rgba(0,0,0,0)'); x.globalCompositeOperation = 'destination-in'; x.fillStyle = fade; x.fillRect(0, 0, 256, 256);
+    const at = new THREE.CanvasTexture(c); at.colorSpace = THREE.SRGBColorSpace;
+    MIR.aura = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: at, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); MIR.aura.scale.setScalar(MIR.PW * 2.5); MIR.aura.position.z = -0.5; MIR.aura.renderOrder = 1; g.add(MIR.aura);
+    MIR.pic = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, fog: false })); MIR.pic.scale.set(MIR.PW, MIR.PW * 0.75, 1); MIR.pic.visible = false; MIR.pic.renderOrder = 2; g.add(MIR.pic);
+    // le soleil du village : une tache chaude au sol, sous la foule, qui s'éteint vers ses bords
+    const P = [], C = [], I = [], seg = 28, cx = 0, cz = 12, rx = 11.5, rz = 5.4, cl = k => C.push(1 * k, 0.84 * k, 0.5 * k);
+    P.push(cx, 0.06, cz); cl(0.62);
+    for (let i = 0; i < seg; i++) { const a = i / seg * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a); P.push(cx + ca * rx * 0.55, 0.06, cz + sa * rz * 0.55); cl(0.4); P.push(cx + ca * rx, 0.06, cz + sa * rz); cl(0); }
+    for (let i = 0; i < seg; i++) { const a = 1 + 2 * i, b = 1 + 2 * ((i + 1) % seg); I.push(0, b, a, a, b, b + 1, a, b + 1, a + 1); }
+    const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); bg.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); bg.setIndex(I);
+    MIR.beam = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })); MIR.beam.frustumCulled = false; MIR.beam.renderOrder = 3; MIR.beam.visible = false; scene.add(MIR.beam);
+    // le béret et le pinceau du coupable : une pièce chacun, aux couleurs peintes sur les sommets
+    const m = new THREE.Matrix4(), nm = new THREE.Matrix3(), v = new THREE.Vector3(), col = new THREE.Color(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), o3 = new THREE.Vector3();
+    const fuse = parts => { const p3 = [], n3 = [], c3 = [], ix = [];
+      for (const [geo, hex, pos, rot, scl] of parts) { m.compose(o3.fromArray(pos), q.setFromEuler(e.set(...(rot || [0, 0, 0]))), sc.fromArray(scl || [1, 1, 1])); nm.getNormalMatrix(m); col.set(hex); const p = geo.attributes.position, n = geo.attributes.normal, o = p3.length / 3;
+        for (let j = 0; j < p.count; j++) { v.fromBufferAttribute(p, j).applyMatrix4(m); p3.push(v.x, v.y, v.z); v.fromBufferAttribute(n, j).applyMatrix3(nm).normalize(); n3.push(v.x, v.y, v.z); c3.push(col.r, col.g, col.b); }
+        for (let j = 0; j < geo.index.count; j++) ix.push(o + geo.index.getX(j)); }
+      const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(p3, 3)); fg.setAttribute('normal', new THREE.Float32BufferAttribute(n3, 3)); fg.setAttribute('color', new THREE.Float32BufferAttribute(c3, 3)); fg.setIndex(ix); return fg; };
+    const lam = new THREE.MeshLambertMaterial({ vertexColors: true });
+    MIR.hat = new THREE.Mesh(fuse([[new THREE.SphereGeometry(0.52, 14, 8), 0x26262e, [0.08, 0.37, 0.02], [0.1, 0, -0.24], [1, 0.3, 1]], [new THREE.CylinderGeometry(0.385, 0.4, 0.08, 14), 0x15151a, [0, 0.27, 0]], [new THREE.CylinderGeometry(0.022, 0.022, 0.11, 5), 0x15151a, [0.1, 0.55, 0.02], [0, 0, -0.24]]]), lam);
+    MIR.brush = new THREE.Mesh(fuse([[new THREE.CylinderGeometry(0.024, 0.032, 0.74, 6), 0x93703e, [0, -0.04, 0.26], [Math.PI / 2, 0, 0]], [new THREE.CylinderGeometry(0.042, 0.036, 0.1, 6), 0xc2c8d0, [0, -0.04, 0.66], [Math.PI / 2, 0, 0]], [new THREE.ConeGeometry(0.062, 0.22, 6), 0xc8362b, [0, -0.04, 0.82], [Math.PI / 2, 0, 0]]]), lam);
+  }
+  function mirWear() {   // le béret et le pinceau suivent le coupable, tant qu'il est dans la cour
+    const u = (MIR.on && MIR.who && puppets.get(MIR.who)) || null; if (u === MIR.worn) return;
+    MIR.hat.removeFromParent(); MIR.brush.removeFromParent(); MIR.worn = u; if (u) { u.head.add(MIR.hat); u.ra.userData.hand.add(MIR.brush); } wake(60);
+  }
+  function mirSet(o) {
+    const on = !!(o && o.on); if (!on && !MIR.g) return; if (!MIR.g) mirInit();
+    if (on !== MIR.on || (on && (o.culprit || null) !== MIR.who)) wake(240); MIR.on = on; MIR.who = on ? o.culprit || null : null; if (o && o.onTap) MIR.tap = o.onTap;
+    if (on && o.img && o.img !== MIR.src) {   // l'image, peinte dans un cadre doré ; elle n'est chargée qu'une fois
+      const src = MIR.src = o.img, im = new Image();
+      im.onload = () => { if (MIR.src !== src || !im.width) return; const c = document.createElement('canvas'); c.width = c.height = 1024; const x = c.getContext('2d'), ar = im.width / im.height, bx = 24, by = Math.round(24 * ar);
+        const gd = x.createLinearGradient(0, 0, 1024, 1024); gd.addColorStop(0, '#f6dc8a'); gd.addColorStop(0.5, '#b0802c'); gd.addColorStop(1, '#f1cf73'); x.fillStyle = gd; x.fillRect(0, 0, 1024, 1024);
+        x.drawImage(im, bx, by, 1024 - 2 * bx, 1024 - 2 * by); x.strokeStyle = 'rgba(60,36,8,.85)'; x.lineWidth = 5; x.strokeRect(bx, by, 1024 - 2 * bx, 1024 - 2 * by);
+        const t = new THREE.CanvasTexture(c), old = MIR.pic.material.map; t.colorSpace = THREE.SRGBColorSpace; MIR.pic.material.map = t; MIR.pic.material.needsUpdate = true; if (old) old.dispose();
+        MIR.pic.scale.set(MIR.PW, MIR.PW / ar, 1); MIR.pic.visible = true; wake(240); };
+      im.src = src;
+    }
+  }
+  function mirFrame(t, dt) {
+    if (!MIR.g) return; const to = MIR.on ? 1 : 0; if (!to && MIR.k <= 0) { if (MIR.g.visible) { MIR.g.visible = MIR.beam.visible = false; mirWear(); } return; }
+    MIR.k = VG.still || eco ? to : Math.max(0, Math.min(1, MIR.k + (to ? dt : -dt) / 3.5)); const k = MIR.k, e = k * k * (3 - 2 * k);
+    MIR.g.visible = MIR.beam.visible = k > 0; MIR.g.position.y = MIR.Y - (1 - e) * 10 + (VG.still ? 0 : Math.sin(t * 0.5) * 0.12 * e);   // l'image se lève de derrière les toits
+    MIR.pic.material.opacity = Math.min(1, e * 1.5); MIR.aura.material.opacity = 0.8 * e * (0.9 + 0.1 * Math.sin(t * 1.3)); MIR.aura.rotation.z = VG.still ? 0 : t * 0.045; MIR.beam.material.opacity = 0.9 * e * (0.93 + 0.07 * Math.sin(t * 0.9));
+    mirWear();
+    if (to && k > 0.95 && VG.n && !VG.still && t > MIR.next) { MIR.next = t + 5 + Math.random() * 4; if (performance.now() / 1000 - VG.cheer > 4) vgSay(CRIS_MIR); }   // de temps en temps, un villageois s'extasie
+    if (k > 0 && k < 1) wake(30);
+  }
+
   // ----- le village : la plèbe, en foule au bas de la cour, de dos, tournée vers le château. De vrais membres, une torche ou une fourche, un prénom chacun.
   // Quatre passes de dessin quel que soit leur nombre : les corps (une seule pièce, dont les sommets sont replacés à chaque image d'après un petit squelette
   // par villageois), les flammes, les halos des torches, les prénoms (un atlas). La place, la tenue et l'outil dépendent du rang d'inscription.
@@ -769,7 +827,8 @@ export function createCour(canvas, houses, onPick, onEgg) {
     const G = { thigh: hang(0.1, 0.085, 0.42), shin: hang(0.08, 0.066, 0.4), boot: new THREE.BoxGeometry(0.15, 0.1, 0.28), torso: new THREE.CylinderGeometry(0.2, 0.3, 0.72, 8), belt: new THREE.CylinderGeometry(0.278, 0.285, 0.07, 8),
       mantle: new THREE.CylinderGeometry(0.17, 0.34, 0.21, 9), cape, face: new THREE.SphereGeometry(0.15, 8, 6), hood: new THREE.SphereGeometry(0.192, 9, 7), tip: new THREE.ConeGeometry(0.11, 0.3, 6),
       uarm: hang(0.076, 0.066, 0.3), farm: hang(0.064, 0.056, 0.28), hand: new THREE.SphereGeometry(0.064, 6, 4), stick, wrap: new THREE.CylinderGeometry(0.062, 0.046, 0.16, 6),
-      shaft: up(0.027, 0.031, 2.02), bar: new THREE.BoxGeometry(0.34, 0.04, 0.04), tine: up(0.012, 0.019, 0.38, 4) };
+      shaft: up(0.027, 0.031, 2.02), bar: new THREE.BoxGeometry(0.34, 0.04, 0.04), tine: up(0.012, 0.019, 0.38, 4),
+      brim: new THREE.CylinderGeometry(0.4, 0.42, 0.025, 12), crown: new THREE.CylinderGeometry(0.15, 0.2, 0.14, 10), band: new THREE.CylinderGeometry(0.205, 0.21, 0.045, 10) };
     const CAPE = [0x553a30, 0x33483a, 0x652f2d, 0x3a4462, 0x625030, 0x4c3a56], TUNIC = [0x97805a, 0x806c54, 0x727e60, 0x98664a, 0x756e90], SKIN = [0xe8c39c, 0xd9a878, 0xf0cfae, 0xb98660];
     const LEG = 0x77614a, BOOT = 0x2c2119, WOOD = 0x93703e, PITCH = 0x2a1c12, IRON = 0xc2c8d0, BELT = 0x2c2119;
     const P = [], N = [], C = [], I = [], R = [], FP = [], FC = [], FI = [], FR = [], m = new THREE.Matrix4(), nm = new THREE.Matrix3(), col = new THREE.Color(), v = new THREE.Vector3();
@@ -787,6 +846,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
       for (const b of [7, 10]) { put(G.uarm, tm, b); put(G.farm, tm, b + 1); put(G.hand, sm, b + 2); }
       if (vgTorch(i)) { put(G.stick, WOOD, 12); put(G.wrap, PITCH, 12, 0, -0.74, 0); flame(fl1, 0xff8a2a); flame(fl2, 0xffe08a); }
       else { put(G.shaft, WOOD, 13); put(G.bar, IRON, 13, 0, 2.02, 0); for (const x of [-0.15, 0, 0.15]) put(G.tine, IRON, 13, x, 2.02, 0); }
+      if (i % 3 === 1) { put(G.brim, 0xe3c56a, 14, 0, 0.16, 0.03); put(G.crown, 0xe9cf7c, 14, 0, 0.235, 0.03); put(G.band, 0x8a3b2a, 14, 0, 0.19, 0.03); }   // un sur trois a son chapeau de paille (os 14, sorti au miracle seulement)
       VG.sl.push({ r0, r1: R.length, i1: I.length, f0, f1: FR.length, fi1: FI.length });
     }
     const dyn = (arr, n) => { const a = new THREE.BufferAttribute(new Float32Array(arr), n); a.setUsage(THREE.DynamicDrawUsage); return a; };
@@ -811,7 +871,8 @@ export function createCour(canvas, houses, onPick, onEgg) {
     const [ll, lk] = limb(-0.11, 0.84, -0.42, 0), [rl, rk] = limb(0.11, 0.84, -0.42, 0), [la, le, lh] = limb(-0.27, 1.45, -0.3, -0.28), [ra, re, rh] = limb(0.27, 1.45, -0.3, -0.28);
     const cape = g(); cape.position.set(0, 1.5, 0); fig.add(cape); const head = g(); head.position.y = 1.66; fig.add(head);
     const tool = g(); if (!vgTorch(i)) { tool.position.set(0.3, 0, -0.42); fig.add(tool); }   // la flamme, elle, reste droite : on la pose à la main au bout du manche
-    return { root, fig, bones: [fig, ll, lk, rl, rk, cape, head, la, le, lh, ra, re, rh, tool], k: vgK(i), torch: vgTorch(i), x: 0, z: 0, yaw: Math.PI, wa: 0, id: null };
+    const hat = g(); hat.scale.setScalar(0); head.add(hat);
+    return { root, fig, bones: [fig, ll, lk, rl, rk, cape, head, la, le, lh, ra, re, rh, tool, hat], k: vgK(i), torch: vgTorch(i), x: 0, z: 0, yaw: Math.PI, wa: 0, id: null };
   }
   function vgNames() {
     const c = VG.cv.getContext('2d'); c.clearRect(0, 0, 1024, 512); c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 38px Inter, sans-serif'; c.lineJoin = 'round'; c.lineWidth = 9; c.strokeStyle = 'rgba(10,8,6,.86)';
@@ -836,22 +897,27 @@ export function createCour(canvas, houses, onPick, onEgg) {
   // Une acclamation. Redemandée dans les 3 secondes, elle monte d'un cran (trois crans) : sauts plus hauts, flammes plus grandes, la foule avance, et jusqu'à trois villageois crient.
   function vgCheer(push) {
     if (!VG.n || VG.still) return 0; const now = performance.now() / 1000; VG.heat = push ? Math.min(1, (now - VG.cheer < 3.2 ? VG.heat : 0) + 0.34) : Math.max(VG.heat, 0.34); VG.cheer = now;
-    const jail = [...puppets.values()].some(u => u.pil >= 0), pool = (VG.heat > 0.95 ? CRIS_FEU : jail ? CRIS_PIL : CRIS).slice(), nb = Math.min(VG.n, 1 + Math.round(VG.heat * 2)), who = new Set(); VG.cries.length = 0;
+    const jail = [...puppets.values()].some(u => u.pil >= 0), pool = (VG.heat > 0.95 ? CRIS_FEU : jail ? CRIS_PIL : MIR.k > 0.5 ? CRIS_MIR : CRIS).slice(), nb = Math.min(VG.n, 1 + Math.round(VG.heat * 2)), who = new Set(); VG.cries.length = 0;
     const i0 = Math.floor(Math.random() * VG.n); for (let j = 0; j < nb; j++) { let i = (i0 + j * Math.max(1, Math.round(VG.n / nb))) % VG.n, g = 0; while (who.has(i) && g++ < 9) i = (i + 1) % VG.n; who.add(i); VG.cries.push({ i, j, txt: pool.splice(Math.floor(Math.random() * pool.length), 1)[0], t0: now + 0.25 + (VG.men[i].root.position.x + 8) * 0.07 }); }
     vgNames(); wake(200); return VG.heat;
+  }
+  function vgSay(pool) {   // un seul villageois dit quelque chose, sans que la foule saute
+    if (!VG.n) return; const i = Math.floor(Math.random() * VG.n); VG.cries.length = 0; VG.cries.push({ i, j: 0, txt: pool[Math.floor(Math.random() * pool.length)], t0: performance.now() / 1000 + 0.1 }); vgNames(); wake(120);
   }
   function villageFrame(t) {
     if (!VG.mesh) return; if (!VG.n) { VG.light.intensity = 0; VG.halo.geometry.setDrawRange(0, 0); return; }
     const dt = Math.min(0.05, Math.max(0, t - VG.last)); VG.last = t; if (VG.still) t = 0;
     if (t - VG.cheer > 2.8) VG.heat = Math.max(0, VG.heat - dt * 0.6); const heat = VG.heat, D = 1.9 + heat * 1.3;
-    VG.light.intensity = Math.min(1, VG.n / 5) * (21 + 5 * Math.sin(t * 9) * Math.sin(t * 5.3)) * (1 + heat * 0.9); VG.halo.material.opacity = 0.42 + heat * 0.3;
+    const kn = MIR.k * MIR.k * (3 - 2 * MIR.k);   // 0 debout, 1 à genoux devant l'image du miracle
+    VG.light.intensity = Math.min(1, VG.n / 5) * (21 + 5 * Math.sin(t * 9) * Math.sin(t * 5.3)) * (1 + heat * 0.9) * (1 + kn * 1.3); VG.halo.material.opacity = (0.42 + heat * 0.3) * (1 - 0.75 * kn);
+    if (kn > 0 || VG.sunny) { VG.light.color.copy(MIR.torch).lerp(MIR.sun, kn); VG.light.position.y = 3.4 + 3.2 * kn; VG.sunny = kn > 0; }
     const B = VG.mesh.userData, BP = B.p, BN = B.n, BR = B.r, OP = VG.mesh.geometry.attributes.position.array, ON = VG.mesh.geometry.attributes.normal.array;
     const F = VG.fire.userData, FP = F.p, FR = F.r, OF = VG.fire.geometry.attributes.position.array, HP = VG.halo.geometry.attributes.position.array; let nh = 0;
     for (let i = 0; i < VG.n; i++) {
       const u = VG.men[i], k = u.k, p = u.root.position, dx = u.x - p.x, dz = u.z - p.z, dist = Math.hypot(dx, dz), moving = dist > 0.04 && !VG.still, [fig, ll, lk, rl, rk, cape, head, la, le, , ra, re, rh, tool] = u.bones;
       if (moving) { const st = Math.min(dist, 2.7 * dt); p.x += dx / dist * st; p.z += dz / dist * st; } else if (dist > 0) { p.x = u.x; p.z = u.z; }
       u.wa += ((moving ? 1 : 0) - u.wa) * Math.min(1, dt * 6);
-      const yawTo = moving && dist > 0.5 ? Math.atan2(-dx, -dz) : Math.atan2(p.x * 0.55, p.z + 3) + (k - 0.5) * 1.3;
+      const yawTo = moving && dist > 0.5 ? Math.atan2(-dx, -dz) : kn > 0.3 ? Math.atan2(p.x, p.z + 25) + (k - 0.5) * 0.14 : Math.atan2(p.x * 0.55, p.z + 3) + (k - 0.5) * 1.3;
       let dy = yawTo - u.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); u.yaw += dy * Math.min(1, dt * 5); u.root.rotation.y = u.yaw;
       const e = t - VG.cheer - (p.x + 8) * 0.07, c = (e > 0 && e < D && !VG.still) ? Math.sin(Math.PI * e / D) * (1 - u.wa) : 0, amp = 0.75 + heat * 1.1;   // l'acclamation parcourt la foule comme une vague
       const wa = u.wa, id = 1 - wa, ph = t * 7.5 + k * 6, s = Math.sin(t * 0.7 + k * 9), hop = Math.abs(Math.sin(t * 10 + k * 3));
@@ -864,7 +930,21 @@ export function createCour(canvas, houses, onPick, onEgg) {
       la.rotation.x = wa * -Math.sin(ph) * 0.5 + id * Math.sin(t * 0.9 + k * 4) * 0.08 + fist * (2.6 + Math.sin(t * 10 + k) * 0.22); la.rotation.z = fist * 0.2; le.rotation.x = 0.25 + fist * 0.5;
       if (u.torch) { ra.rotation.x = 1.75 + Math.sin(t * 1.6 + k * 7) * 0.07 + c * (0.25 + Math.sin(t * 10 + k) * 0.22); ra.rotation.z = -0.18 + Math.sin(t * 1.1 + k * 3) * 0.05; re.rotation.x = 0.5 - c * 0.3; }
       else { ra.rotation.x = 0.5 + c * 0.45 + wa * 0.1; ra.rotation.z = -0.05; re.rotation.x = 1.3 - c * 0.3; tool.position.y = wa * Math.abs(Math.sin(ph)) * 0.03 + c * (0.18 + hop * 0.3 * amp); tool.rotation.z = id * Math.sin(t * 0.8 + k * 13) * 0.03; tool.rotation.x = -0.04 - wa * 0.12; }
+      const kq = kn * id; let bow = 0;
+      if (kq > 0.001) {   // à genoux : les tibias au sol, le buste qui se prosterne par vagues autour des hanches, les bras tendus vers l'image
+        const sv = Math.sin(t * 0.75 + k * 1.3 - p.z * 0.35 - p.x * 0.06), w = sv > 0 ? sv * sv * (3 - 2 * sv) : 0, s0 = fig.scale.x, r1 = 1 - kq; bow = kq * (0.16 + 1.02 * w);
+        fig.rotation.x -= bow; fig.position.y += s0 * (0.84 * (1 - Math.cos(bow)) - 0.36 * kq); fig.position.z += s0 * 0.84 * Math.sin(bow);
+        ll.rotation.x = ll.rotation.x * r1 + bow; rl.rotation.x = rl.rotation.x * r1 + bow; lk.rotation.x = lk.rotation.x * r1 - 1.5 * kq; rk.rotation.x = rk.rotation.x * r1 - 1.5 * kq;
+        head.rotation.y *= r1; head.rotation.x = head.rotation.x * r1 + kq * 0.5 * (1 - w);
+        la.rotation.x = la.rotation.x * r1 + kq * (2.4 + 0.62 * w); la.rotation.z = la.rotation.z * r1 + kq * 0.14; le.rotation.x = le.rotation.x * r1 + kq * 0.12;
+        if (u.torch) ra.rotation.x += bow; else { ra.rotation.x = ra.rotation.x * r1 + kq * (2.4 + 0.62 * w); ra.rotation.z = ra.rotation.z * r1 - kq * 0.14; re.rotation.x = re.rotation.x * r1 + kq * 0.12; }
+      }
+      u.bones[14].scale.setScalar(Math.min(1, kq * 1.6));
       u.root.updateMatrixWorld(true);
+      if (!u.torch && kq > 0.001) {   // la fourche reste plantée à côté de lui, droite
+        const s0 = fig.scale.x, cy = Math.cos(u.yaw), sy = Math.sin(u.yaw), ox = 0.62, oz = -0.05; VG.v.setFromMatrixPosition(tool.matrixWorld); VG.s.set(p.x + ox * cy + oz * sy, 0, p.z - ox * sy + oz * cy); VG.v.lerp(VG.s, kq);
+        tool.matrixWorld.compose(VG.v, VG.q.setFromEuler(VG.e.set(-0.04, u.yaw, 0.05 * (1 - kq) + 0.07 * kq)), VG.s.set(s0, s0, s0));
+      }
       if (u.torch) {   // la flamme : au bout du manche, toujours droite, elle vacille
         const f = (1 + 0.28 * Math.sin(t * 13 + k * 40) * Math.sin(t * 7.3 + k * 17)) * (1 + c * (0.5 + heat * 1.3)), sc = fig.scale.x; VG.v.set(0, -0.8, 0).applyMatrix4(rh.matrixWorld);
         tool.matrixWorld.compose(VG.v, VG.q.setFromEuler(VG.e.set(Math.sin(t * 5 + k * 9) * 0.1, 0, Math.sin(t * 6 + k * 11) * 0.14)), VG.s.set(sc * (0.85 + f * 0.15), sc * f, sc * (0.85 + f * 0.15)));
@@ -884,7 +964,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
     const W = canvas.clientWidth || 1, H = canvas.clientHeight || 1, placed = [];
     if (again) for (const pu of puppets.values()) { if (!pu.label.visible) continue; pu.label.getWorldPosition(VG.v); const wx = VG.v.x, wy = VG.v.y, wz = VG.v.z; VG.v.project(cam); if (VG.v.z > 1) continue; const cx = (VG.v.x + 1) / 2 * W, cyy = (1 - VG.v.y) / 2 * H; VG.v.set(wx, wy, wz).add(right).project(cam); const px = Math.abs((VG.v.x + 1) / 2 * W - cx); placed.push([cx, cyy, px * 1.3, px * 0.62]); }
     for (let i = 0; i < VG.n; i++) {
-      const u = VG.men[i], cx0 = u.root.position.x, cy0 = 3.9, cz0 = u.root.position.z;
+      const u = VG.men[i], cx0 = u.root.position.x, cy0 = 3.9 - 0.75 * kn, cz0 = u.root.position.z;
       if (again) {
         VG.v.set(cx0, cy0, cz0).project(cam); const z = VG.v.z, cx = (VG.v.x + 1) / 2 * W, cyy = (1 - VG.v.y) / 2 * H; VG.v.set(cx0, cy0, cz0).addScaledVector(right, 1.5).project(cam);
         const half = Math.abs((VG.v.x + 1) / 2 * W - cx), hw = half * VG.lw[i] + 3, hh = half * 0.17 + 1, hit = placed.some(r => Math.abs(r[0] - cx) < r[2] + hw && Math.abs(r[1] - cyy) < r[3] + hh), st = z > 1 ? 0 : hit ? 2 : 1;
@@ -1135,6 +1215,10 @@ export function createCour(canvas, houses, onPick, onEgg) {
     const hits = ray.intersectObjects([...puppets.values()].map(u => u.hit));
     if (hits.length) { const id = hits[0].object.userData.id, u = puppets.get(id); let n = 0; for (const it of loot.values()) if (it.u === u && it.g.visible) { it.t = 1.6; n++; }
       if (n) { wake(120); setTimeout(() => { if (onPick) onPick(id); }, 1500); } else if (onPick) onPick(id); return; }   // ses objets s'animent d'abord, sa fiche s'ouvre ensuite
+    if (MIR.on && MIR.pic && MIR.pic.visible && MIR.k > 0.9) {   // toucher l'image du miracle (là où le château ne la cache pas) l'ouvre en grand
+      const h = ray.intersectObject(MIR.pic)[0], w = h && ray.intersectObject(chateau, true)[0];
+      if (h && !(w && w.distance < h.distance)) { if (MIR.tap) MIR.tap(); return; }
+    }
     if (!orbit.sky && !disco.on) {   // toc, toc, toc à une fenêtre éclairée
       const w = ray.intersectObject(chateau, true)[0];
       if (w && w.object.material === litM) {
@@ -1197,9 +1281,10 @@ export function createCour(canvas, houses, onPick, onEgg) {
     // quand on lève les yeux, la vue revient vers Orion ; ensuite on tourne librement pour voir le reste du ciel
     if (orbit.thTo != null && !ptrs.size) { orbit.theta += (orbit.thTo - orbit.theta) * Math.min(1, dt * 3); if (Math.abs(orbit.theta - orbit.thTo) < 0.004) { orbit.theta = orbit.thTo; orbit.thTo = null; } }
     if (orbit.arr > 0.001) orbit.arr += (0 - orbit.arr) * Math.min(1, dt * 1.7);
-    const r = orbit.r * (orbit.rMin || 1) * (1 + 0.13 * (orbit.arr || 0)), phi = orbit.phi, th = orbit.theta * (1 - 0.8 * orbit.dK), ks = orbit.skyK * orbit.skyK * (3 - 2 * orbit.skyK);
-    cam.position.set(orbit.tx + r * Math.sin(phi) * Math.sin(th), Math.max(0.6, orbit.ty + r * Math.cos(phi)), r * Math.sin(phi) * Math.cos(th));
-    cam.lookAt(orbit.tx, orbit.ty, -2);
+    const mk = MIR.k * MIR.k * (3 - 2 * MIR.k), oty = orbit.ty + 1.8 * mk;   // pendant le miracle, l'œil recule et se lève un peu : l'image géante tient dans le cadre
+    const r = orbit.r * (orbit.rMin || 1) * (1 + 0.13 * (orbit.arr || 0)) * (1 + 0.24 * mk), phi = orbit.phi, th = orbit.theta * (1 - 0.8 * orbit.dK), ks = orbit.skyK * orbit.skyK * (3 - 2 * orbit.skyK);
+    cam.position.set(orbit.tx + r * Math.sin(phi) * Math.sin(th), Math.max(0.6, oty + r * Math.cos(phi)), r * Math.sin(phi) * Math.cos(th));
+    cam.lookAt(orbit.tx, oty, -2);
     if (ks > 0.001) {   // le regard quitte la cour pour le ciel : on fond la position, l'orientation et le champ
       const e = Math.min(1, dt * (ptrs.size ? 22 : 9)); sk.az += (sk.azT - sk.az) * e; sk.el += (sk.elT - sk.el) * e; sk.fov += (sk.fovT - sk.fov) * Math.min(1, dt * 9);
       pO.copy(cam.position); qO.copy(cam.quaternion); cam.position.copy(SKYP); const ce = Math.cos(sk.el);
@@ -1263,6 +1348,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
     capeFrame();
     declutter();
     villageFrame(t);
+    mirFrame(t, dt);
     // carcans : ils suivent leur condamné ; une tomate part de la foule, s'écrase, la tête part en arrière
     for (const sk of stocks) {
       const u = sk.u; if (!sk.g.visible || !u) continue;
@@ -1328,6 +1414,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
     // pour les essais : où se trouve un secret du ciel à l'écran, faire passer une étoile filante tout de suite, où en est le fantôme
     secretAt(k) { const r = canvas.getBoundingClientRect(); starW(k === 'polaire' ? POL : NEB).project(cam); return { x: r.left + (v3.x + 1) / 2 * r.width, y: r.top + (1 - v3.y) / 2 * r.height, front: v3.z < 1, lit: !!found[k] }; },
     village(list) { villageSet(list); },
+    miracle(o) { mirSet(o); },   // { on, img, culprit, onTap } : l'image géante, le village à genoux, le béret du coupable
     cheer() { return vgCheer(true); },   // renvoie le cran atteint (0 s'il n'y a personne), pour que le bouton vibre plus fort   // la foule acclame : au pilori, à la tomate, ou à la demande
     tomato(id) { const u = puppets.get(id); for (const sk of stocks) if (sk.u === u && sk.g.visible) { sk.q = Math.min(8, sk.q + 1); sk.tm++; wake(120); if (performance.now() / 1000 - VG.cheer > 6) vgCheer(false); return true; } return false; },
     meteor() { met.next = 0; met.t = 0; met.pop = 0; }, meteorAt() { const r = canvas.getBoundingClientRect(); v3.copy(met.h).add(sky.position).project(cam); return { x: r.left + (v3.x + 1) / 2 * r.width, y: r.top + (1 - v3.y) / 2 * r.height, on: met.t > 0, until: met.until > performance.now() }; }, ghost() { return { on: gh.t > 0, knock: gh.knock }; },

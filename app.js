@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '92';
+const V = '93';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -825,7 +825,7 @@ async function mountCour() {
   if (!cour || !S.st) return;
   if (slot && courCanvas.parentNode !== slot) slot.appendChild(courCanvas);
   if (FOULE.n && slot && !$('#foule')) slot.insertAdjacentHTML('beforeend', '<div id="foule" style="position:absolute;left:8px;top:8px;z-index:2;max-width:64%;font:12px/1.35 system-ui,sans-serif;background:rgba(8,12,24,.8);color:#fff;padding:5px 9px;border-radius:9px;pointer-events:none">Répétition : mesure en cours…</div>');
-  cour.update(crowd(onCourt(S.st.players)), pics(), S.st.me.id, S.st.hb, { egg: !!S.st.me.egg, eggs: S.st.me.eggs || [] }); if (cour.village) cour.village(hamlet(S.st)); cour.setActive(!!slot && (S.tab === 'cour' || slot.id === 'cerCour') && !document.hidden);
+  cour.update(crowd(onCourt(S.st.players)), pics(), S.st.me.id, S.st.hb, { egg: !!S.st.me.egg, eggs: S.st.me.eggs || [] }); if (cour.village) cour.village(hamlet(S.st)); mirPaint(); cour.setActive(!!slot && (S.tab === 'cour' || slot.id === 'cerCour') && !document.hidden);
 }
 const houseTotals = st => HOUSES.map((h, i) => { const l = st.players.filter(p => p.h === i), avg = l.length ? Math.round(l.reduce((a, p) => a + p.s, 0) / l.length) : 0, b = (st.hb && +st.hb[i]) || 0; return { ...h, cnt: l.length, avg, b, tot: avg + b }; });
 const ts = x => new Date(typeof x === 'string' ? x.replace(/(\.\d{3})\d+/, '$1') : x);   // le château envoie 6 décimales de secondes, certains navigateurs n'en lisent que 3
@@ -980,6 +980,32 @@ function gzMine(st) {
     L.push(gzPli(b.st === 'void' ? `Pari « ${esc(b.t)} » annulé : ta mise est rendue.` : !b.share ? `Pari « ${esc(b.t)} » : personne n'avait vu juste, ta mise est rendue.` : b.mine === b.w ? `Pari « ${esc(b.t)} » : bien vu, ${pts(b.share)} pour toi.` : `Pari « ${esc(b.t)} » : raté, ta mise de ${pts(b.s)} part dans la cagnotte.`));
   return L;
 }
+// Le Miracle de Tharoiseau (événement temporaire, réglé dans la base) : une image géante se lève derrière le château, le village se met à genoux,
+// la gazette placarde un avis de recherche qui s'appuie sur le tribunal. Le château dit s'il est allumé ; l'image n'est chargée qu'une fois.
+const MIR = { st: null, img: '', at: 0, busy: false };
+const WANTED = '<svg class="wsvg" viewBox="62 98 176 196" aria-hidden="true"><rect x="63" y="99" width="174" height="194" fill="#f4ead0" stroke="#3b2710" stroke-width="2.5"/><g fill="none" stroke="#2a1a08" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M100 292 C102 250 118 236 150 235 C183 236 198 250 201 292" fill="#fbf6e6"/><path d="M106 262 L195 262 M103 277 L198 277 M112 248 L189 248" stroke="#27407a" stroke-width="4"/><path d="M141 222 L140 238 M160 222 L161 238"/><path d="M118 182 C116 150 134 136 152 137 C172 138 187 152 184 184 C182 210 168 224 150 224 C132 224 120 208 118 182 Z" fill="#f6d9b8"/><path d="M119 176 C108 196 110 216 118 226 M183 176 C194 196 192 216 185 226" stroke-width="4"/><path d="M106 150 C104 126 134 116 158 119 C184 122 200 136 190 150 C168 158 130 158 106 150 Z" fill="#1c1c22"/><path d="M152 118 L156 108"/><circle cx="138" cy="178" r="2.6" fill="#2a1a08"/><circle cx="165" cy="178" r="2.6" fill="#2a1a08"/><path d="M131 168 L143 165 M160 165 L172 169" stroke-width="2.4"/><path d="M150 182 L147 193 L153 193" stroke-width="2.2"/><path d="M136 203 C146 213 160 212 168 201"/><path d="M130 196 C126 199 128 204 133 203" stroke="#c2553d" stroke-width="2"/><path d="M196 262 C214 250 220 232 222 214"/><path d="M222 216 L228 150" stroke="#7a4a1e" stroke-width="4.5"/><path d="M226 150 L231 150 L230 132 C229 126 226 128 226 133 Z" fill="#c8362b" stroke="#2a1a08" stroke-width="2"/><path d="M229 124 C232 118 226 114 229 108" stroke="#c8362b" stroke-width="2.5"/><path d="M104 262 C86 258 70 266 72 280 C74 292 96 294 110 286 C118 281 116 266 104 262 Z" fill="#b98a4e"/><circle cx="84" cy="274" r="4" fill="#c8362b" stroke="none"/><circle cx="96" cy="270" r="4" fill="#e3b021" stroke="none"/><circle cx="100" cy="282" r="4" fill="#2f7d5b" stroke="none"/><circle cx="86" cy="285" r="3.5" fill="#27407a" stroke="none"/></g></svg>';
+const mirOn = () => !!(MIR.st && ts(MIR.st.until) > Date.now());
+function mirPaint() { try { if (cour && cour.miracle) cour.miracle(mirOn() ? { on: true, img: MIR.img, culprit: MIR.st.culprit, onTap: mirShow } : { on: false }); } catch (e) { /* la cour continue sans le miracle */ } }
+function mirShow() { if (MIR.img && !document.querySelector('.modal')) modal(`<img class="full" src="${MIR.img}" alt="">`); }
+async function mirSync(force) {
+  if (!S.token || !S.st || MIR.busy || (!force && (document.hidden || Date.now() - MIR.at < 150000))) return;
+  MIR.busy = true;
+  try {
+    const was = mirOn() ? MIR.st.culprit + MIR.st.until : '', r = await call('miracle'); MIR.at = Date.now(); MIR.st = r && r.on && r.culprit ? r : null;
+    if (mirOn() && !MIR.img) { const f = await call('miracle', { p_img: 'full' }, 45000); MIR.img = okImg(f && f.img); }
+    mirPaint(); if ((mirOn() ? MIR.st.culprit + MIR.st.until : '') !== was && $('#top') && !document.querySelector('.modal,.reveal,#cer,#confess')) repaint();
+  } catch (e) { /* un château d'avant le miracle, ou pas de réseau : rien à montrer */ }
+  MIR.busy = false;
+}
+function mirAvis(st) {
+  const m = MIR.st, c = st.players.find(p => p.id === m.culprit), who = esc(m.prenom || (c && c.p) || 'Quelqu\'un'), t = (Array.isArray(st.trib) ? st.trib : []).find(x => x.t === m.culprit), mine = st.me.id === m.culprit, can = inWalls() && st.me.role !== 'plebe' && !st.frozen && !mine;
+  let foot = '';
+  if (pilOf(c)) foot = `<p class="wnote">${who} est au pilori. Les tomates sont ouvertes.</p>`;
+  else if (t) foot = can && !t.me ? gzBtn(`data-act="tribsign" data-id="${esc(t.id)}"`, `Signer l'accusation (${+t.n} sur ${+t.need})`) : `<p class="wnote">Accusation en cours : ${+t.n} signatures sur ${+t.need}.</p>`;
+  else if (can && c && c.in !== false) foot = gzBtn('data-act="mirgo"', 'Dénoncer ' + who);
+  else if (mine) foot = '<p class="wnote">On te regarde.</p>';
+  return `<div class="avis wanted">${gzRow('Avis de recherche', `jusqu'à ${h2m(m.until)}`)}<div class="wpost">${WANTED}<div><p class="wt">Wanted</p><p class="big">Qui a peint ça ?</p><p class="wd">Faux en peinture : soleil imaginaire, maillots hors saison. Le village y croit, il est à genoux.</p><p class="wr">Récompense : 15 minutes de pilori, sans amende.</p></div></div>${MIR.img ? gzBtn('data-act="mirshow"', 'Voir la pièce à conviction') : ''}${foot}</div>`;
+}
 function gazette(st, o = {}) {
   const tv = !!o.tv, date = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   const sec = (title, arr) => arr.length ? `<h3 class="gzs"><span>${title}</span></h3>${arr.join('')}` : '';
@@ -992,9 +1018,10 @@ function gazette(st, o = {}) {
     if (annNew) A.push(`<div class="avis">${gzRow('Le Crieur', h2m(st.ann.at))}${CRIER}<p class="big">Oyez, oyez ! ${nb(esc(st.ann.t))}</p>${gzBtn(`data-act="annok" data-id="${esc(st.ann.id)}"`, 'Vu')}</div>`);
     if (st.bt && inWalls()) A.push(`<div class="avis">${gzRow('Blind test', 'en cours')}<p class="big">${nb(esc(st.bt.name))}</p>${gzBtn('data-act="tab" data-t="bt"', 'Venir jouer')}</div>`);
     for (const k of ((st.me.perks || {}).asks || [])) A.push(`<div class="avis">${gzRow('La Chope', '')}<p class="big"><b>${esc(P(k.by).p)}</b> exige d'être servi : ${nb(esc(k.drink))}</p></div>`);
-    for (const t of (Array.isArray(st.trib) ? st.trib : [])) A.push(`<div class="avis">${gzRow('Tribunal', `${+t.n} sur ${+t.need}`)}<p class="big"><b>${esc(P(t.by).p)}</b> accuse <b>${esc(P(t.t).p)}</b> : « ${nb(esc(t.r))} »</p>${!t.me && t.t !== st.me.id && inWalls() ? gzBtn(`data-act="tribsign" data-id="${esc(t.id)}"`, 'Signer') : ''}</div>`);
+    for (const t of (Array.isArray(st.trib) ? st.trib : [])) if (!(mirOn() && t.t === MIR.st.culprit)) A.push(`<div class="avis">${gzRow('Tribunal', `${+t.n} sur ${+t.need}`)}<p class="big"><b>${esc(P(t.by).p)}</b> accuse <b>${esc(P(t.t).p)}</b> : « ${nb(esc(t.r))} »</p>${!t.me && t.t !== st.me.id && inWalls() ? gzBtn(`data-act="tribsign" data-id="${esc(t.id)}"`, 'Signer') : ''}</div>`);
     if (st.rumor) A.push(rumorBox(st.rumor));
     for (const b of (st.bets || [])) if ((b.st === 'open' && !st.frozen) || b.st === 'closed') A.push(betBox(b));
+    if (mirOn()) A.unshift(mirAvis(st));   // l'avis de recherche du miracle, épinglé en tête
   }
   let news = st.feed || [];
   if (annNew) { const k = news.findIndex(f => f.k === 'ann' && f.t === st.ann.t); if (k >= 0) news = news.filter((_, i) => i !== k); }   // l'annonce du moment est déjà dans les avis
@@ -2185,6 +2212,8 @@ const ACT = {
   tribask: d => { sheet(`<h2>Dénoncer ${esc(P(d.id).p)}</h2><input type="text" id="trr" maxlength="80" placeholder="Le motif"><p></p><button class="btn" data-act="tribgo" data-id="${esc(d.id)}">Dénoncer</button>`); },
   tribgo: async d => { const r = await act('tribunal', { p_action: 'accuse', p_arg: { player: d.id, reason: ($('#trr') || {}).value || '' } }, 'Accusation portée. Cinq signatures et c\'est le pilori.'); if (r) closeModal(); },
   tribsign: d => act('tribunal', { p_action: 'sign', p_arg: { id: +d.id } }, 'Signé.'),
+  mirgo: () => { if (mirOn()) act('tribunal', { p_action: 'accuse', p_arg: { player: MIR.st.culprit, reason: MIR.st.reason || 'Faux en peinture' } }, 'Accusation portée. Cinq signatures et c\'est le pilori.'); },
+  mirshow: () => mirShow(),
   dflance: () => { DF.lance = !DF.lance; viewDefi(); },
   pkhorse: async () => { await act('perk', { p_action: 'horse', p_arg: {} }, 'Au galop : un écu.'); if (S.tab === 'quiz') viewQuiz(); },
   pksword: async d => { await act('perk', { p_action: 'sword', p_arg: { duel: d.id } }, 'L\'épée a parlé : le défi est à toi.'); if (S.tab === 'defi') viewDefi(); },
@@ -2450,7 +2479,7 @@ function repaint() {
   if (!inWalls()) { GF.open = false; MS.open = false; }   // sorti des murs avec le cadeau ou la mission dépliés : ces plis n'existent plus, la gazette doit se redessiner
   cerSync();
   paintChrome();
-  if (cour) { cour.update(crowd(onCourt(st.players)), pics(), st.me.id, st.hb, { egg: !!st.me.egg, eggs: st.me.eggs || [] }); if (cour.village) cour.village(hamlet(st)); paintCourBtns(); }
+  if (cour) { cour.update(crowd(onCourt(st.players)), pics(), st.me.id, st.hb, { egg: !!st.me.egg, eggs: st.me.eggs || [] }); if (cour.village) cour.village(hamlet(st)); mirPaint(); paintCourBtns(); }
   if (S.tv) paintTv();
   else if (S.tab === 'cour') { if (!GF.open && !MS.open) paintCourList(); }
   else if (S.tab === 'defi') { const a = document.activeElement; if (!(a && a.id === 'dfdetail')) viewDefi(); }   // on ne coupe pas quelqu'un qui écrit le sujet de son défi
@@ -2492,7 +2521,7 @@ async function enter(token) {
   S.st = await call('state'); S.sig = ''; markBadges(S.st);
   if (okImg(R.selfie) && !pic(S.st.me.id)) S.small[S.st.me.id] = R.selfie;   // on vient de s'inscrire : sa propre tête est déjà là
   shell(); cerSync(); paintChrome(); render(); debugPanel(); paintWait();   // le jeu s'affiche dès que le château a répondu ; les têtes et la 3D suivent
-  syncFaces(S.st);
+  syncFaces(S.st); mirSync(true);
   claimQr(); pontLevis();
   if (!S.tv && S.st.me.billets === 0 && !store.get('evp_cf')) confessOpen(true);   // l'accueil passe par le confessionnal : un premier billet, ou « Plus tard » (retenu sur le téléphone)
   if (!S.tv && inWalls()) setTimeout(() => { if (S.token && $('#top') && !document.querySelector('.modal,.reveal,#cer,#confess')) arrival(false); coqCheck(); }, 1200);
@@ -2500,6 +2529,7 @@ async function enter(token) {
 function poll() {
   if (!S.token || !S.st || document.hidden) return;
   refresh().catch(() => { if (!S.offline) { S.offline = true; if ($('#top') && S.st) paintChrome(); } });
+  mirSync();
 }
 setInterval(poll, 12000);
 setInterval(() => { if (S.st && (S.st.cer || S.tv)) poll(); }, 3500);   // cérémonie ou grand écran : on suit de près

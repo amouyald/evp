@@ -25,6 +25,10 @@ Les corps des pantins sont dessinés par lots (une passe de dessin par pièce po
 - Répétition générale sur un vrai téléphone : ouvrir le jeu avec `?foule=29` à la fin de l'adresse. La cour se complète de pantins inventés, sur ce téléphone seulement, et un bandeau donne la mesure : le temps entre deux images (33 ms au repos et 17 ms quand on fait tourner la cour, c'est fluide), la part d'images lentes (plus de 70 ms), et le mode économe s'il s'est déclenché.
 - Avant de toucher à `scenes.js` : `node tools/cour-shots.mjs . tools/shots/apres` prend neuf images de la cour dans des états fixés (vue large, de près, disco, pilori, changements de classement), avec le nombre de passes et le temps de calcul. Les mêmes images prises sur la version en ligne servent de référence : un changement de performance ne doit pas changer l'image. `PLAYERS=60` change l'effectif, `CPU=4` ralentit le processeur, `WEBGL1=1` imite un téléphone ancien.
 
+## Le miracle (événement temporaire)
+
+Une image géante se lève derrière le château, le village se met à genoux sous un rayon de soleil, le coupable porte béret et pinceau, et la gazette placarde un avis de recherche qui s'appuie sur le tribunal. Tout se règle dans la base, sans nouvelle version : la clé `miracle` de `evp.config` (image, coupable, heure de début et de fin) et la fonction `public.miracle`. Sans cette clé, le jeu ne montre rien. `node tools/miracle-shots.mjs` prend les images de l'événement ; l'image elle-même ne doit jamais entrer dans ce dépôt, qui est public.
+
 ## Crédits
 
 Les positions, magnitudes et couleurs des étoiles du ciel de la cour viennent du catalogue Hipparcos, repris du fichier `data/stars.8.json` du projet [d3-celestial](https://github.com/ofrohn/d3-celestial) d'Olaf Frohn (licence BSD 3 clauses). Elles sont recalculées pour le ciel de Tharoiseau et réduites aux étoiles de magnitude 6,5 ou plus brillantes.
