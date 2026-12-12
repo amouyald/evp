@@ -1341,13 +1341,17 @@ function grimHtml() {
 // L'énigme du grimoire : un article comme les autres, mais son encadré se touche. Une seule copie par joueur, corrigée par le château (la réponse n'est jamais ici).
 const ENIG = { open: false, busy: false, res: null };
 function enigHtml() {
-  const done = ENIG.res || (store.get('evp_enig') ? { already: true } : null);
-  const res = !done ? '' : done.already ? `<p class="genr">${nb('Ta copie est déjà rendue. Gontran ne corrige pas deux fois.')}</p>`
-    : done.right ? `<p class="genr">${nb(`Exact. Un mètre de guirlande en plus, et Gontran recule bien plus loin que ne le croyait ta khôlleuse. Tu as su qu'une tangente ne se linéarise pas impunément. +${done.pts} points, et le droit d'expliquer ça au dîner.`)}</p>`
-    : `<p class="genr">${nb(`Faux. Si tu as trouvé 16 cm, tu as résolu le problème d'Internet, pas celui du château : la guirlande ne s'écarte pas partout, elle est tirée en un point. Trouver la copie cachée dans un grimoire de comptabilité mérite tout de même salaire : +${done.pts} points. Ne dis rien aux autres.`)}</p>`;
+  let done = ENIG.res; if (!done) { try { done = JSON.parse(store.get('evp_enig') || 'null'); } catch (e) { done = null; } }
+  const P = t => `<p class="genr">${nb(t)}</p>`;
+  const verdict = !done ? '' : done.already && done.right == null ? P('Ta copie est déjà rendue. Gontran ne corrige pas deux fois.')
+    : done.right && done.first ? P(`Exact, et tu es le premier à avoir trouvé cette page. Gontran recule bien plus loin que ne le croyait ta khôlleuse. +${done.pts} points, et le droit d'expliquer ça au dîner.`)
+    : done.right ? P(`Exact. Mais ${done.by || 'quelqu\'un'} a trouvé cette page avant toi : +${done.pts} points, comme tout le monde. Le château récompense les premiers, pas les meilleurs.`)
+    : done.first ? P(`Faux, mais tu es le premier à avoir trouvé cette page. Trouver une copie cachée dans un grimoire de comptabilité mérite salaire : +${done.pts} points.`)
+    : P(`Faux. Et ${done.by || 'quelqu\'un'} était passé par là avant toi : +${done.pts} points pour la curiosité.`);
+  const sol = done && done.sol ? `<p class="gsol"><b>${nb('Solution.')}</b> ${nb(done.sol)}</p>` : '';
   const form = ENIG.open && !done ? `<div class="genf"><input id="enigin" inputmode="decimal" maxlength="20" autocomplete="off" placeholder="en cm"><button class="btn" data-act="enigok">Rendre ma copie</button></div>` : '';
   return `<div class="gs genig"><h3>Problème de la guirlande</h3><button class="gfx genb" data-act="enig"><i>ℓ</i> = 2π<i>R</i> + 1 &nbsp;⟹&nbsp; <i>h</i> = ?</button>
-    <p>${nb('La tour ronde du château a 5 m de rayon. Gontran l\'enlace d\'une guirlande, bien tendue au ras des pierres, puis lui ajoute 1 m. Il saisit la guirlande en un seul point et recule, tant qu\'elle reste tendue. À combien du mur se trouve sa main ? Réponse au centimètre près, ou presque. Problème ouvert : le château récompense toute copie, même fausse. Une seule par taupin.')}</p>${form}${res}</div>`;
+    <p>${nb('La tour ronde du château a 5 m de rayon. Gontran l\'enlace d\'une guirlande, bien tendue au ras des pierres, puis lui ajoute 1 m. Il saisit la guirlande en un seul point et recule, tant qu\'elle reste tendue. À combien du mur se trouve sa main ? Réponse au centimètre près, ou presque. Problème ouvert : le château récompense toute copie, même fausse. Une seule par taupin.')}</p>${form}${verdict}${sol}</div>`;
 }
 function enigPaint() { const g = document.querySelector('#rules .genig'); if (!g) return; const t = document.createElement('div'); t.innerHTML = enigHtml(); g.replaceWith(t.firstElementChild); const i = $('#enigin'); if (i) i.focus(); }
 function rulesShow(force) {
@@ -2005,7 +2009,7 @@ const ACT = {
     const i = $('#enigin'), v = i ? i.value.trim() : '';
     if (!/[0-9]/.test(v)) return toast('Une distance, c\'est un nombre.');
     if (ENIG.busy) return; ENIG.busy = true;
-    try { const r = await call('enigme', { p_answer: v }); ENIG.res = r; store.set('evp_enig', '1'); ENIG.open = false; enigPaint(); if (r && !r.already) setTimeout(refresh, 300); }
+    try { const r = await call('enigme', { p_answer: v }); ENIG.res = r; store.set('evp_enig', JSON.stringify(r)); ENIG.open = false; enigPaint(); if (r && !r.already) setTimeout(refresh, 300); }
     catch (e) { toast(e.message); } finally { ENIG.busy = false; }
   },
   grimback: () => { const r = $('#rules'); if (r) r.classList.remove('grim'); },
