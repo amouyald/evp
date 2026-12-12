@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '91';
+const V = '92';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -668,6 +668,17 @@ function shell() {
   app.innerHTML = `<header class="top" id="top" data-act="top"></header><main><div class="pad" id="alerts" style="padding-bottom:0"></div><div id="view"></div></main>
     <nav class="tabs" id="tabs"></nav>`;
 }
+// Ce qui attend l'admin (faucon à relire, défi contesté, billet à approuver) : un bandeau au-dessus des onglets, sur tous les écrans, et une vibration quand il en arrive un nouveau.
+let ADN = 0;
+function admNote(ad, n) {
+  let el = $('#admn'); const hide = !n || S.tv || S.tab === 'admin' || !!(S.st && S.st.cer);
+  if (hide) { if (el) el.remove(); ADN = n || 0; return; }
+  const parts = []; if (+ad.falcons) parts.push(`🦅 ${+ad.falcons} faucon${ad.falcons > 1 ? 's' : ''} à relire`); if (+ad.disputes) parts.push(`⚖️ ${+ad.disputes} défi${ad.disputes > 1 ? 's' : ''} contesté${ad.disputes > 1 ? 's' : ''}`); if (+ad.billets) parts.push(`🤫 ${+ad.billets} billet${ad.billets > 1 ? 's' : ''} à approuver`);
+  if (!el) { el = document.createElement('button'); el.id = 'admn'; el.dataset.act = 'admnote'; document.body.appendChild(el); }
+  el.dataset.s = +ad.falcons || +ad.disputes ? 'direct' : 'gossip'; el.innerHTML = `<b>Le château t'attend, régisseur</b><span>${parts.join(' · ')}</span>`;
+  if (n > ADN) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); if (navigator.vibrate) navigator.vibrate([30, 60, 30]); }
+  ADN = n;
+}
 function paintChrome() {
   const st = S.st, me = P(st.me.id), rank = st.players.findIndex(p => p.id === me.id) + 1, h = HOUSES[me.h] || VILLAGE, n = todo(st), out = !inWalls(), pleb = isPlebe();
   $('#top').style.setProperty('--hc', h.c); document.body.classList.toggle('village', out);
@@ -675,7 +686,9 @@ function paintChrome() {
     ${pleb ? `<div class="sc">${+st.me.den || 0}<small>deniers</small></div>` : `<div class="sc">${+me.s}<small>${rankTxt(st.players, rank - 1)} sur ${st.players.length}${st.frozen ? ' · figé' : ''}${S.offline ? ' · hors ligne' : ''}</small></div>`}`;
   const tabs = out ? [['cour', '🏰', 'Cour', 0], ['galerie', '🖼️', 'Galerie', 0]] : [['cour', '🏰', 'Cour', 0], ['photo', '📸', 'Photo', n.ph], ['quiz', '❓', 'Quiz', 0], ['defi', '⚔️', 'Défi', n.du], ['galerie', '🖼️', 'Galerie', 0]];
   if (!out && (st.bt || S.tab === 'bt')) tabs.push(['bt', '🎵', 'Blind', 0]);
-  if (st.me.admin) tabs.push(['admin', '🛠️', 'Admin', +st.me.crier || 0]);
+  const ad = st.me.admin && st.me.adm ? st.me.adm : null, adN = ad ? (+ad.falcons || 0) + (+ad.disputes || 0) + (+ad.billets || 0) : 0;
+  if (st.me.admin) tabs.push(['admin', '🛠️', 'Admin', (+st.me.crier || 0) + adN]);
+  admNote(ad, adN);
   if (!tabs.some(t => t[0] === S.tab)) { S.tab = 'cour'; setTimeout(render, 0); }   // hors les murs : pas de photo, de quiz ni de défi
   $('#tabs').innerHTML = tabs.map(t => `<button class="${S.tab === t[0] ? 'on' : ''}" data-act="tab" data-t="${t[0]}"><b>${t[1]}</b>${t[2]}${t[3] ? `<span class="dot">${t[3]}</span>` : ''}</button>`).join('');
   paintAlerts();
@@ -2038,6 +2051,7 @@ const ACT = {
   },
   grimback: () => { const r = $('#rules'); if (r) r.classList.remove('grim'); },
   scores: () => { document.querySelectorAll('.modal').forEach(m => m.remove()); rulesShow(true); const r = $('#rules'); if (r && !r.classList.contains('roomlt')) r.classList.add('crack', 'open', 'grim'); },
+  admnote: d => { ADS = d.s || 'direct'; go('admin'); },
   coqok: () => { const c = $('#coq'); if (c) c.remove(); },
   rulesok: () => { store.set('evp_rules', '1'); seenMark('rules'); store.set('evp_new', null); const r = $('#rules'); if (r) r.remove(); },
   annmis: () => { const r = $('#rules'); if (r) { if (r.dataset.ann) store.set('evp_ann', r.dataset.ann); r.remove(); } paintAlerts(); if (S.tab === 'cour') paintCourList(); },

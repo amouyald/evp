@@ -30,7 +30,7 @@ function rpcFor(db, { admin }) {
     { id: 2, k: 'egg', a: P[3].id, b: null, h: null, d: 3, t: null, at: iso(-3600000) }, { id: 1, k: 'ann', a: null, b: null, h: null, d: null, t: 'À table !', at: iso(-7200000) }];
   const state = () => ({
     me: { id: me.id, p: me.p, h: me.h, admin, super: admin, hp: admin, need_s: false, quiz_left: 2, quiz_at: null, quiz_open: false, role: db.role || 'joueur', in: db.out ? false : true, billets: db.billets == null ? 1 : db.billets, spells: 'on', spell_ok: !db.spelled, den: 12, champion: db.champ || null, champ_left: 1, vbets: db.vb || {}, fans: [], duels_left: 8, perks: { own: db.perks || {}, spare: db.spare || [], mug: db.mug || null, asks: db.asks || [] }, heads: 3, answers, egg: false, eggs: [], orion: false,
-      gift: { done: false, open: true, need: 0 }, mission: { id: 5, q: 'q5', a: 'dresseur de puces', left: 2 }, crier: admin ? 1 : null, qr: { n: 1, tot: 8 }, pv: [] },
+      gift: { done: false, open: true, need: 0 }, mission: { id: 5, q: 'q5', a: 'dresseur de puces', left: 2 }, crier: admin ? 1 : null, adm: admin ? (db.adm || { falcons: 0, disputes: 0, billets: 0 }) : null, qr: { n: 1, tot: 8 }, pv: [] },
     players: P,
     photos: [{ id: uid(900), creator: P[1].id, orion: false, members: [{ id: P[1].id, c: true }, { id: me.id, c: null }, { id: P[2].id, c: null }] }],
     duels: [...(db.duels || []), { id: uid(800), creator: P[2].id, status: 'invite', winner: null, topic: '🎯 Fléchettes : en 301', stake: 10, pot: 30, members: [{ id: P[2].id, a: true, v: null }, { id: me.id, a: null, v: null }] }],
