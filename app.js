@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '96';
+const V = '97';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -1017,16 +1017,24 @@ const MENUS = [
   ['2026-12-13T12:30', 'Dimanche', 'Brunch', 'de 10 h 30 à 12 h 30', 'Pain et viennoiseries du matin, fromages, fruits, jus et café, œufs brouillés. Bresaola et dinde sur un plat à part.', ''],
   ['2026-12-13T15:00', 'Dimanche', 'Déjeuner', '14 h 30, avant le rangement de 15 h', 'Pâtes à la sauce tomate, parmesan à part, taboulé, les pizzas qui restent et la fin du bourguignon.', 'Pâtes, taboulé et pizzas sans viande.'],
 ].map(m => ({ end: new Date(m[0] + ':00+01:00').getTime(), day: m[1], t: m[2], when: m[3], menu: m[4], veg: m[5] }));
-const menuNext = () => MENUS.find(m => m.end > Date.now());
+// Quand le planning glisse, la régie dit quel service est en cours (clé « table » de la base, lue par table_now) : le jeu l'affiche à la place de l'heure prévue.
+const TBL = { t: null };
+const tblOn = () => { const t = TBL.t; return t && MENUS[+t.i] && !(t.until && ts(t.until) <= Date.now()) ? t : null; };
+const menuNext = () => { const t = tblOn(); return t ? MENUS[+t.i] : MENUS.find(m => m.end > Date.now()); };
+async function tableSync() {
+  if (!S.token || document.hidden) return;
+  try { const r = await call('table_now', {}, 8000), was = JSON.stringify(TBL.t); if (!r || r.err) return; TBL.t = r.t || null; if (JSON.stringify(TBL.t) !== was && S.tab === 'cour' && S.st) paintCourList(); } catch (e) {}
+}
+setTimeout(tableSync, 6000); setInterval(tableSync, 180000);
 function menuAvis() {
-  const n = menuNext();
-  return `<div class="avis" data-menus>${gzRow('La table du château', n ? n.day.toLowerCase() : 'tout le week-end')}<p class="big">${n ? `${nb(esc(n.t))} : ${nb(esc(n.when))}.` : 'La carte du week-end.'}</p>${gzBtn('data-act="menus"', 'Voir tous les menus')}</div>`;
+  const n = menuNext(), t = tblOn();
+  return `<div class="avis" data-menus>${gzRow('La table du château', n ? n.day.toLowerCase() : 'tout le week-end')}<p class="big">${n ? `${nb(esc(n.t))} : ${nb(esc(t && t.when ? t.when : n.when))}.` : 'La carte du week-end.'}</p>${t && t.note ? `<p class="wnote">${nb(esc(t.note))}</p>` : ''}${gzBtn('data-act="menus"', 'Voir tous les menus')}</div>`;
 }
 function menuSheet() {
-  const n = menuNext(); let day = '';
-  const rows = MENUS.map(m => { let h = ''; if (m.day !== day) { day = m.day; h = `<h3>${esc(m.day)}</h3>`; }
-    return `${h}<div class="mnu${m === n ? ' now' : m.end < Date.now() ? ' past' : ''}"><p class="mt"><b>${esc(m.t)}</b><i>${esc(m.when)}</i></p><p>${esc(m.menu)}</p>${m.veg ? `<p class="mv">Sans viande : ${esc(m.veg)}</p>` : ''}</div>`; }).join('');
-  sheet(`<h2>La table du château</h2><div class="carte">${rows}<p class="mf">Aucun plat ne contient de porc. Un régime particulier ? Dis-le en cuisine avant le service.</p></div>`, 'tall');
+  const n = menuNext(), t = tblOn(), ni = MENUS.indexOf(n); let day = '';
+  const rows = MENUS.map((m, i) => { let h = ''; if (m.day !== day) { day = m.day; h = `<h3>${esc(m.day)}</h3>`; }
+    return `${h}<div class="mnu${m === n ? ' now' : (t ? i < ni : m.end < Date.now()) ? ' past' : ''}"><p class="mt"><b>${esc(m.t)}</b><i>${esc(m === n && t && t.when ? t.when : m.when)}</i></p><p>${esc(m.menu)}</p>${m.veg ? `<p class="mv">Sans viande : ${esc(m.veg)}</p>` : ''}</div>`; }).join('');
+  sheet(`<h2>La table du château</h2><div class="carte">${t && t.note ? `<p class="mf" style="margin:8px 0 0">${nb(esc(t.note))}</p>` : ''}${rows}<p class="mf">Aucun plat ne contient de porc. Un régime particulier ? Dis-le en cuisine avant le service.</p></div>`, 'tall');
 }
 function gazette(st, o = {}) {
   const tv = !!o.tv, date = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });

@@ -111,9 +111,11 @@ try {
     ok('gazette : ce qui attend le joueur est « à son nom » (photo, défi, mission scellée, cadeau)', await p.locator('#gz .pli').count() >= 4 && await p.locator('#gz .wax').count() === 1);
     await p.click('#gz .wax'); await p.waitForSelector('#mission', { timeout: 3000 }).catch(() => {});
     ok('gazette : rompre le sceau fait lire la mission', /dresseur de puces/.test(await p.locator('#mission').innerText().catch(() => '')));
+    const tbl = await p.waitForFunction(() => /en cours, essai/.test((document.querySelector('#gz .avis[data-menus]') || {}).innerText || ''), null, { timeout: 12000 }).then(() => true).catch(() => false);
+    await p.screenshot({ path: '/tmp/avis.png' }).catch(() => {});
     await p.click('#gz [data-act="menus"]'); await p.waitForSelector('.modal .mnu', { timeout: 3000 }).catch(() => {});
     await p.screenshot({ path: '/tmp/menus.png' }).catch(() => {});
-    ok('gazette : les menus du week-end, toujours dans les avis, sept services', await p.locator('#gz .avis[data-menus]').count() === 1 && await p.locator('.modal .mnu').count() === 7); await p.locator('.modal > button.btn.sec').click();
+    ok('gazette : les menus du week-end, toujours dans les avis, sept services, le service en cours dit par la régie', tbl && await p.locator('#gz .avis[data-menus]').count() === 1 && await p.locator('.modal .mnu').count() === 7 && await p.locator('.modal .mnu.now').count() === 1 && await p.locator('.modal .mnu.past').count() === 1 && /Goûter/.test(await p.locator('.modal .mnu.now').innerText())); await p.locator('.modal > button.btn.sec').click();
     await p.click('#gz .gzc [data-act="card"]'); await p.waitForSelector('.modal [data-act="plog"]', { timeout: 3000 }).catch(() => {}); await p.click('.modal [data-act="plog"]').catch(() => {}); await p.waitForSelector('.modal .pllines', { timeout: 3000 }).catch(() => {});
     await p.screenshot({ path: '/tmp/plog.png' }).catch(() => {});
     ok('fiche : le journal des points, quatre lignes, le total et le retour à la fiche', await p.locator('.modal .pllines li:not(.day)').count() === 4 && /89 points/.test(await p.locator('.modal').innerText()) && await p.locator('.modal [data-act="card"]').count() === 1); await p.locator('.modal > button.btn.sec').click();
