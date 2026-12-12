@@ -29,6 +29,10 @@ Les corps des pantins sont dessinés par lots (une passe de dessin par pièce po
 
 Une image géante se lève derrière le château, le village se met à genoux sous un rayon de soleil, le coupable porte béret et pinceau, et la gazette placarde un avis de recherche qui s'appuie sur le tribunal. Tout se règle dans la base, sans nouvelle version : la clé `miracle` de `evp.config` (image, coupable, heure de début et de fin) et la fonction `public.miracle`. Sans cette clé, le jeu ne montre rien. `node tools/miracle-shots.mjs` prend les images de l'événement ; l'image elle-même ne doit jamais entrer dans ce dépôt, qui est public.
 
+## Le rapt (événement temporaire)
+
+Un joueur est introuvable : son pantin quitte son socle (il n'y reste que son prénom, « introuvable »), les autres s'affolent sur le leur, le village court en tous sens et crie « Où est … ? », la gazette placarde un avis de disparition. Tout se règle dans la base, sans nouvelle version : la clé `rapt` de `evp.config` (joueur, surnom crié, heure de début et de fin) et la fonction `public.rapt`, que l'écran de télé lit aussi. Sans cette clé, le jeu ne montre rien. Aucune passe de dessin en plus. Une annonce dont le texte contient U+2062 s'ouvre sur l'avis de disparition dessiné. La même fonction porte le « pli privé » (clé `pli`) : une missive du faucon pour un seul joueur. `node tools/rapt-shots.mjs` prend les images de l'événement.
+
 ## Crédits
 
 Les positions, magnitudes et couleurs des étoiles du ciel de la cour viennent du catalogue Hipparcos, repris du fichier `data/stars.8.json` du projet [d3-celestial](https://github.com/ofrohn/d3-celestial) d'Olaf Frohn (licence BSD 3 clauses). Elles sont recalculées pour le ciel de Tharoiseau et réduites aux étoiles de magnitude 6,5 ou plus brillantes.

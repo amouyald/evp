@@ -196,6 +196,17 @@ try {
       const s2 = await p.evaluate(() => window.__evp.cour.stats().calls);
       ok('miracle éteint : l\'avis disparaît, la cour revient sous son budget', await p.locator('.avis.wanted').count() === 0 && s2 <= budget, `${s2} passes`);
     }
+    if (st) {   // Le rapt (événement temporaire) : l'avis de disparition dans la gazette, le pantin du disparu hors de son socle, aucune passe de dessin en plus
+      const s0 = await p.evaluate(() => window.__evp.cour.stats().calls);
+      db.rapt = { on: true, from: new Date(Date.now() - 60000).toISOString(), until: new Date(Date.now() + 3600000).toISOString(), victim: db.players[5].id, nick: 'Gab' };
+      await p.evaluate(() => window.__evp.raptSync(true)); await p.waitForTimeout(3000);
+      const avis = await p.locator('.avis.wanted').count() === 1 && /Où est Gab/.test(await p.locator('.avis.wanted').innerText());
+      const s1 = await p.evaluate(() => window.__evp.cour.stats().calls);
+      ok('rapt : avis de disparition dans la gazette, la cour s\'affole sans passe de dessin en plus', avis && s1 <= s0, `avis ${avis}, ${s0} puis ${s1} passes`);
+      db.rapt = null; await p.evaluate(() => window.__evp.raptSync(true)); await p.waitForTimeout(2500);
+      const s2 = await p.evaluate(() => window.__evp.cour.stats().calls);
+      ok('rapt éteint : l\'avis disparaît, la cour retrouve ses passes', await p.locator('.avis.wanted').count() === 0 && s2 === s0, `${s2} passes`);
+    }
     ok('jeu : aucune erreur, aucun appel inconnu', !errs.length && !db.unknown.length, errs.concat(db.unknown).join(' | '));
     await ctx.close();
   }

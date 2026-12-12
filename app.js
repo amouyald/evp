@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '101';
+const V = '102';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -152,10 +152,10 @@ async function rpc(fn, args = {}, ms = 15000) {
   if (j && j.err) { if (j.err === 'auth' && TVK) throw new Error('Lien d\'écran inconnu'); if (j.err === 'auth') { logout(); throw new Error('Session expirée'); } throw new Error(j.err); }
   return j;
 }
-// Écran de télé (?tv=clé) : aucun compte, lecture seule. Seuls l'état et les têtes passent, par leurs fonctions dédiées ; tout le reste est refusé ici.
+// Écran de télé (?tv=clé) : aucun compte, lecture seule. Seuls l'état, les têtes et le rapt (lecture) passent, par leurs fonctions dédiées ; tout le reste est refusé ici.
 const TVK = (() => { try { const v = new URLSearchParams(location.search).get('tv'); return v && /^[a-z0-9]{3,12}$/i.test(v) ? v : null; } catch (e) { return null; } })();
 const call = (fn, args = {}, ms) => TVK
-  ? (fn === 'state' ? rpc('tv_state', { p_key: TVK }, ms) : fn === 'selfies' ? rpc('tv_selfies', { p_key: TVK, p_known: args.p_known }, ms) : Promise.reject(new Error('Écran en lecture seule')))
+  ? (fn === 'state' ? rpc('tv_state', { p_key: TVK }, ms) : fn === 'selfies' ? rpc('tv_selfies', { p_key: TVK, p_known: args.p_known }, ms) : fn === 'rapt' ? rpc('rapt', { p_key: TVK }, ms) : Promise.reject(new Error('Écran en lecture seule')))
   : rpc(fn, { p_token: S.token, ...args }, ms);
 async function act(fn, args, okMsg, ms) {
   try { const r = await call(fn, args, ms); if (okMsg) toast(typeof okMsg === 'function' ? okMsg(r) : okMsg); await refresh(true).catch(() => {}); return r; }
@@ -640,7 +640,7 @@ let cour = null, courCanvas = null, courBusy = false;
 const VILLAGE = { n: 'Village', c: '#8a7a5c', e: '', d: '' };
 const P = id => S.st.players.find(p => p.id === id) || (S.st.village || []).find(p => p.id === id) || { id, p: '?', h: 0, s: 0 };
 const inCourt = l => l.filter(p => p.in !== false).map(p => p.sp && SPELLS[p.sp] ? { ...p, p: SPELLS[p.sp][0] + ' ' + p.p } : p);   // ceux qui sont dans les murs (cibles des sorts, pilori…)
-const onCourt = l => l.map(p => p.sp && SPELLS[p.sp] ? { ...p, p: SPELLS[p.sp][0] + ' ' + p.p } : p);   // la cour 3D, elle, montre tout joueur inscrit sur son socle, même avant son arrivée au château (décision du 10/12)
+const onCourt = l => l.map(p => { const q = p.sp && SPELLS[p.sp] ? { ...p, p: SPELLS[p.sp][0] + ' ' + p.p } : p; return raptOn() && p.id === RAPT.st.victim ? { ...q, gone: true } : q; });   // la cour 3D, elle, montre tout joueur inscrit sur son socle, même avant son arrivée au château (décision du 10/12)
 // Répétition générale : …/?foule=29 complète la cour 3D de ce téléphone avec des pantins inventés (rien n'est envoyé au château,
 // le classement ne change pas), pour voir avant le week-end si l'image reste fluide quand tout le monde est là. Un bandeau donne la mesure.
 const FOULE = { n: Math.min(60, Math.max(0, Math.round(+new URLSearchParams(location.search).get('foule')) || 0)), v: Math.min(64, Math.max(0, Math.round(+new URLSearchParams(location.search).get('village')) || 0)), fake: [], prev: null };
@@ -829,7 +829,7 @@ async function mountCour() {
   if (!cour || !S.st) return;
   if (slot && courCanvas.parentNode !== slot) slot.appendChild(courCanvas);
   if (FOULE.n && slot && !$('#foule')) slot.insertAdjacentHTML('beforeend', '<div id="foule" style="position:absolute;left:8px;top:8px;z-index:2;max-width:64%;font:12px/1.35 system-ui,sans-serif;background:rgba(8,12,24,.8);color:#fff;padding:5px 9px;border-radius:9px;pointer-events:none">Répétition : mesure en cours…</div>');
-  cour.update(crowd(onCourt(S.st.players)), pics(), S.st.me.id, S.st.hb, { egg: !!S.st.me.egg, eggs: S.st.me.eggs || [] }); if (cour.village) cour.village(hamlet(S.st)); mirPaint(); cour.setActive(!!slot && (S.tab === 'cour' || slot.id === 'cerCour') && !document.hidden);
+  cour.update(crowd(onCourt(S.st.players)), pics(), S.st.me.id, S.st.hb, { egg: !!S.st.me.egg, eggs: S.st.me.eggs || [] }); if (cour.village) cour.village(hamlet(S.st)); mirPaint(); raptPaint(); cour.setActive(!!slot && (S.tab === 'cour' || slot.id === 'cerCour') && !document.hidden);
 }
 const houseTotals = st => HOUSES.map((h, i) => { const l = st.players.filter(p => p.h === i), avg = l.length ? Math.round(l.reduce((a, p) => a + p.s, 0) / l.length) : 0, b = (st.hb && +st.hb[i]) || 0; return { ...h, cnt: l.length, avg, b, tot: avg + b }; });
 const ts = x => new Date(typeof x === 'string' ? x.replace(/(\.\d{3})\d+/, '$1') : x);   // le château envoie 6 décimales de secondes, certains navigateurs n'en lisent que 3
@@ -875,9 +875,11 @@ const CRIER = '<svg class="crier" viewBox="0 0 64 64" aria-hidden="true"><circle
 const CRIER_END = ['Qu\'on se le dise.', 'Et que nul ne prétende ne pas avoir entendu.', 'J\'ai dit.', 'Le château a parlé.', 'Faites passer.', 'Les absents auront tort, comme d\'habitude.'];
 const CRIER_ON = false;   // 12/12 15h30, demande de David : plus de messages à crier dans WhatsApp ; l'annonce reste
 // Une annonce qui finit par le séparateur invisible U+2063 porte le bouton « Voir les menus » (invisible sur les anciennes versions).
-const ANN_MENU = '\u2063', annTxt = t => String(t || '').split(ANN_MENU).join('').split(ANN_CHEST).join('').trim(), annMenu = t => String(t || '').includes(ANN_MENU);
+const ANN_MENU = '\u2063', annTxt = t => String(t || '').split(ANN_MENU).join('').split(ANN_CHEST).join('').split(ANN_RAPT).join('').trim(), annMenu = t => String(t || '').includes(ANN_MENU);
 // Une annonce qui contient U+2064 s'ouvre sur un coffre au trésor dessiné, et sa première ligne devient le titre de la missive.
 const ANN_CHEST = '\u2064', annChest = t => String(t || '').includes(ANN_CHEST);
+// Une annonce qui contient le séparateur invisible U+2062 s'ouvre sur l'avis de disparition dessiné (le rapt), sa première ligne en titre.
+const ANN_RAPT = '\u2062', annRapt = t => String(t || '').includes(ANN_RAPT);
 const CHEST = `<svg class="chest" viewBox="0 0 160 112" aria-hidden="true"><defs><radialGradient id="chg" cx=".5" cy=".55" r=".5"><stop offset="0" stop-color="#ffe9a3" stop-opacity=".95"/><stop offset="1" stop-color="#ffe9a3" stop-opacity="0"/></radialGradient></defs>
   <ellipse class="chglow" cx="80" cy="52" rx="64" ry="40" fill="url(#chg)"/>
   <path d="M34 52h92l-6 48H40z" fill="#7a4a22" stroke="#2b1a0b" stroke-width="2.4" stroke-linejoin="round"/><path d="M40 70h80M41 86h78" stroke="#5a3415" stroke-width="2"/>
@@ -1024,6 +1026,41 @@ function mirAvis(st) {
   else if (mine) foot = '<p class="wnote">On te regarde.</p>';
   return `<div class="avis wanted">${gzRow('Avis de recherche', `jusqu'à ${h2m(m.until)}`)}<div class="wpost">${WANTED}<div><p class="wt">Wanted</p><p class="big">Qui a peint ça ?</p><p class="wd">Faux en peinture : soleil imaginaire, maillots hors saison. Le village y croit, il est à genoux.</p><p class="wr">Récompense : 15 minutes de pilori, sans amende.</p></div></div>${MIR.img ? gzBtn('data-act="mirshow"', 'Voir la pièce à conviction') : ''}${foot}</div>`;
 }
+// Le rapt (événement temporaire, réglé dans la base) : un joueur est introuvable. Son pantin quitte son socle, la cour s'affole, le village crie son nom,
+// la gazette placarde un avis de disparition. Le château dit s'il est allumé (clé `rapt` de sa configuration) ; sans elle, le jeu ne montre rien.
+const RAPT = { st: null, at: 0, busy: false, ann: null, pli: null };
+const GONE = '<svg class="wsvg" viewBox="62 98 176 196" aria-hidden="true"><rect x="63" y="99" width="174" height="194" fill="#f4ead0" stroke="#3b2710" stroke-width="2.5"/><g fill="none" stroke="#2a1a08" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M98 292 C100 250 118 236 150 235 C183 236 200 250 203 292" stroke-dasharray="7 8"/><path d="M118 182 C116 150 134 136 152 137 C172 138 187 152 184 184 C182 210 168 224 150 224 C132 224 120 208 118 182 Z" stroke-dasharray="7 8"/><path d="M135 170 C135 152 166 151 167 170 C167 183 151 184 151 197" stroke="#8a1c14" stroke-width="6"/><circle cx="151" cy="211" r="3.6" fill="#8a1c14" stroke="#8a1c14"/><path d="M78 128 L92 114 M78 114 L92 128 M208 128 L222 114 M208 114 L222 128" stroke-width="2.4"/><path d="M112 262 L140 262 M160 262 L190 262 M118 277 L182 277" stroke-width="2.2" stroke-dasharray="3 7"/></g></svg>';
+const raptOn = () => !!(RAPT.st && ts(RAPT.st.until) > Date.now());
+function raptPaint() { try { if (cour && cour.rapt) cour.rapt(raptOn() ? { on: true, nick: RAPT.st.nick } : { on: false }); } catch (e) { /* la cour continue sans le rapt */ } }
+async function raptSync(force) {
+  if (!S.token || !S.st || RAPT.busy || (!force && (document.hidden || Date.now() - RAPT.at < (S.tv ? 10000 : 20000)))) return;
+  RAPT.busy = true;
+  try {
+    const key = () => raptOn() ? RAPT.st.victim + RAPT.st.nick + RAPT.st.until : '', was = key(), r = await call('rapt'); RAPT.at = Date.now(); RAPT.st = r && r.on && r.victim ? r : null;
+    const pl = r && r.pli && r.pli.t ? r.pli : null, plWas = RAPT.pli ? RAPT.pli.id : null; RAPT.pli = pl; if ((pl ? pl.id : null) !== plWas && $('#top') && !document.querySelector('.modal,.reveal,#cer,#confess')) repaint();
+    if (key() !== was) {   // le pantin quitte son socle (ou y revient), la cour change d'humeur, l'avis paraît ou disparaît
+      if (cour) cour.update(crowd(onCourt(S.st.players)), pics(), S.st.me.id, S.st.hb, { egg: !!S.st.me.egg, eggs: S.st.me.eggs || [] });
+      raptPaint(); if ($('#top') && !document.querySelector('.modal,.reveal,#cer,#confess')) repaint();
+    }
+  } catch (e) { /* un château d'avant le rapt, ou pas de réseau : rien à montrer */ }
+  RAPT.busy = false; pliShow();
+}
+// Le pli privé : une missive que le château adresse à un seul joueur (clé `pli` de sa configuration), lâchée par le faucon. Elle reste dans sa gazette tant qu'elle court.
+const pliTxt = () => { const [h, ...r] = String(RAPT.pli.t).split('\n'); return `<p class="annh">${esc(nb(h))}</p><p class="annt">${esc(nb(r.join('\n').trim()))}</p>`; };
+function pliShow() {
+  const a = RAPT.pli; if (!a || !S.token || S.tv || !S.st || ARRIVING) return;
+  if (store.get('evp_pli') === String(a.id) || document.querySelector('.modal,.reveal,#cer,#confess,#rules,#coq,.pontfx')) return;
+  const el = document.createElement('div'); el.id = 'rules'; el.className = 'annlt wait'; el.dataset.pli = String(a.id);
+  el.innerHTML = `${FALC}<div class="rwel"><b>${nb('Un faucon du château vient de te lâcher un pli.')}</b><span>${nb('Il est pour toi seul. Romps le sceau.')}</span></div><p class="rhint">Touche le sceau pour le rompre</p>
+    <button class="env" data-act="rule" aria-label="Rompre le sceau"><span class="envf"></span><span class="seal2"><i class="h1"><b>EVP</b></i><i class="h2"><b>EVP</b></i></span></button>
+    <div class="letter"><div class="lbody roomb"><h2>Pour toi seul</h2>${pliTxt()}</div><button class="gzb" data-act="plimis" id="rulesok">J'ai lu</button></div>`;
+  document.body.appendChild(el); falconDeliver(el); try { if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 400]); } catch (e) { /* pas de vibreur */ }
+  setTimeout(() => { if (el.isConnected && !el.classList.contains('open')) el.classList.add('hint'); }, 4000);
+}
+function raptAvis(st) {
+  const m = RAPT.st, who = esc(m.nick || 'Quelqu\'un'), mine = st.me.id === m.victim;
+  return `<div class="avis wanted">${gzRow('Avis de disparition', `depuis ${h2m(m.from)}`)}<div class="wpost">${GONE}<div><p class="wt">Rapt !</p><p class="big">Où est ${who} ?</p><p class="wd">Le village a sorti les fourches et fouille jusqu'aux douves. On soupçonne les Bourguignons.</p><p class="wr">Récompense : la gratitude éternelle de la plèbe.</p></div></div>${mine ? '<p class="wnote">Chut. Reste où tu es.</p>' : ''}</div>`;
+}
 // La table du château : les menus du week-end, dans le profil de chaque joueur (« Mon séjour »). Aucun prénom ici, le dépôt est public.
 const MENUS = [
   ['2026-12-12T13:30', 'Samedi', 'Brunch', 'en libre-service, de 9 h 30 à 13 h 30', 'Pain et viennoiseries de la boulangerie de Saint-Père, avocats, fromage blanc, granola, fruits, jus et café. Saumon fumé sur un plat à part. Œufs brouillés à la demande, quiches chaudes à partir de 12 h 30.', 'Tout sauf le saumon. Les quiches aux légumes et au chèvre sont pour vous.'],
@@ -1065,6 +1102,8 @@ function gazette(st, o = {}) {
     if (st.rumor && st.rumor.st === 'open') A.push(rumorBox(st.rumor));   // une rumeur finie quitte la gazette
     for (const b of (st.bets || [])) if ((b.st === 'open' && !st.frozen) || b.st === 'closed') A.push(betBox(b));
     if (mirOn()) A.unshift(mirAvis(st));   // l'avis de recherche du miracle, épinglé en tête
+    if (raptOn()) A.unshift(raptAvis(st));   // l'avis de disparition du rapt, tout en haut
+    if (RAPT.pli) A.unshift(`<div class="avis wanted">${gzRow('Pli du faucon', 'pour toi seul')}${pliTxt()}</div>`);
   }
   let news = (st.feed || []).filter(f => f.k !== 'rum0' || (st.rumor && st.rumor.st === 'open' && st.rumor.t === f.t));   // « Une rumeur court… » ne reste que le temps de la rumeur
   if (annNew) { const k = news.findIndex(f => f.k === 'ann' && f.t === st.ann.t); if (k >= 0) news = news.filter((_, i) => i !== k); }   // l'annonce du moment est déjà dans les avis
@@ -1424,7 +1463,7 @@ function annShow() {
   el.classList.add('wait');   // le pli reste caché tant que le faucon ne l'a pas lâché
   el.innerHTML = `${FALC}<div class="rwel"><b>${nb('Un faucon du château vient de te lâcher un pli.')}</b><span>${nb('Romps le sceau pour le lire.')}</span></div><p class="rhint">Touche le sceau pour le rompre</p>
     <button class="env" data-act="rule" aria-label="Rompre le sceau"><span class="envf"></span><span class="seal2"><i class="h1"><b>EVP</b></i><i class="h2"><b>EVP</b></i></span></button>
-    <div class="letter"><div class="lbody roomb"><h2>Oyez, oyez !</h2>${annChest(a.t) ? (([h, ...r]) => `${CHEST}<p class="annh">${esc(nb(h))}</p><p class="annt">${esc(nb(r.join('\n').trim()))}</p>`)(annTxt(a.t).split('\n')) : `<p class="annt">${esc(nb(annTxt(a.t)))}</p>`}</div>${annMenu(a.t) ? '<button class="gzb" data-act="annmenus">Voir les menus</button>' : ''}<button class="gzb" data-act="annmis" id="rulesok">J'ai lu</button></div>`;
+    <div class="letter"><div class="lbody roomb"><h2>Oyez, oyez !</h2>${annChest(a.t) || annRapt(a.t) ? (([h, ...r]) => `${annRapt(a.t) ? GONE.replace('wsvg', 'chest') : CHEST}<p class="annh">${esc(nb(h))}</p><p class="annt">${esc(nb(r.join('\n').trim()))}</p>`)(annTxt(a.t).split('\n')) : `<p class="annt">${esc(nb(annTxt(a.t)))}</p>`}</div>${annMenu(a.t) ? '<button class="gzb" data-act="annmenus">Voir les menus</button>' : ''}<button class="gzb" data-act="annmis" id="rulesok">J'ai lu</button></div>`;
   document.body.appendChild(el);
   falconDeliver(el);
   setTimeout(() => { if (el.isConnected && !el.classList.contains('open')) el.classList.add('hint'); }, 4000);
@@ -2146,6 +2185,7 @@ const ACT = {
   coqok: () => { const c = $('#coq'); if (c) c.remove(); },
   rulesok: () => { store.set('evp_rules', '1'); seenMark('rules'); store.set('evp_new', null); const r = $('#rules'); if (r) r.remove(); },
   annmenus: () => { ACT.annmis(); menuSheet(); },
+  plimis: () => { const r = $('#rules'); if (r) { if (r.dataset.pli) store.set('evp_pli', r.dataset.pli); r.remove(); } },
   annmis: () => { const r = $('#rules'); if (r) { if (r.dataset.ann) store.set('evp_ann', r.dataset.ann); r.remove(); } paintAlerts(); if (S.tab === 'cour') paintCourList(); },
   roomok: () => { store.set('evp_room', '1'); seenMark('room'); const r = $('#rules'); if (r) r.remove(); const f = ROOM_DONE; ROOM_DONE = null; if (f) f(true); },
   sejour: async () => {
@@ -2546,7 +2586,7 @@ function repaint() {
   if (!inWalls()) { GF.open = false; MS.open = false; }   // sorti des murs avec le cadeau ou la mission dépliés : ces plis n'existent plus, la gazette doit se redessiner
   cerSync();
   paintChrome();
-  if (cour) { cour.update(crowd(onCourt(st.players)), pics(), st.me.id, st.hb, { egg: !!st.me.egg, eggs: st.me.eggs || [] }); if (cour.village) cour.village(hamlet(st)); mirPaint(); paintCourBtns(); }
+  if (cour) { cour.update(crowd(onCourt(st.players)), pics(), st.me.id, st.hb, { egg: !!st.me.egg, eggs: st.me.eggs || [] }); if (cour.village) cour.village(hamlet(st)); mirPaint(); raptPaint(); paintCourBtns(); }
   if (S.tv) paintTv();
   else if (S.tab === 'cour') { if (!GF.open && !MS.open) paintCourList(); }
   else if (S.tab === 'defi') { const a = document.activeElement; if (!(a && a.id === 'dfdetail')) viewDefi(); }   // on ne coupe pas quelqu'un qui écrit le sujet de son défi
@@ -2588,7 +2628,7 @@ async function enter(token) {
   S.st = await call('state'); S.sig = ''; markBadges(S.st);
   if (okImg(R.selfie) && !pic(S.st.me.id)) S.small[S.st.me.id] = R.selfie;   // on vient de s'inscrire : sa propre tête est déjà là
   shell(); cerSync(); paintChrome(); render(); debugPanel(); paintWait();   // le jeu s'affiche dès que le château a répondu ; les têtes et la 3D suivent
-  syncFaces(S.st); mirSync(true);
+  syncFaces(S.st); mirSync(true); raptSync(true);
   claimQr(); pontLevis();
   if (!S.tv && S.st.me.billets === 0 && !store.get('evp_cf')) confessOpen(true);   // l'accueil passe par le confessionnal : un premier billet, ou « Plus tard » (retenu sur le téléphone)
   if (!S.tv && inWalls()) setTimeout(() => { if (S.token && $('#top') && !document.querySelector('.modal,.reveal,#cer,#confess')) arrival(false); coqCheck(); }, 1200);
@@ -2596,7 +2636,7 @@ async function enter(token) {
 function poll() {
   if (!S.token || !S.st || document.hidden) return;
   refresh().catch(() => { if (!S.offline) { S.offline = true; if ($('#top') && S.st) paintChrome(); } });
-  mirSync();
+  mirSync(); pliShow(); raptSync(!!(S.st.ann && S.st.ann.id !== RAPT.ann && ((RAPT.ann = S.st.ann.id), true)) || (raptOn() && ts(RAPT.st.until) - Date.now() < 15000));   // une annonce vient de tomber : on regarde tout de suite si c'est un rapt
 }
 setInterval(poll, 12000);
 setInterval(() => { if (S.st && (S.st.cer || S.tv)) poll(); }, 3500);   // cérémonie ou grand écran : on suit de près

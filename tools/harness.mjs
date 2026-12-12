@@ -83,6 +83,7 @@ function rpcFor(db, { admin }) {
     village: a => { (db.vil = db.vil || []).push(a); if (a.p_action === 'champion') db.champ = a.p_arg.player; if (a.p_action === 'spell') db.spelled = true; if (a.p_action === 'bet') db.vb = { [a.p_arg.bet]: { o: a.p_arg.opt, s: a.p_arg.stake } }; return { ok: true }; },
     presence: a => { (db.pres = db.pres || []).push(a); if (a.p_action === 'enter') db.out = false; if (a.p_action === 'leave') db.out = true; return { ok: true }; },
     tribunal: a => { (db.tr = db.tr || []).push(a); return { ok: true }; },
+    rapt: () => db.rapt || { on: false },   // l'événement du rapt : éteint, sauf si l'essai le règle
     miracle: a => db.miracle ? { ...db.miracle, ...(a.p_img === 'full' ? { img: db.miracleImg } : {}) } : { on: false },   // l'événement du miracle : éteint, sauf si l'essai le règle
     perk: a => { (db.pk = db.pk || []).push(a); if (a.p_action === 'falcon') db.perks = { ...db.perks, 2: (db.perks[2] || 1) - 1 }; if (a.p_action === 'mug') { db.mug = { to: a.p_arg.player, drink: a.p_arg.drink }; db.perks = { ...db.perks, 8: 0 }; } if (a.p_action === 'mug_done') db.mug = null; return { ok: true }; }, tomato: a => { (db.tom = db.tom || []).push(a); return { ok: true, tom: db.tom.length }; }, create_photo: a => { (db.ph = db.ph || []).push(a); return { ok: true, status: a.p_members.length ? 'pending' : 'valid', gained: 1 }; }, house_points: a => { (db.hp = db.hp || []).push(a); return { ok: true }; }, client_log: () => ({ ok: true }), claim_qr: () => ({ ok: true }),
   };
@@ -103,7 +104,7 @@ export async function attach(page, db, opt, errs) {
 // ----------------------------------------------------------------- le site, servi depuis le dépôt
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 // Les essais ont besoin de voir l'intérieur du jeu (la cour 3D, l'état). On l'ajoute ici, à la volée : rien de tel dans le fichier mis en ligne.
-const HOOK = '\n;window.__evp = { S, BT, refresh, mirSync: typeof mirSync === "function" ? mirSync : null, get cour() { return cour; } };\n';
+const HOOK = '\n;window.__evp = { S, BT, refresh, mirSync: typeof mirSync === "function" ? mirSync : null, raptSync: typeof raptSync === "function" ? raptSync : null, annShow: typeof annShow === "function" ? annShow : null, get cour() { return cour; } };\n';
 // « steady » : la bibliothèque 3D tire ses propres nombres au hasard (un identifiant par objet créé). On lui donne un tirage à part,
 // sinon le hasard du jeu dépendrait du nombre d'objets créés et deux versions ne seraient plus comparables image par image.
 export async function serve(root, { steady = false } = {}) {
