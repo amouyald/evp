@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '93';
+const V = '94';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -1001,7 +1001,8 @@ function mirAvis(st) {
   const m = MIR.st, c = st.players.find(p => p.id === m.culprit), who = esc(m.prenom || (c && c.p) || 'Quelqu\'un'), t = (Array.isArray(st.trib) ? st.trib : []).find(x => x.t === m.culprit), mine = st.me.id === m.culprit, can = inWalls() && st.me.role !== 'plebe' && !st.frozen && !mine;
   let foot = '';
   if (pilOf(c)) foot = `<p class="wnote">${who} est au pilori. Les tomates sont ouvertes.</p>`;
-  else if (t) foot = can && !t.me ? gzBtn(`data-act="tribsign" data-id="${esc(t.id)}"`, `Signer l'accusation (${+t.n} sur ${+t.need})`) : `<p class="wnote">Accusation en cours : ${+t.n} signatures sur ${+t.need}.</p>`;
+  else if (t) foot = can && !t.me ? `<p class="wnote">${esc(P(t.by).p)} accuse ${who} de faux en peinture.</p>` + gzBtn(`data-act="mirsign" data-id="${esc(t.id)}"`, `Signer contre ${who} (${+t.n} sur ${+t.need})`)
+    : `<p class="wnote">${t.me ? `Tu as signé contre ${who}` : `${who} est sous le coup d'une accusation`} : ${+t.n} signatures sur ${+t.need}. À ${+t.need}, c'est le pilori.</p>`;
   else if (can && c && c.in !== false) foot = gzBtn('data-act="mirgo"', 'Dénoncer ' + who);
   else if (mine) foot = '<p class="wnote">On te regarde.</p>';
   return `<div class="avis wanted">${gzRow('Avis de recherche', `jusqu'à ${h2m(m.until)}`)}<div class="wpost">${WANTED}<div><p class="wt">Wanted</p><p class="big">Qui a peint ça ?</p><p class="wd">Faux en peinture : soleil imaginaire, maillots hors saison. Le village y croit, il est à genoux.</p><p class="wr">Récompense : 15 minutes de pilori, sans amende.</p></div></div>${MIR.img ? gzBtn('data-act="mirshow"', 'Voir la pièce à conviction') : ''}${foot}</div>`;
@@ -2212,7 +2213,9 @@ const ACT = {
   tribask: d => { sheet(`<h2>Dénoncer ${esc(P(d.id).p)}</h2><input type="text" id="trr" maxlength="80" placeholder="Le motif"><p></p><button class="btn" data-act="tribgo" data-id="${esc(d.id)}">Dénoncer</button>`); },
   tribgo: async d => { const r = await act('tribunal', { p_action: 'accuse', p_arg: { player: d.id, reason: ($('#trr') || {}).value || '' } }, 'Accusation portée. Cinq signatures et c\'est le pilori.'); if (r) closeModal(); },
   tribsign: d => act('tribunal', { p_action: 'sign', p_arg: { id: +d.id } }, 'Signé.'),
-  mirgo: () => { if (mirOn()) act('tribunal', { p_action: 'accuse', p_arg: { player: MIR.st.culprit, reason: MIR.st.reason || 'Faux en peinture' } }, 'Accusation portée. Cinq signatures et c\'est le pilori.'); },
+  mirgo: () => { if (mirOn()) act('tribunal', { p_action: 'accuse', p_arg: { player: MIR.st.culprit, reason: MIR.st.reason || 'Faux en peinture' } }, `Tu as dénoncé ${MIR.st.prenom || 'le coupable'}. Encore 4 signatures et c'est le pilori.`); },
+  mirsign: d => { const t = ((S.st && S.st.trib) || []).find(x => String(x.id) === String(d.id)), who = (MIR.st && MIR.st.prenom) || 'le coupable', n = t ? +t.n + 1 : 0, need = t ? +t.need : 5;
+    act('tribunal', { p_action: 'sign', p_arg: { id: +d.id } }, t && n >= need ? `Dernière signature : ${who} part au pilori !` : `Tu as signé contre ${who} : ${n} sur ${need}.`); },
   mirshow: () => mirShow(),
   dflance: () => { DF.lance = !DF.lance; viewDefi(); },
   pkhorse: async () => { await act('perk', { p_action: 'horse', p_arg: {} }, 'Au galop : un écu.'); if (S.tab === 'quiz') viewQuiz(); },
