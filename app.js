@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '99';
+const V = '100';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -871,7 +871,17 @@ const CRIER = '<svg class="crier" viewBox="0 0 64 64" aria-hidden="true"><circle
 const CRIER_END = ['Qu\'on se le dise.', 'Et que nul ne prétende ne pas avoir entendu.', 'J\'ai dit.', 'Le château a parlé.', 'Faites passer.', 'Les absents auront tort, comme d\'habitude.'];
 const CRIER_ON = false;   // 12/12 15h30, demande de David : plus de messages à crier dans WhatsApp ; l'annonce reste
 // Une annonce qui finit par le séparateur invisible U+2063 porte le bouton « Voir les menus » (invisible sur les anciennes versions).
-const ANN_MENU = '\u2063', annTxt = t => String(t || '').split(ANN_MENU).join('').trim(), annMenu = t => String(t || '').includes(ANN_MENU);
+const ANN_MENU = '\u2063', annTxt = t => String(t || '').split(ANN_MENU).join('').split(ANN_CHEST).join('').trim(), annMenu = t => String(t || '').includes(ANN_MENU);
+// Une annonce qui contient U+2064 s'ouvre sur un coffre au trésor dessiné, et sa première ligne devient le titre de la missive.
+const ANN_CHEST = '\u2064', annChest = t => String(t || '').includes(ANN_CHEST);
+const CHEST = `<svg class="chest" viewBox="0 0 160 112" aria-hidden="true"><defs><radialGradient id="chg" cx=".5" cy=".55" r=".5"><stop offset="0" stop-color="#ffe9a3" stop-opacity=".95"/><stop offset="1" stop-color="#ffe9a3" stop-opacity="0"/></radialGradient></defs>
+  <ellipse class="chglow" cx="80" cy="52" rx="64" ry="40" fill="url(#chg)"/>
+  <path d="M34 52h92l-6 48H40z" fill="#7a4a22" stroke="#2b1a0b" stroke-width="2.4" stroke-linejoin="round"/><path d="M40 70h80M41 86h78" stroke="#5a3415" stroke-width="2"/>
+  <path d="M30 52c2-26 22-36 50-36s48 10 50 36z" fill="#8f5a2a" stroke="#2b1a0b" stroke-width="2.4" stroke-linejoin="round" class="chlid"/>
+  <path d="M58 18c-4 10-4 22-2 34M102 18c4 10 4 22 2 34" fill="none" stroke="#d9a63a" stroke-width="5"/><path d="M50 52l2 48M110 52l-2 48" stroke="#d9a63a" stroke-width="5"/>
+  <circle cx="64" cy="49" r="6" fill="#f4c64a" stroke="#8a5a12" stroke-width="1.4"/><circle cx="77" cy="46" r="6" fill="#ffd866" stroke="#8a5a12" stroke-width="1.4"/><circle cx="92" cy="48" r="6" fill="#f4c64a" stroke="#8a5a12" stroke-width="1.4"/><path d="M98 40l6 9h-12z" fill="#e0405a" stroke="#6e1020" stroke-width="1.2"/>
+  <rect x="72" y="54" width="16" height="18" rx="3" fill="#e8b530" stroke="#2b1a0b" stroke-width="2"/><circle cx="80" cy="61" r="2.6" fill="#2b1a0b"/><path d="M80 62v6" stroke="#2b1a0b" stroke-width="2.4"/>
+  ${[[22, 30, 0], [138, 26, 0.7], [124, 6, 1.3], [40, 10, 1.9], [80, 2, 2.4]].map(([x, y, d]) => `<path class="chsp" style="animation-delay:${d}s" d="M${x} ${y - 7}l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#fff2b3"/>`).join('')}</svg>`;
 const crierVoice = (t, id) => `🔔 Oyez, oyez ! ${String(t).trim()}\n${CRIER_END[Math.abs(+id || 0) % CRIER_END.length]}\nGontran, crieur du château`;
 // La gazette : un parchemin qui se déroule sous les corporations, écrit à la plume. Tout ce qui se lit dans la cour y tient, en sections titrées :
 // « À ton nom » (ce qui t'attend, toi), « Avis » (annonces, paris ouverts), « Nouvelles » (les brèves : l'heure en marge, un filet entre deux) et « La cour » (les quatre premiers).
@@ -1410,7 +1420,7 @@ function annShow() {
   el.classList.add('wait');   // le pli reste caché tant que le faucon ne l'a pas lâché
   el.innerHTML = `${FALC}<div class="rwel"><b>${nb('Un faucon du château vient de te lâcher un pli.')}</b><span>${nb('Romps le sceau pour le lire.')}</span></div><p class="rhint">Touche le sceau pour le rompre</p>
     <button class="env" data-act="rule" aria-label="Rompre le sceau"><span class="envf"></span><span class="seal2"><i class="h1"><b>EVP</b></i><i class="h2"><b>EVP</b></i></span></button>
-    <div class="letter"><div class="lbody roomb"><h2>Oyez, oyez !</h2><p class="annt">${esc(nb(annTxt(a.t)))}</p></div>${annMenu(a.t) ? '<button class="gzb" data-act="annmenus">Voir les menus</button>' : ''}<button class="gzb" data-act="annmis" id="rulesok">J'ai lu</button></div>`;
+    <div class="letter"><div class="lbody roomb"><h2>Oyez, oyez !</h2>${annChest(a.t) ? (([h, ...r]) => `${CHEST}<p class="annh">${esc(nb(h))}</p><p class="annt">${esc(nb(r.join('\n').trim()))}</p>`)(annTxt(a.t).split('\n')) : `<p class="annt">${esc(nb(annTxt(a.t)))}</p>`}</div>${annMenu(a.t) ? '<button class="gzb" data-act="annmenus">Voir les menus</button>' : ''}<button class="gzb" data-act="annmis" id="rulesok">J'ai lu</button></div>`;
   document.body.appendChild(el);
   falconDeliver(el);
   setTimeout(() => { if (el.isConnected && !el.classList.contains('open')) el.classList.add('hint'); }, 4000);
