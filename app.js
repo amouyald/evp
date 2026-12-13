@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '103';
+const V = '104';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -779,7 +779,7 @@ function paintTv() {
   const st = S.st, L = $('#tvl'), R2 = $('#tvr'); if (!L || !R2 || !st) return;
   const hs = houseTotals(st).filter(h => h.cnt).sort((a, b) => b.tot - a.tot);
   let fz = st.frozen ? 'Les scores sont figés.' : '';
-  L.innerHTML = `<h1>EVP</h1><p class="hook">${esc(HOOK)}</p>${hs.map((h, k) => `<div class="tvh" style="--hc:${h.c}"><i>${k + 1}</i><span>${h.e} ${esc(h.n)}</span><b>${h.tot}</b></div>`).join('')}
+  L.innerHTML = `<h1>EVP</h1><p class="hook">${esc(HOOK)}</p>${(HIDE_TOT ? houseTotals(st).filter(h => h.cnt) : hs).map((h, k) => `<div class="tvh" style="--hc:${h.c}"><i>${HIDE_TOT ? h.e : k + 1}</i><span>${HIDE_TOT ? '' : h.e + ' '}${esc(h.n)}</span><b>${HIDE_TOT ? '?' : h.tot}</b></div>`).join('')}
     <p class="mut">${esc(fz)}</p><div class="tvqr"><img src="qr-accueil.svg" alt=""><span class="tvs">${esc(gameLink().replace(/^https?:\/\//, '').replace(/\/$/, ''))}</span></div>`;
   R2.innerHTML = `<h3>👑 La cour</h3>${st.players.slice(0, 8).map((p, i) => `<div class="rank" style="--hc:${HOUSES[p.h].c}"><i>${rankOf(st.players, i)}</i>${img(p.id)}<span>${esc(p.p)} ${HOUSES[p.h].e}${pilOf(p) ? ' ⛓️' : ''}</span><b>${+p.s}</b></div>`).join('')}
     ${gazette(st, { tv: true })}`;
@@ -829,8 +829,10 @@ async function mountCour() {
   if (!cour || !S.st) return;
   if (slot && courCanvas.parentNode !== slot) slot.appendChild(courCanvas);
   if (FOULE.n && slot && !$('#foule')) slot.insertAdjacentHTML('beforeend', '<div id="foule" style="position:absolute;left:8px;top:8px;z-index:2;max-width:64%;font:12px/1.35 system-ui,sans-serif;background:rgba(8,12,24,.8);color:#fff;padding:5px 9px;border-radius:9px;pointer-events:none">Répétition : mesure en cours…</div>');
-  cour.update(crowd(onCourt(S.st.players)), pics(), S.st.me.id, S.st.hb, { egg: !!S.st.me.egg, eggs: S.st.me.eggs || [] }); if (cour.village) cour.village(hamlet(S.st)); mirPaint(); raptPaint(); cour.setActive(!!slot && (S.tab === 'cour' || slot.id === 'cerCour') && !document.hidden);
+  cour.update(crowd(onCourt(S.st.players)), pics(), S.st.me.id, S.st.hb, { egg: !!S.st.me.egg, eggs: S.st.me.eggs || [], hideTot: HIDE_TOT && !S.st.cer }); if (cour.village) cour.village(hamlet(S.st)); mirPaint(); raptPaint(); cour.setActive(!!slot && (S.tab === 'cour' || slot.id === 'cerCour') && !document.hidden);
 }
+// 13/12 3h11, demande de David : les scores des corporations sont cachés à tous jusqu'à la cérémonie (l'Admin les voit toujours).
+const HIDE_TOT = true;
 const houseTotals = st => HOUSES.map((h, i) => { const l = st.players.filter(p => p.h === i), avg = l.length ? Math.round(l.reduce((a, p) => a + p.s, 0) / l.length) : 0, b = (st.hb && +st.hb[i]) || 0; return { ...h, cnt: l.length, avg, b, tot: avg + b }; });
 const ts = x => new Date(typeof x === 'string' ? x.replace(/(\.\d{3})\d+/, '$1') : x);   // le château envoie 6 décimales de secondes, certains navigateurs n'en lisent que 3
 function ago(at) { const m = Math.max(0, Math.round((Date.now() - ts(at)) / 60000)); return m < 1 ? 'à l\'instant' : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} j`; }
@@ -1039,7 +1041,7 @@ async function raptSync(force) {
     const key = () => raptOn() ? RAPT.st.victim + RAPT.st.nick + RAPT.st.until : '', was = key(), r = await call('rapt'); RAPT.at = Date.now(); RAPT.st = r && r.on && r.victim ? r : null;
     const pl = r && r.pli && r.pli.t ? r.pli : null, plWas = RAPT.pli ? RAPT.pli.id : null; RAPT.pli = pl; if ((pl ? pl.id : null) !== plWas && $('#top') && !document.querySelector('.modal,.reveal,#cer,#confess')) repaint();
     if (key() !== was) {   // le pantin quitte son socle (ou y revient), la cour change d'humeur, l'avis paraît ou disparaît
-      if (cour) cour.update(crowd(onCourt(S.st.players)), pics(), S.st.me.id, S.st.hb, { egg: !!S.st.me.egg, eggs: S.st.me.eggs || [] });
+      if (cour) cour.update(crowd(onCourt(S.st.players)), pics(), S.st.me.id, S.st.hb, { egg: !!S.st.me.egg, eggs: S.st.me.eggs || [], hideTot: HIDE_TOT && !S.st.cer });
       raptPaint(); if ($('#top') && !document.querySelector('.modal,.reveal,#cer,#confess')) repaint();
     }
   } catch (e) { /* un château d'avant le rapt, ou pas de réseau : rien à montrer */ }
@@ -1237,6 +1239,7 @@ const qPick = (l, seed) => l[(Math.floor(Date.now() / 600000) + seed) % l.length
 function houseQuote(st, i) {
   const hs = houseTotals(st), h = hs[i], act = hs.filter(x => x.cnt); if (!h.cnt) return 'Poste à pourvoir. Débutants acceptés.';
   const best = Math.max(...act.map(x => x.tot)), worst = Math.min(...act.map(x => x.tot)), first = h.tot === best, solo = act.filter(x => x.tot === best).length === 1, L = st.players.filter(p => p.h === i), top = L[0], jail = L.find(p => pilOf(p)), out = [];
+  if (HIDE_TOT) return qPick([...QH[i].m, 'Le score ? Secret de corporation, scellé jusqu\'à la cérémonie.'], i * 7);
   if (act.length > 1 && best === worst) return 'Tout le monde à égalité. Gontran déteste les ex æquo.';
   if (jail) out.push(`${jail.p} représente la maison au pilori. Avec dignité, presque.`);
   if (first && !solo) out.push('Ex æquo en tête. Gontran déteste les ex æquo.');
@@ -1258,8 +1261,8 @@ function playerQuote(p, rank, n) {
 const quote = q => q ? `<p class="quote">« ${esc(q)} »</p>` : '';
 function paintCourList() {
   const el = $('#courList'); if (!el) return; const st = S.st;
-  const hs = houseTotals(st), best = Math.max(-1e9, ...hs.filter(h => h.cnt).map(h => h.tot)), solo = hs.filter(h => h.cnt && h.tot === best).length === 1;
-  el.innerHTML = `<div class="houses">${hs.map((h, i) => `<button class="house ${h.cnt && h.tot === best ? 'lead' : ''}" style="--hc:${h.c}" data-act="house" data-h="${i}" aria-label="${esc(h.n)}, ${pts(h.tot)}${solo && h.cnt && h.tot === best ? ', en tête' : ''}">${solo && h.cnt && h.tot === best ? GRAAL : ''}${h.e}<b>${h.tot}</b><span>${esc(h.n)}</span></button>`).join('')}</div>${villagePanel(st)}${gazette(st)}`;
+  const hs = houseTotals(st), best = HIDE_TOT ? 1e9 : Math.max(-1e9, ...hs.filter(h => h.cnt).map(h => h.tot)), solo = !HIDE_TOT && hs.filter(h => h.cnt && h.tot === best).length === 1;
+  el.innerHTML = `<div class="houses">${hs.map((h, i) => `<button class="house ${h.cnt && h.tot === best ? 'lead' : ''}" style="--hc:${h.c}" data-act="house" data-h="${i}" aria-label="${esc(h.n)}${HIDE_TOT ? '' : ', ' + pts(h.tot)}${solo && h.cnt && h.tot === best ? ', en tête' : ''}">${solo && h.cnt && h.tot === best ? GRAAL : ''}${h.e}<b>${HIDE_TOT ? '?' : h.tot}</b><span>${esc(h.n)}</span></button>`).join('')}</div>${villagePanel(st)}${gazette(st)}`;
   const gi = $('#gfreason'); if (gi) gi.addEventListener('input', e => { GF.reason = e.target.value; });
   gzAfter();
 }
@@ -2194,7 +2197,7 @@ const ACT = {
   ranks: () => { const st = S.st; sheet(`<h2>Le classement</h2><div class="ranks">${st.players.map((p, i) => rankRow(p, i, st.me.id)).join('')}</div>`, 'tall'); },
   house: d => {
     const st = S.st, i = +d.h, h = houseTotals(st)[i]; if (!h) return; const L = st.players.map((p, k) => [p, k]).filter(x => x[0].h === i);
-    sheet(`<span class="chip" style="--hc:${h.c}">${esc(h.n)}</span><h2>${pts(h.tot)}</h2>${quote(houseQuote(st, i))}<p class="mut">${h.cnt ? `Moyenne de ses ${h.cnt} membre${h.cnt > 1 ? 's' : ''} : ${h.avg}` : 'Personne pour l\'instant'}${h.b ? ` · points de corporation : ${h.b > 0 ? '+' : ''}${h.b}` : ''}</p>${st.me.hp && !st.frozen ? `<div class="hpbox"><input type="text" id="hpwhy" maxlength="80" placeholder="Motif, lu par tous dans la gazette"><div>${[-3, -2, -1, 1, 2, 3].map(x => `<button class="btn sm ${x < 0 ? 'sec' : ''}" data-act="hpgive" data-h="${i}" data-d="${x}">${x > 0 ? '+' : '−'}${Math.abs(x)}</button>`).join('')}</div></div>` : ''}<div class="ranks">${L.map(x => rankRow(x[0], x[1], st.me.id)).join('')}</div>`, 'tall');
+    sheet(`<span class="chip" style="--hc:${h.c}">${esc(h.n)}</span><h2>${HIDE_TOT ? 'Score secret' : pts(h.tot)}</h2>${quote(houseQuote(st, i))}<p class="mut">${HIDE_TOT ? (h.cnt ? `${h.cnt} membre${h.cnt > 1 ? 's' : ''}. Le score des corporations sera dévoilé à la cérémonie.` : 'Personne pour l\'instant') : `${h.cnt ? `Moyenne de ses ${h.cnt} membre${h.cnt > 1 ? 's' : ''} : ${h.avg}` : 'Personne pour l\'instant'}${h.b ? ` · points de corporation : ${h.b > 0 ? '+' : ''}${h.b}` : ''}`}</p>${st.me.hp && !st.frozen ? `<div class="hpbox"><input type="text" id="hpwhy" maxlength="80" placeholder="Motif, lu par tous dans la gazette"><div>${[-3, -2, -1, 1, 2, 3].map(x => `<button class="btn sm ${x < 0 ? 'sec' : ''}" data-act="hpgive" data-h="${i}" data-d="${x}">${x > 0 ? '+' : '−'}${Math.abs(x)}</button>`).join('')}</div></div>` : ''}<div class="ranks">${L.map(x => rankRow(x[0], x[1], st.me.id)).join('')}</div>`, 'tall');
   },
   hpgive: async d => {   // réservé aux quelques donneurs désignés par l'admin : les autres ne voient pas ces boutons, et le château refuse
     const why = (($('#hpwhy') || {}).value || '').trim(); if (why.length < 3) return toast('Donne un motif (3 caractères au moins)');
@@ -2622,7 +2625,7 @@ function repaint() {
   if (!inWalls()) { GF.open = false; MS.open = false; }   // sorti des murs avec le cadeau ou la mission dépliés : ces plis n'existent plus, la gazette doit se redessiner
   cerSync();
   paintChrome();
-  if (cour) { cour.update(crowd(onCourt(st.players)), pics(), st.me.id, st.hb, { egg: !!st.me.egg, eggs: st.me.eggs || [] }); if (cour.village) cour.village(hamlet(st)); mirPaint(); raptPaint(); paintCourBtns(); }
+  if (cour) { cour.update(crowd(onCourt(st.players)), pics(), st.me.id, st.hb, { egg: !!st.me.egg, eggs: st.me.eggs || [], hideTot: HIDE_TOT && !st.cer }); if (cour.village) cour.village(hamlet(st)); mirPaint(); raptPaint(); paintCourBtns(); }
   if (S.tv) paintTv();
   else if (S.tab === 'cour') { if (!GF.open && !MS.open) paintCourList(); }
   else if (S.tab === 'defi') { const a = document.activeElement; if (!(a && a.id === 'dfdetail')) viewDefi(); }   // on ne coupe pas quelqu'un qui écrit le sujet de son défi

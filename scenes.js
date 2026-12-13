@@ -1135,7 +1135,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
   }
 
   function update(players, selfies, meId, hb, opt) {
-    wake(60); lootList = players;
+    wake(60); lootList = players; const hideTot = !!(opt && opt.hideTot);   // scores des corporations cachés jusqu'à la cérémonie : bannières à « ? », pas de graal
     if (opt && opt.egg && !beltLit.every(Boolean)) beltLit.fill(true);
     if (opt && opt.eggs) for (const k of opt.eggs) if (k in found) found[k] = true;   // secrets du ciel déjà trouvés : ils restent allumés   // secret déjà trouvé : la ceinture reste allumée
     if (fontsDirty) { fontsDirty = false; for (const u of puppets.values()) u.txt = ''; banners.forEach(b => { b.text = ''; }); }
@@ -1178,10 +1178,10 @@ export function createCour(canvas, houses, onPick, onEgg) {
       });
       const bonus = (hb && +hb[h]) || 0, tot = (list.length ? Math.round(list.reduce((a, p) => a + p.s, 0) / list.length) : 0) + bonus;
       const text = houses[h].n + '|' + tot + '|' + list.length;
-      banners[h].tot = list.length ? tot : null; banners[h].key = text; banners[h].sub = list.length || bonus ? String(tot) : '';
+      banners[h].tot = list.length ? tot : null; banners[h].key = text + (hideTot ? '|?' : ''); banners[h].sub = hideTot ? (list.length ? '?' : '') : list.length || bonus ? String(tot) : '';
     });
     for (const [id, u] of puppets) if (!seen.has(id)) { scene.remove(u.root); unseat(u); puppets.delete(id); }
-    let lead = -1, best = -1e9, tie = false; banners.forEach((b, h) => { if (b.tot == null) return; if (b.tot > best) { best = b.tot; lead = h; tie = false; } else if (b.tot === best) tie = true; }); if (tie) lead = -1;
+    let lead = -1, best = -1e9, tie = false; banners.forEach((b, h) => { if (b.tot == null || hideTot) return; if (b.tot > best) { best = b.tot; lead = h; tie = false; } else if (b.tot === best) tie = true; }); if (tie) lead = -1;
     banners.forEach((b, h) => { const text = b.key + '|' + (h === lead); if (b.text !== text) { b.text = text; drawLabel(b.label, houses[h].n, b.sub, h === lead ? '#ffd56a' : '#fff'); } });
     if (lead !== gr.h) { if (gr.k < 0.05 && lead >= 0) gr.x = HX[lead]; gr.h = lead; wake(240); }
     // la foule du village recule d'un rang si une corporation déborde vers elle (plus de six membres)

@@ -122,7 +122,8 @@ try {
     await p.click('[data-act="ranks"]'); await p.waitForSelector('.modal .rank', { timeout: 3000 }).catch(() => {});
     ok('classement : une ligne par joueur, ouvert depuis la gazette', await p.locator('.modal .rank').count() === N); await p.locator('.modal > button.btn.sec').click();
     await p.click('#courList .house'); await p.waitForSelector('.modal .rank', { timeout: 3000 }).catch(() => {});
-    ok('maisons : toucher une maison montre ses membres', await p.locator('.modal .rank').count() === db.players.filter(x => x.h === 0).length && /Moyenne/.test(await p.locator('.modal').innerText()));
+    ok('maisons : toucher une maison montre ses membres', await p.locator('.modal .rank').count() === db.players.filter(x => x.h === 0).length && /dévoilé à la cérémonie/.test(await p.locator('.modal').innerText()) && !/Moyenne/.test(await p.locator('.modal').innerText()));
+    ok('maisons : scores des corporations cachés jusqu\'à la cérémonie', (await p.locator('#courList .houses .house b').allInnerTexts()).every(t => t === '?'));
     await p.fill('#hpwhy', 'a rangé la cuisine'); await p.click('[data-act="hpgive"][data-d="2"]'); await p.waitForTimeout(600);
     ok('maisons : un donneur désigné donne des points depuis la fiche de la maison', (db.hp || []).length === 1 && db.hp[0].p_delta === 2 && db.hp[0].p_house === 0 && await p.locator('.modal').count() === 0);
 
