@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '102';
+const V = '103';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -1280,7 +1280,7 @@ function lootMount() {
 }
 // Le journal des points : d'où vient le score d'un joueur, ligne à ligne, lu depuis sa fiche (le château le calcule, points_log).
 const PLOG = { depart: 'Capital de départ', arrivee: 'Arrivée au château', photo: 'Photo', photo_corpo: 'Photo, corporation au complet', photo_orion: 'Photo, bonus caché', quiz: 'Quiz', defi_mise: 'Défi, mise', defi_gain: 'Défi gagné, le pot', defi_consolation: 'Défi perdu, consolation', defi_rembourse: 'Défi annulé, mise rendue', defi_conteste: 'Défi contesté',
-  oeuf: 'Secret trouvé', secret: 'Secret trouvé', qr: 'Parchemin', cadeau: 'Largesse reçue', pilori: 'Pilori', admin: 'Le château', luth: 'Luth', soutien: 'Soutien du village', blindtest: 'Blind test', mission: 'Mission', rumeur: 'Rumeur', sort: 'Sort', chope: 'Chope', epee: 'Épée', bouclier: 'Bouclier', maison: 'Corporation',
+  oeuf: 'Secret trouvé', secret: 'Secret trouvé', qr: 'Parchemin', cadeau: 'Largesse reçue', hibou: 'Oiseau de nuit', pilori: 'Pilori', admin: 'Le château', luth: 'Luth', soutien: 'Soutien du village', blindtest: 'Blind test', mission: 'Mission', rumeur: 'Rumeur', sort: 'Sort', chope: 'Chope', epee: 'Épée', bouclier: 'Bouclier', maison: 'Corporation',
   pari: 'Pari', pari_mise: 'Pari, mise', pari_gagne: 'Pari gagné', pari_rembourse: 'Pari remboursé', pari_rendu: 'Pari rendu' };
 const plogCat = k => /^photo/.test(k) ? 'Photos' : /^defi/.test(k) ? 'Défis' : /^pari/.test(k) ? 'Paris' : k === 'quiz' ? 'Quiz' : k === 'depart' ? 'Départ' : k === 'arrivee' ? 'Arrivée' : /^(oeuf|secret|qr)$/.test(k) ? 'Secrets' : k === 'pilori' ? 'Pilori' : 'Divers';
 const sgn = d => (d < 0 ? '−' : '+') + Math.abs(+d || 0);
@@ -1377,6 +1377,42 @@ function coqCheck() {
   const d = new Date(), hm = d.getHours() + d.getMinutes() / 60, day = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
   if (hm < 5.5 || hm >= 11 || store.get('evp_coq') === day) return; store.set('evp_coq', day);
   call('reveil', {}, 8000).then(r => { if (!r || !r.first) return; if (r.ann) store.set('evp_ann', String(r.ann)); coqShow(r.pts || 5); refresh(true); }).catch(() => store.set('evp_coq', null));
+}
+// L'oiseau de nuit (13/12, 3h05 à 5h30) : le château décide de la fenêtre (clé « hibou ») et donne 5 points une fois par joueur.
+function hibouCheck() {
+  if (!S.st || !S.token || !inWalls() || isPlebe() || S.tv) return;
+  const d = new Date(), hm = d.getHours() + d.getMinutes() / 60, day = `${d.getFullYear()}${d.getMonth() + 1}${d.getDate()}`;
+  if (hm >= 5.5 || store.get('evp_hibou') === day) return;
+  call('hibou', {}, 8000).then(r => { if (!r || r.err) return; if (!r.closed) store.set('evp_hibou', day); if (r.first) { hibouShow(r.pts || 5); refresh(true); } }).catch(() => {});
+}
+function hibouShow(pts) {
+  if ($('#coq')) return; document.querySelectorAll('#rules.annlt').forEach(e => e.remove());
+  const el = document.createElement('div'); el.id = 'coq'; el.className = 'hib';
+  const stars = [[30, 40], [80, 90], [140, 30], [210, 70], [260, 24], [330, 60], [360, 120], [20, 150], [110, 170], [300, 170], [240, 140], [170, 110]].map(([x, y], i) => `<circle class="hbst" style="animation-delay:${(i * 0.37 % 2.6).toFixed(2)}s" cx="${x}" cy="${y}" r="${1.3 + (i % 3) * 0.6}" fill="#fff6d0"/>`).join('');
+  el.innerHTML = `<svg class="coqs" viewBox="0 0 390 470" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs><linearGradient id="hbn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05071a"/><stop offset="1" stop-color="#1a1f45"/></linearGradient><radialGradient id="hbm"><stop offset="0" stop-color="#fffbe2"/><stop offset=".7" stop-color="#f6e7a8"/><stop offset="1" stop-color="#e7cf7a"/></radialGradient></defs>
+    <rect width="390" height="470" fill="url(#hbn)"/>${stars}
+    <g class="hbmoon" transform="translate(262 92)"><circle r="44" fill="url(#hbm)"/><circle cx="-14" cy="-12" r="6" fill="#e2cb78"/><circle cx="16" cy="14" r="8" fill="#e2cb78"/>
+      <path d="M-20 2q6 5 12 0M6 2q6 5 12 0" stroke="#7a6326" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M-6 18q6 4 12 0" stroke="#7a6326" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <g class="hbz" fill="#cfd8ff" font-family="Georgia,serif" font-weight="700"><text x="40" y="-30" font-size="16">z</text><text x="54" y="-48" font-size="21">z</text><text x="72" y="-70" font-size="26">Z</text></g></g>
+    <g class="hbbat" fill="#0b0d1c"><path d="M0 0c-6-6-14-6-18-2c4 0 6 3 6 6c-3-2-7-2-9 0c5 1 9 3 11 7c2-3 6-5 10-5c4 0 8 2 10 5c2-4 6-6 11-7c-2-2-6-2-9 0c0-3 2-6 6-6c-4-4-12-4-18 2z"/></g>
+    <path d="M0 400C70 372 130 392 195 384C270 374 320 396 390 378V470H0Z" fill="#191832"/><path d="M0 430C90 410 150 426 230 418C300 412 350 424 390 416V470H0Z" fill="#100f22"/>
+    <path d="M70 470V330h-8v-22h14v10h12v-10h14v10h12v-10h14v22h-8v140Z" fill="#0b0a18"/><rect class="hbwin" x="94" y="352" width="12" height="18" rx="6" fill="#ffcf6b"/>
+    <path d="M150 300C210 290 300 296 390 286" stroke="#2a1c12" stroke-width="12" stroke-linecap="round" fill="none"/><path d="M330 290l26-26M300 294l14 24" stroke="#2a1c12" stroke-width="6" stroke-linecap="round"/>
+    <g class="hbowl" transform="translate(232 232)">
+      <path d="M-34 10C-40 -40 40 -40 34 10C30 52 -30 52 -34 10Z" fill="#8a5a33"/><path d="M-20 18C-22 -2 22 -2 20 18C18 40 -18 40 -20 18Z" fill="#d9b48a"/>
+      <path d="M-14 18l4 4l4-4l4 4l4-4l4 4l4-4M-14 28l4 4l4-4l4 4l4-4l4 4l4-4" stroke="#a9774c" stroke-width="2" fill="none"/>
+      <path d="M-32 -24l-6-22l18 12ZM32 -24l6-22l-18 12Z" fill="#6e4424"/>
+      <g class="hbeyes"><circle cx="-14" cy="-14" r="14" fill="#fff4c8" stroke="#3a2412" stroke-width="2.5"/><circle cx="14" cy="-14" r="14" fill="#fff4c8" stroke="#3a2412" stroke-width="2.5"/>
+        <circle class="hbpup" cx="-11" cy="-12" r="6.5" fill="#120c08"/><circle class="hbpup" cx="17" cy="-12" r="6.5" fill="#120c08"/><circle cx="-9" cy="-15" r="2" fill="#fff"/><circle cx="19" cy="-15" r="2" fill="#fff"/>
+        <path class="hblid" d="M-28 -28h56v14h-56z" fill="#8a5a33"/></g>
+      <path d="M-5 -2l5 9l5-9z" fill="#f2b632" stroke="#8a5a12" stroke-width="1.2"/>
+      <path class="hbwing" d="M-34 0C-50 14 -48 38 -30 44C-34 30 -34 16 -30 6Z" fill="#6e4424"/><path d="M34 0C50 14 48 38 30 44C34 30 34 16 30 6Z" fill="#6e4424"/>
+      <path d="M-12 50l-4 8m8-8v8m12-8l4 8m-8-8v8" stroke="#f2b632" stroke-width="3" stroke-linecap="round"/>
+      <path d="M-26 -40c4-10 16-12 20-4c4-8 16-6 20 4c-8-4-12 0-20 0c-8 0-12-4-20 0z" fill="#c0392b"/><circle cx="22" cy="-44" r="4" fill="#fff"/></g></svg>
+    <div class="cqtxt"><p class="cqbig hbbig">${'Hou hou'.split('').map((c, i) => `<i style="animation-delay:${(0.8 + i * 0.08).toFixed(2)}s">${c === ' ' ? '&nbsp;' : c}</i>`).join('')}<i style="animation-delay:1.5s">&nbsp;!</i></p>
+      <p class="cqsub">${nb('Coucou petit oiseau de nuit…')}</p><p class="cqpts">+${pts} points</p><p class="cqleg">${nb('Le château ronfle, toi tu veilles. La chouette t\'a vu traîner à cette heure-ci : elle ne dira rien à personne, sauf au classement.')}</p><button class="gzb" data-act="coqok">Hou hou !</button></div>`;
+  document.body.appendChild(el); if (navigator.vibrate) navigator.vibrate([40, 120, 40]);
 }
 function coqShow(pts) {
   if ($('#coq')) return; document.querySelectorAll('#rules.annlt').forEach(e => e.remove());
@@ -2631,7 +2667,7 @@ async function enter(token) {
   syncFaces(S.st); mirSync(true); raptSync(true);
   claimQr(); pontLevis();
   if (!S.tv && S.st.me.billets === 0 && !store.get('evp_cf')) confessOpen(true);   // l'accueil passe par le confessionnal : un premier billet, ou « Plus tard » (retenu sur le téléphone)
-  if (!S.tv && inWalls()) setTimeout(() => { if (S.token && $('#top') && !document.querySelector('.modal,.reveal,#cer,#confess')) arrival(false); coqCheck(); }, 1200);
+  if (!S.tv && inWalls()) setTimeout(() => { if (S.token && $('#top') && !document.querySelector('.modal,.reveal,#cer,#confess')) arrival(false); coqCheck(); hibouCheck(); }, 1200);
 }
 function poll() {
   if (!S.token || !S.st || document.hidden) return;
@@ -2644,7 +2680,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { tperf(); stopDisco(); btMic(false); if (cour) cour.setActive(false); return; }
   if (S.tab === 'bt') btTick();
   checkVersion();
-  if (S.token && S.st) { poll(); claimQr(); coqCheck(); if (S.tab === 'cour' && $('#courSlot')) mountCour(); }
+  if (S.token && S.st) { poll(); claimQr(); coqCheck(); hibouCheck(); if (S.tab === 'cour' && $('#courSlot')) mountCour(); }
 });
 
 // ----------------------------------------------------------------- parchemins cachés
