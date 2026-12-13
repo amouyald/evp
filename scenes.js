@@ -798,7 +798,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
   }
   function mirSet(o) {
     const on = !!(o && o.on); if (!on && !MIR.g) return; if (!MIR.g) mirInit();
-    if (on !== MIR.on || (on && (o.culprit || null) !== MIR.who)) wake(240); MIR.on = on; MIR.who = on ? o.culprit || null : null; if (o && o.onTap) MIR.tap = o.onTap;
+    MIR.cries = on && o.cries ? o.cries : null; if (on !== MIR.on || (on && (o.culprit || null) !== MIR.who)) wake(240); MIR.on = on; MIR.who = on ? o.culprit || null : null; if (o && o.onTap) MIR.tap = o.onTap;
     if (on && o.img && o.img !== MIR.src) {   // l'image, peinte dans un cadre doré ; elle n'est chargée qu'une fois
       const src = MIR.src = o.img, im = new Image();
       im.onload = () => { if (MIR.src !== src || !im.width) return; const c = document.createElement('canvas'); c.width = c.height = 1024; const x = c.getContext('2d'), ar = im.width / im.height, bx = 24, by = Math.round(24 * ar);
@@ -815,8 +815,95 @@ export function createCour(canvas, houses, onPick, onEgg) {
     MIR.g.visible = MIR.beam.visible = k > 0; MIR.g.position.y = MIR.Y - (1 - e) * 10 + (VG.still ? 0 : Math.sin(t * 0.5) * 0.12 * e);   // l'image se lève de derrière les toits
     MIR.pic.material.opacity = Math.min(1, e * 1.5); MIR.aura.material.opacity = 0.8 * e * (0.9 + 0.1 * Math.sin(t * 1.3)); MIR.aura.rotation.z = VG.still ? 0 : t * 0.045; MIR.beam.material.opacity = 0.9 * e * (0.93 + 0.07 * Math.sin(t * 0.9));
     mirWear();
-    if (to && k > 0.95 && VG.n && !VG.still && t > MIR.next) { MIR.next = t + 5 + Math.random() * 4; if (performance.now() / 1000 - VG.cheer > 4) vgSay(CRIS_MIR); }   // de temps en temps, un villageois s'extasie
+    if (to && k > 0.95 && VG.n && !VG.still && t > MIR.next) { MIR.next = t + 5 + Math.random() * 4; if (performance.now() / 1000 - VG.cheer > 4) vgSay(MIR.cries || CRIS_MIR); }   // de temps en temps, un villageois s'extasie
     if (k > 0 && k < 1) wake(30);
+  }
+
+  // ----- la course des corporations (cérémonie). Quatre colonnes de lumière montent avec les scores ; la corporation qui s'arrête pâlit et son rang s'affiche.
+  // À l'arrivée : la colonne de la gagnante vire à l'or, le Graal descend sur elle, feux d'artifice derrière le château, ses membres sautent bras au ciel,
+  // toute la cour se tourne vers eux et s'incline par vagues, le village tombe à genoux. L'app donne l'état à chaque image : get() → { v, stop, rank, max, done, win }.
+  const RACE = { on: false, k: 0, wk: 0, get: null, g: null, cols: [], tex: null, sp: null, fw: null, st: null, win: null, wx: 0, next: 0, say: 0, nb: 0, shake: 0, ZB: -2.8, HMAX: 10.4, gold: new THREE.Color(0xffd56a), tmp: new THREE.Color() };
+  function raceInit() {
+    const g = RACE.g = new THREE.Group(); g.visible = false; scene.add(g);
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 256; const x = cv.getContext('2d');   // la matière des colonnes : des filets verticaux et des ondes qui montent
+    x.fillStyle = '#6a6a6a'; x.fillRect(0, 0, 64, 256);
+    for (let i = 0; i < 30; i++) { const w = 1 + Math.floor(rs() * 3), a = 0.25 + rs() * 0.75; x.fillStyle = `rgba(255,255,255,${a.toFixed(2)})`; x.fillRect(Math.floor(rs() * 64), 0, w, 256); }
+    for (let j = 0; j < 4; j++) { const y0 = j * 64 + 8, gr0 = x.createLinearGradient(0, y0, 0, y0 + 44); gr0.addColorStop(0, 'rgba(255,255,255,0)'); gr0.addColorStop(0.5, 'rgba(255,255,255,.55)'); gr0.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr0; x.fillRect(0, y0, 64, 44); }
+    const tex = RACE.tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(2, 1);
+    const tube = (r, k0, k1) => { const geo = new THREE.CylinderGeometry(r * 0.94, r * 1.06, 1, 28, 1, true); geo.translate(0, 0.5, 0); const p = geo.attributes.position, col = new Float32Array(p.count * 3);
+      for (let i = 0; i < p.count; i++) { const k = p.getY(i) > 0.5 ? k1 : k0; col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = k; } geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); return geo; };
+    const gOut = tube(1.3, 1, 0.5), gIn = tube(0.42, 1, 0.8), gDisc = new THREE.PlaneGeometry(1, 1);
+    houses.forEach((hh, h) => {
+      const cg = new THREE.Group(); cg.position.set(HX[h], 0.05, RACE.ZB); cg.visible = false; g.add(cg);
+      const mat = op => new THREE.MeshBasicMaterial({ color: hh.c, map: tex, vertexColors: true, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
+      const out = new THREE.Mesh(gOut, mat(0)), inn = new THREE.Mesh(gIn, mat(0)); out.renderOrder = 4; inn.renderOrder = 4; cg.add(out); cg.add(inn);
+      const base = new THREE.Mesh(gDisc, new THREE.MeshBasicMaterial({ color: hh.c, map: gtex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); base.rotation.x = -Math.PI / 2; base.scale.setScalar(8.5); base.position.y = 0.06; base.renderOrder = 3; cg.add(base);
+      const cap = new THREE.Sprite(new THREE.SpriteMaterial({ map: gtex, color: hh.c, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); cap.renderOrder = 5; cg.add(cap);
+      const lcv = document.createElement('canvas'); lcv.width = 512; lcv.height = 288; const lt = new THREE.CanvasTexture(lcv); lt.colorSpace = THREE.SRGBColorSpace;
+      const lab = new THREE.Sprite(new THREE.SpriteMaterial({ map: lt, transparent: true, opacity: 0, depthWrite: false, depthTest: false, fog: false })); lab.scale.set(5, 2.81, 1); lab.renderOrder = 8; cg.add(lab);
+      RACE.cols.push({ g: cg, out, inn, base, cap, lab, lcv, lt, key: '', top: 0.6, lv: 1, flash: 0, stop: false, c: new THREE.Color(hh.c), gk: 0 });
+    });
+    // les étincelles qui montent dans les colonnes : un seul nuage de points
+    const NS = 168, sp = RACE.sp = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ size: 0.62, map: gtex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    sp.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NS * 3), 3)); sp.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(NS * 3), 3)); sp.frustumCulled = false; sp.renderOrder = 6; sp.userData = { n: NS, s: Float32Array.from({ length: NS * 3 }, () => rs()) }; g.add(sp);
+    // les feux d'artifice : huit bouquets de quatre-vingts braises, au-dessus et derrière le château
+    const NB = 8, NP = 80, fw = RACE.fw = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ size: 1.15, map: gtex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    fw.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NB * NP * 3), 3)); fw.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(NB * NP * 3), 3)); fw.frustumCulled = false; fw.renderOrder = 2;
+    const dir = new Float32Array(NB * NP * 4); for (let i = 0; i < NB * NP; i++) { const u = rs() * 2 - 1, a = rs() * Math.PI * 2, q = Math.sqrt(1 - u * u); dir[i * 4] = q * Math.cos(a); dir[i * 4 + 1] = u; dir[i * 4 + 2] = q * Math.sin(a); dir[i * 4 + 3] = 0.55 + 0.45 * rs(); }
+    fw.userData = { NB, NP, dir, b: Array.from({ length: NB }, () => ({ t0: -99, x: 0, y: 0, z: 0, c: new THREE.Color(), sp: 9, life: 2.4 })) }; g.add(fw);
+  }
+  function raceLabel(co, name, v, rank, lit) {   // le nom, le score qui monte, et le rang quand la corporation s'arrête
+    const x = co.lcv.getContext('2d'), W = 512, H = 288; x.clearRect(0, 0, W, H); x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+    x.font = '700 50px Inter, sans-serif'; x.lineWidth = 9; x.strokeStyle = 'rgba(4,6,14,.85)'; x.strokeText(name, W / 2, 44); x.fillStyle = lit ? '#ffe9a8' : 'rgba(255,255,255,.92)'; x.fillText(name, W / 2, 44);
+    x.font = '800 132px Fraunces, Georgia, serif'; x.lineWidth = 14; x.strokeText(String(v), W / 2, 146); x.fillStyle = lit ? '#ffd56a' : '#fff'; x.fillText(String(v), W / 2, 146);
+    if (rank) { const txt = rank === 1 ? '1re' : rank + 'e', w = 150, hh = 62, x0 = (W - w) / 2, y0 = 220; x.fillStyle = rank === 1 ? '#ffd56a' : 'rgba(10,14,28,.88)'; x.beginPath(); if (x.roundRect) x.roundRect(x0, y0, w, hh, 31); else x.rect(x0, y0, w, hh); x.fill();
+      x.lineWidth = 4; x.strokeStyle = rank === 1 ? '#2b1a0b' : 'rgba(255,255,255,.75)'; x.stroke(); x.font = '800 44px Inter, sans-serif'; x.fillStyle = rank === 1 ? '#1a1206' : '#fff'; x.fillText(txt, W / 2, y0 + hh / 2 + 2); }
+    co.lt.needsUpdate = true;
+  }
+  function raceSet(o) {
+    const on = !!(o && o.on && o.get); if (!on && !RACE.g) return; if (!RACE.g) raceInit();
+    if (on && !RACE.on) { RACE.wk = 0; RACE.win = null; RACE.next = 0; RACE.cols.forEach(co => { co.key = ''; co.stop = false; co.lv = 1; co.gk = 0; co.flash = 0; }); }
+    if (on !== RACE.on) { wake(240); gr.h = -1; } RACE.on = on; RACE.get = on ? o.get : null;
+  }
+  function raceFrame(t, dt) {
+    if (!RACE.g) return; const to = RACE.on ? 1 : 0;
+    if (!to && RACE.k <= 0) { if (RACE.g.visible) { RACE.g.visible = false; RACE.wk = 0; RACE.win = null; banners.forEach(b => { b.label.visible = true; }); wake(60); } return; }
+    RACE.k = Math.max(0, Math.min(1, RACE.k + (to ? dt : -dt) / 1.3)); const e = RACE.k * RACE.k * (3 - 2 * RACE.k); wake(4);
+    let s = null; if (RACE.on && RACE.get) { try { s = RACE.get(); } catch (er) { s = null; } } if (s) RACE.st = s; else s = RACE.st; if (!s) return;
+    RACE.g.visible = true; banners.forEach(b => { b.label.visible = RACE.k < 0.3; });
+    const max = Math.max(1, s.max || 1), done = !!s.done && RACE.on, win = s.win || [];
+    RACE.wk = Math.max(0, Math.min(1, RACE.wk + (done ? dt : -dt) / 1.4)); const w = RACE.wk * RACE.wk * (3 - 2 * RACE.wk);
+    if (done && !RACE.win) { RACE.win = win.slice(); RACE.wx = win.length ? win.reduce((a, h) => a + HX[h], 0) / win.length : 0; RACE.next = t + 0.2; RACE.say = t + 2.5; RACE.shake = 1.4; vgCheer(false); if (win.length === 1) { gr.h = win[0]; gr.x = HX[win[0]]; } }
+    if (!done) { gr.h = -1; if (RACE.win && RACE.wk <= 0) RACE.win = null; }
+    RACE.tex.offset.y = -((t * 0.42) % 1); RACE.tex.offset.x = (t * 0.03) % 1; RACE.shake *= Math.exp(-dt * 5);
+    RACE.cols.forEach((co, h) => {
+      const v = s.v ? s.v[h] : null; if (v == null) { co.g.visible = false; return; } co.g.visible = true;
+      const stop = !!(s.stop && s.stop[h]), isW = done && win.includes(h), rank = s.rank ? s.rank[h] : null, H = 0.6 + RACE.HMAX * Math.max(0, Math.min(1, v / max));
+      if (stop && !co.stop) { co.flash = 1; RACE.shake = Math.max(RACE.shake, 0.9); vgCheer(false); } co.stop = stop;
+      co.top += (H - co.top) * Math.min(1, dt * 14); co.lv += ((stop && !isW ? 0.26 : 1) - co.lv) * Math.min(1, dt * 3.2); co.flash = Math.max(0, co.flash - dt * 1.6); co.gk += ((isW ? 1 : 0) - co.gk) * Math.min(1, dt * 1.6);
+      const pulse = 0.86 + 0.14 * Math.sin(t * 3.4 + h * 1.7), wide = 1 + 0.7 * co.gk + 0.25 * co.flash, col = RACE.tmp.copy(co.c).lerp(RACE.gold, co.gk);
+      co.out.scale.set(wide, co.top, wide); co.inn.scale.set(wide, co.top, wide); co.out.material.color.copy(col); co.inn.material.color.copy(col).lerp(white, 0.45); co.base.material.color.copy(col); co.cap.material.color.copy(col).lerp(white, 0.25 + 0.5 * co.flash);
+      co.out.material.opacity = e * co.lv * 0.5 * pulse * (1 + 0.5 * co.gk); co.inn.material.opacity = e * co.lv * 0.95; co.base.material.opacity = e * (0.35 + 0.55 * co.lv) * pulse; co.base.scale.setScalar(8.5 * (1 + 0.5 * co.gk));
+      co.cap.position.y = co.top; co.cap.scale.setScalar((4.6 + 0.5 * Math.sin(t * 5 + h)) * (0.55 + 0.45 * co.lv) * (1 + 0.8 * co.gk + 1.6 * co.flash)); co.cap.material.opacity = e * (0.5 + 0.5 * co.lv);
+      co.lab.position.y = co.top + 2.25 + 0.5 * co.gk; co.lab.material.opacity = e; co.lab.scale.set(5 * (1 + 0.22 * co.gk + 0.16 * co.flash), 2.81 * (1 + 0.22 * co.gk + 0.16 * co.flash), 1);
+      const key = v + '|' + (rank || 0) + '|' + (isW ? 1 : 0); if (key !== co.key) { co.key = key; raceLabel(co, houses[h].n, v, stop || isW ? rank : null, isW); }
+    });
+    // les étincelles : elles montent en tournant dans les colonnes encore en course
+    { const sp = RACE.sp, P = sp.geometry.attributes.position.array, C = sp.geometry.attributes.color.array, S0 = sp.userData.s, n = sp.userData.n;
+      for (let i = 0; i < n; i++) { const h = i % 4, co = RACE.cols[h], a = S0[i * 3], b = S0[i * 3 + 1], q = S0[i * 3 + 2], yy = (a + t * (0.22 + 0.3 * q)) % 1, ang = b * 6.283 + t * (0.8 + 1.6 * q), rad = (0.35 + 1.25 * q) * (1 + 0.7 * co.gk);
+        P[i * 3] = HX[h] + Math.cos(ang) * rad; P[i * 3 + 1] = 0.2 + yy * (co.top + 0.6); P[i * 3 + 2] = RACE.ZB + Math.sin(ang) * rad;
+        const f = co.g.visible ? e * Math.sin(Math.PI * yy) * (co.stop && !co.gk ? 0.12 : 1) * (0.6 + 0.4 * Math.sin(t * 9 + i)) : 0, cc = RACE.tmp.copy(co.c).lerp(RACE.gold, Math.max(co.gk, 0.25)); C[i * 3] = cc.r * f; C[i * 3 + 1] = cc.g * f; C[i * 3 + 2] = cc.b * f; }
+      sp.geometry.attributes.position.needsUpdate = true; sp.geometry.attributes.color.needsUpdate = true; }
+    // les feux d'artifice : un bouquet part toutes les demi-secondes tant que dure la fête
+    { const fw = RACE.fw, U = fw.userData, P = fw.geometry.attributes.position.array, C = fw.geometry.attributes.color.array; fw.visible = w > 0 || U.b.some(b => t - b.t0 < b.life);
+      if (done && t > RACE.next) { const b = U.b[RACE.nb++ % U.NB], k = RACE.nb; RACE.next = t + (eco ? 1.3 : 0.38 + rs() * 0.5); b.t0 = t; b.x = (rs() * 2 - 1) * 19; b.y = 15 + rs() * 10; b.z = -9 - rs() * 17; b.sp = 7 + rs() * 5; b.life = 2 + rs() * 0.8;
+        if (k % 3 === 0 && win.length) b.c.set(houses[win[k % win.length]].c).lerp(white, 0.25); else if (k % 3 === 1) b.c.copy(RACE.gold); else b.c.setHSL(rs(), 0.9, 0.62); }
+      if (fw.visible) { for (let j = 0; j < U.NB; j++) { const b = U.b[j], age = t - b.t0, live = age >= 0 && age < b.life, d = live ? (1 - Math.exp(-2.4 * age)) / 2.4 * b.sp : 0, fade = live ? Math.pow(1 - age / b.life, 1.4) : 0;
+          for (let i = 0; i < U.NP; i++) { const o = (j * U.NP + i), o3 = o * 3, o4 = o * 4, sv = U.dir[o4 + 3];
+            P[o3] = b.x + U.dir[o4] * d * sv; P[o3 + 1] = b.y + U.dir[o4 + 1] * d * sv - 1.5 * age * age; P[o3 + 2] = b.z + U.dir[o4 + 2] * d * sv;
+            const f = fade * (0.65 + 0.35 * Math.sin(t * 22 + o)) * (age < 0.12 ? 2.2 : 1); C[o3] = b.c.r * f; C[o3 + 1] = b.c.g * f; C[o3 + 2] = b.c.b * f; } }
+        fw.geometry.attributes.position.needsUpdate = true; fw.geometry.attributes.color.needsUpdate = true; } }
+    if (done && win.length && VG.n && !VG.still && t > RACE.say) { RACE.say = t + 3.5 + rs() * 3; const nm = houses[win[RACE.nb % win.length]].n; vgSay(['Vive les ' + nm + ' !', 'Gloire aux ' + nm + ' !', 'Hourra !', 'Quelle course !', nm + ' ! ' + nm + ' !', 'Une augmentation !', 'On s\'incline !']); }
   }
 
   // ----- le village : la plèbe, en foule au bas de la cour, de dos, tournée vers le château. De vrais membres, une torche ou une fourche, un prénom chacun.
@@ -919,7 +1006,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
     if (!VG.mesh) return; if (!VG.n) { VG.light.intensity = 0; VG.halo.geometry.setDrawRange(0, 0); return; }
     const dt = Math.min(0.05, Math.max(0, t - VG.last)); VG.last = t; if (VG.still) t = 0;
     if (t - VG.cheer > 2.8) VG.heat = Math.max(0, VG.heat - dt * 0.6); const heat = VG.heat, D = 1.9 + heat * 1.3;
-    const kn = MIR.k * MIR.k * (3 - 2 * MIR.k);   // 0 debout, 1 à genoux devant l'image du miracle
+    const km = MIR.k * MIR.k * (3 - 2 * MIR.k), kn = Math.max(km, RACE.wk * RACE.wk * (3 - 2 * RACE.wk));   // 0 debout, 1 à genoux : devant l'image du miracle, ou devant les vainqueurs de la course
     const kp = VG.still ? 0 : RAPT.k * RAPT.k * (3 - 2 * RAPT.k), run = RAPT.on && !VG.still && !eco, nowS = performance.now() / 1000;   // 0 calme, 1 affolé : on cherche le disparu
     if (RAPT.on && nowS > RAPT.next) {   // tout le village crie, chacun son tour et presque sans reprendre son souffle
       const nq = Math.min(NQ, VG.n), q = RAPT.q = (RAPT.q + 1) % nq; RAPT.next = nowS + 1.8 / nq;
@@ -967,7 +1054,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
         la.rotation.x = la.rotation.x * r1 + kq * (2.4 + 0.62 * w); la.rotation.z = la.rotation.z * r1 + kq * 0.14; le.rotation.x = le.rotation.x * r1 + kq * 0.12;
         if (u.torch) ra.rotation.x += bow; else { ra.rotation.x = ra.rotation.x * r1 + kq * (2.4 + 0.62 * w); ra.rotation.z = ra.rotation.z * r1 - kq * 0.14; re.rotation.x = re.rotation.x * r1 + kq * 0.12; }
       }
-      u.bones[14].scale.setScalar(Math.min(1, kq * 1.6));
+      u.bones[14].scale.setScalar(Math.min(1, km * id * 1.6));
       u.root.updateMatrixWorld(true);
       if (!u.torch && kq > 0.001) {   // la fourche reste plantée à côté de lui, droite
         const s0 = fig.scale.x, cy = Math.cos(u.yaw), sy = Math.sin(u.yaw), ox = 0.62, oz = -0.05; VG.v.setFromMatrixPosition(tool.matrixWorld); VG.s.set(p.x + ox * cy + oz * sy, 0, p.z - ox * sy + oz * cy); VG.v.lerp(VG.s, kq);
@@ -1014,7 +1101,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
     const hc = new THREE.MeshLambertMaterial({ color: houses[p.h].c });   // ne sert plus qu'aux pièces de tenue aux couleurs de la maison (l'écu du chevalier)
     const root = new THREE.Group();
     const ped = new THREE.Object3D(); root.add(ped);
-    const fig = new THREE.Group(); fig.scale.setScalar(1.5); root.add(fig);
+    const fig = new THREE.Group(); fig.scale.setScalar(1.5); fig.rotation.order = 'YXZ'; root.add(fig);   // lacet d'abord : une révérence se fait vers l'avant du pantin
     const leg = s => { const hip = new THREE.Group(); hip.position.set(s * 0.12, 0.68, 0); fig.add(hip);
       const kn = new THREE.Group(); kn.position.y = -0.3; kn.rotation.x = 0.12; hip.add(kn); hip.userData.kn = kn; return hip; };
     const ll = leg(-1), rl = leg(1);
@@ -1183,7 +1270,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
     for (const [id, u] of puppets) if (!seen.has(id)) { scene.remove(u.root); unseat(u); puppets.delete(id); }
     let lead = -1, best = -1e9, tie = false; banners.forEach((b, h) => { if (b.tot == null || hideTot) return; if (b.tot > best) { best = b.tot; lead = h; tie = false; } else if (b.tot === best) tie = true; }); if (tie) lead = -1;
     banners.forEach((b, h) => { const text = b.key + '|' + (h === lead); if (b.text !== text) { b.text = text; drawLabel(b.label, houses[h].n, b.sub, h === lead ? '#ffd56a' : '#fff'); } });
-    if (lead !== gr.h) { if (gr.k < 0.05 && lead >= 0) gr.x = HX[lead]; gr.h = lead; wake(240); }
+    if (!RACE.on && lead !== gr.h) { if (gr.k < 0.05 && lead >= 0) gr.x = HX[lead]; gr.h = lead; wake(240); }
     // la foule du village recule d'un rang si une corporation déborde vers elle (plus de six membres)
     let zm = 0; for (const u of puppets.values()) if (u.pil < 0) zm = Math.max(zm, u.z); const zo = Math.min(1.6, Math.max(0, zm - 5.3));
     if (zo !== VG.zoff) { for (let i = 0; i < VG.n; i++) VG.men[i].z += zo - VG.zoff; VG.zoff = zo; }
@@ -1294,7 +1381,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
   const wake = (n = 40) => { need = Math.max(need, n); };   // en mode économe, on ne redessine que quand quelque chose change
   function frame(ts) {
     raf = active ? requestAnimationFrame(frame) : 0;
-    if (!ptrs.size && !disco.on && ts - last < 30) return; // 30 images/s au repos, 60 pendant qu'on fait tourner la cour ou qu'on danse
+    if (!ptrs.size && !disco.on && !RACE.on && ts - last < 30) return; // 30 images/s au repos, 60 pendant qu'on fait tourner la cour ou qu'on danse
     if (eco && !ptrs.size && !disco.on) { if (need <= 0) { last = ts; return; } need--; }   // téléphone à la peine : image fixe, redessinée seulement quand il le faut
     const gap = ts - last; if (last && gap < 1000) { pfN++; pfSum += gap; if (gap > 70) pfSlow++; }   // mesure de fluidité, remontée à l'admin
     const dt = Math.min(0.05, (ts - last) / 1000 || 0.016); last = ts; const t = ts / 1000;
@@ -1310,9 +1397,10 @@ export function createCour(canvas, houses, onPick, onEgg) {
     // quand on lève les yeux, la vue revient vers Orion ; ensuite on tourne librement pour voir le reste du ciel
     if (orbit.thTo != null && !ptrs.size) { orbit.theta += (orbit.thTo - orbit.theta) * Math.min(1, dt * 3); if (Math.abs(orbit.theta - orbit.thTo) < 0.004) { orbit.theta = orbit.thTo; orbit.thTo = null; } }
     if (orbit.arr > 0.001) orbit.arr += (0 - orbit.arr) * Math.min(1, dt * 1.7);
-    const mk = MIR.k * MIR.k * (3 - 2 * MIR.k), oty = orbit.ty + 1.8 * mk;   // pendant le miracle, l'œil recule et se lève un peu : l'image géante tient dans le cadre
-    const r = orbit.r * (orbit.rMin || 1) * (1 + 0.13 * (orbit.arr || 0)) * (1 + 0.24 * mk), phi = orbit.phi, th = orbit.theta * (1 - 0.8 * orbit.dK), ks = orbit.skyK * orbit.skyK * (3 - 2 * orbit.skyK);
+    const mk = MIR.k * MIR.k * (3 - 2 * MIR.k), rk = RACE.k * RACE.k * (3 - 2 * RACE.k), wz = RACE.wk * RACE.wk * (3 - 2 * RACE.wk), oty = orbit.ty + Math.max(1.8 * mk, (3.1 - 0.5 * wz) * rk);   // pendant le miracle ou la course, l'œil recule et se lève : l'image géante, ou les colonnes, tiennent dans le cadre
+    const r = orbit.r * (orbit.rMin || 1) * (1 + 0.13 * (orbit.arr || 0)) * (1 + Math.max(0.24 * mk, (0.2 - 0.08 * wz) * rk)), phi = orbit.phi, th = orbit.theta * (1 - 0.8 * orbit.dK), ks = orbit.skyK * orbit.skyK * (3 - 2 * orbit.skyK);
     cam.position.set(orbit.tx + r * Math.sin(phi) * Math.sin(th), Math.max(0.6, oty + r * Math.cos(phi)), r * Math.sin(phi) * Math.cos(th));
+    if (RACE.shake > 0.01) { cam.position.x += Math.sin(t * 71) * 0.16 * RACE.shake; cam.position.y += Math.cos(t * 83) * 0.12 * RACE.shake; }
     cam.lookAt(orbit.tx, oty, -2);
     if (ks > 0.001) {   // le regard quitte la cour pour le ciel : on fond la position, l'orientation et le champ
       const e = Math.min(1, dt * (ptrs.size ? 22 : 9)); sk.az += (sk.azT - sk.az) * e; sk.el += (sk.elT - sk.el) * e; sk.fov += (sk.fovT - sk.fov) * Math.min(1, dt * 9);
@@ -1327,8 +1415,9 @@ export function createCour(canvas, houses, onPick, onEgg) {
     const K = disco.k, dOn = K > 0.01, b = disco.beat ? disco.beat() : t * 2, pulse = Math.pow(1 - (b % 1), 2.2);
     if (dOn !== disco.g.visible) { disco.g.visible = dOn; banners.forEach(x => { x.neon.visible = dOn; }); if (!dOn) { litM.color.copy(litBase); glowU.value = 0; for (const u of puppets.values()) u.hc.emissive.setRGB(0, 0, 0); } }
     if (K > 0.5) glowU.value = 0.08 + 0.3 * pulse;   // la même lueur que u.hc.emissive plus bas, pour les pièces dessinées par lots
-    const N = ks * (1 - K); hemi.intensity = (1.25 - 0.75 * K) * (1 - 0.5 * N); sun.intensity = (2.3 - 2.05 * K) * (1 - 0.72 * N); glow.intensity = 60 - 45 * K;
-    scene.fog.color.copy(fogBase).lerp(fogDisco, K).lerp(fogNight, N * 0.9); gravel.material.color.copy(gravelBase).multiplyScalar(1 - 0.45 * K); ground.material.color.copy(groundBase).multiplyScalar(1 - 0.5 * K);
+    const N = ks * (1 - K), wkE = RACE.wk * RACE.wk * (3 - 2 * RACE.wk), dim = rk * (1 - 0.55 * wkE);   // la course se joue dans la pénombre, la victoire rallume tout en or
+    hemi.intensity = (1.25 - 0.75 * K) * (1 - 0.5 * N) * (1 - 0.5 * dim); sun.intensity = (2.3 - 2.05 * K) * (1 - 0.72 * N) * (1 - 0.62 * dim); glow.intensity = 60 - 45 * K + wkE * (120 + 40 * Math.sin(t * 5.5));
+    scene.fog.color.copy(fogBase).lerp(fogDisco, K).lerp(fogNight, Math.max(N * 0.9, dim * 0.6)); gravel.material.color.copy(gravelBase).multiplyScalar(1 - 0.45 * K); ground.material.color.copy(groundBase).multiplyScalar(1 - 0.5 * K);
     if (dOn) {
       ball.rotation.y = t * 0.9; dots.rotation.y = t * 0.35; dots.material.opacity = (0.45 + 0.4 * pulse) * K;
       beams.forEach((m, i) => { m.rotation.z = Math.sin(t * 0.9 + i * 1.3) * 0.75; m.rotation.x = Math.cos(t * 0.7 + i * 2.1) * 0.6 + 0.25; m.material.opacity = (0.07 + 0.1 * pulse) * K; });
@@ -1344,7 +1433,23 @@ export function createCour(canvas, houses, onPick, onEgg) {
       u.root.position.z += (u.z - u.root.position.z) * Math.min(1, dt * 3);
       u.ped.scale.y = u.hNow; u.ped.position.y = u.hNow / 2;
       const a = t * (u.rank <= 3 ? 5.5 : 2.4) + u.phase, top = u.rank <= 3, face = Math.atan2(cam.position.x - u.root.position.x, cam.position.z - u.root.position.z);
-      if (u.pil >= 0) {
+      if (u.bowed && !(RACE.wk > 0.02 && RACE.win)) { u.bowed = false; u.fig.rotation.x = 0; u.fig.position.x = u.fig.position.z = 0; u.head.rotation.x = 0; u.la.userData.el.rotation.x = u.ra.userData.el.rotation.x = -0.32; }
+      if (u.pil < 0 && RACE.wk > 0.02 && RACE.win && !u.gone) {
+        // la course est finie. Les vainqueurs sautent bras au ciel ; tous les autres se tournent vers eux et font la révérence, par vagues qui partent des vainqueurs
+        const w = RACE.wk * RACE.wk * (3 - 2 * RACE.wk), ph = u.phase, lel = u.la.userData.el, rel = u.ra.userData.el; u.bowed = true; u.hc.emissive.setRGB(0, 0, 0);
+        if (RACE.win.includes(u.h)) {
+          const a2 = t * 6.4 + ph, hop = Math.abs(Math.sin(a2));
+          u.fig.position.y = u.hNow + hop * 0.6 * w; u.fig.position.x = u.fig.position.z = 0; u.fig.rotation.y = face + Math.sin(t * 2.3 + ph) * 0.4 * w; u.fig.rotation.z = Math.sin(a2 * 0.5) * 0.09 * w; u.fig.rotation.x = 0;
+          u.la.rotation.z = -0.25 - 2.3 * w + Math.sin(a2) * 0.35; u.ra.rotation.z = 0.25 + 2.3 * w - Math.sin(a2 + 1) * 0.35; u.la.rotation.x = u.ra.rotation.x = 0; lel.rotation.x = rel.rotation.x = -0.32;
+          u.ll.rotation.x = Math.sin(a2) * 0.55; u.rl.rotation.x = -Math.sin(a2) * 0.55; u.head.rotation.x = -0.18 * w; u.head.rotation.z = Math.sin(a2 * 0.7) * 0.14;
+        } else {
+          const dxw = RACE.wx - u.root.position.x, yaw = Math.abs(dxw) < 0.8 ? face : Math.atan2(dxw, 2.2 - u.root.position.z) * 0.82 + face * 0.18, sv = 0.5 + 0.5 * Math.sin(t * 1.7 - Math.abs(dxw) * 0.3 - u.root.position.z * 0.25), wv = sv * sv * (3 - 2 * sv);
+          const b = w * (0.34 + 0.86 * wv) * (u.mount ? 0.28 : 1), LH = 1.02, sb = Math.sin(b), cy = Math.cos(yaw), sy = Math.sin(yaw);
+          u.fig.rotation.y = yaw; u.fig.rotation.z = 0; u.fig.rotation.x = b; u.fig.position.y = u.hNow + LH * (1 - Math.cos(b)); u.fig.position.x = -sy * LH * sb; u.fig.position.z = -cy * LH * sb;
+          u.ll.rotation.x = u.rl.rotation.x = u.mount ? 0 : -b; u.head.rotation.x = 0.25 * b; u.head.rotation.z = 0;
+          u.la.rotation.z = -0.18; u.la.rotation.x = -0.75 * w; lel.rotation.x = -0.32 - 1.55 * w; u.ra.rotation.z = 0.35 + 0.95 * w * wv; u.ra.rotation.x = 0.55 * w; rel.rotation.x = -0.32;
+        }
+      } else if (u.pil >= 0) {
         // au pilori : tête et mains dans le carcan, il se débat et fait non de la tête
         u.fig.position.y = u.hNow; u.fig.rotation.y = face; u.fig.rotation.z = Math.sin(t * 3.1 + u.phase) * 0.035;
         u.la.rotation.z = -2.2 + Math.sin(t * 7 + u.phase) * 0.1; u.ra.rotation.z = 2.2 - Math.sin(t * 6.3 + u.phase) * 0.1; u.la.rotation.x = u.ra.rotation.x = 0;
@@ -1402,6 +1507,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
     declutter();
     villageFrame(t);
     mirFrame(t, dt);
+    raceFrame(t, dt);
     // carcans : ils suivent leur condamné ; une tomate part de la foule, s'écrase, la tête part en arrière
     for (const sk of stocks) {
       const u = sk.u; if (!sk.g.visible || !u) continue;
@@ -1414,7 +1520,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
     }
     syncLots();
     gr.k += ((gr.h >= 0 ? 1 : 0) - gr.k) * Math.min(1, dt * 2.5); if (gr.h >= 0) gr.x += (HX[gr.h] - gr.x) * Math.min(1, dt * 2.2);
-    grail.visible = gr.k > 0.02; if (grail.visible) { grail.scale.setScalar(1.5 * gr.k); grail.position.set(gr.x, 11.7 + BL + Math.sin(t * 1.4) * 0.18, -2.8); grail.rotation.y = t * 0.9; grail.rotation.z = Math.sin(t * 0.7) * 0.08; }
+    grail.visible = gr.k > 0.02; if (grail.visible) { const rc = RACE.on && gr.h >= 0 && RACE.cols[gr.h] ? RACE.cols[gr.h] : null; grail.scale.setScalar((rc ? 2.3 : 1.5) * gr.k); grail.position.set(gr.x, (rc ? rc.top + 5.4 : 11.7 + BL) + Math.sin(t * 1.4) * 0.18, -2.8); grail.rotation.y = t * 0.9; grail.rotation.z = Math.sin(t * 0.7) * 0.08; }
     { let hi = 0; for (const u of puppets.values()) if (u.pil < 0) hi = Math.max(hi, u.hTo + (u.mount ? RIDE : 0));
       const to = Math.max(0, Math.min(4.5, hi + 4.4 - 7.05)); if (Math.abs(to - BL) > 0.002) { BL += (to - BL) * Math.min(1, dt * 2);
         banners.forEach(bn => { bn.pole.scale.y = (9 + BL) / 9; bn.pole.position.y = (9 + BL) / 2; bn.top.position.y = 9.1 + BL; bn.flag.position.y = 7.95 + BL; bn.neon.scale.y = (8.6 + BL) / 8.6; bn.neon.position.y = 4.5 + BL / 2; bn.label.position.y = 10.3 + BL; }); } }
@@ -1468,6 +1574,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
     secretAt(k) { const r = canvas.getBoundingClientRect(); starW(k === 'polaire' ? POL : NEB).project(cam); return { x: r.left + (v3.x + 1) / 2 * r.width, y: r.top + (1 - v3.y) / 2 * r.height, front: v3.z < 1, lit: !!found[k] }; },
     village(list) { villageSet(list); },
     miracle(o) { mirSet(o); },
+    race(o) { raceSet(o); },   // { on, get } : la course des corporations de la cérémonie
     rapt(o) { raptSet(o); },   // { on, nick } : un joueur est introuvable, la cour s'affole et le village crie son nom   // { on, img, culprit, onTap } : l'image géante, le village à genoux, le béret du coupable
     cheer() { return vgCheer(true); },   // renvoie le cran atteint (0 s'il n'y a personne), pour que le bouton vibre plus fort   // la foule acclame : au pilori, à la tomate, ou à la demande
     tomato(id) { const u = puppets.get(id); for (const sk of stocks) if (sk.u === u && sk.g.visible) { sk.q = Math.min(8, sk.q + 1); sk.tm++; wake(120); if (performance.now() / 1000 - VG.cheer > 6) vgCheer(false); return true; } return false; },

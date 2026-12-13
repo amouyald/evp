@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '104';
+const V = '105';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -155,7 +155,7 @@ async function rpc(fn, args = {}, ms = 15000) {
 // Écran de télé (?tv=clé) : aucun compte, lecture seule. Seuls l'état, les têtes et le rapt (lecture) passent, par leurs fonctions dédiées ; tout le reste est refusé ici.
 const TVK = (() => { try { const v = new URLSearchParams(location.search).get('tv'); return v && /^[a-z0-9]{3,12}$/i.test(v) ? v : null; } catch (e) { return null; } })();
 const call = (fn, args = {}, ms) => TVK
-  ? (fn === 'state' ? rpc('tv_state', { p_key: TVK }, ms) : fn === 'selfies' ? rpc('tv_selfies', { p_key: TVK, p_known: args.p_known }, ms) : fn === 'rapt' ? rpc('rapt', { p_key: TVK }, ms) : Promise.reject(new Error('Écran en lecture seule')))
+  ? (fn === 'state' ? rpc('tv_state', { p_key: TVK }, ms) : fn === 'selfies' ? rpc('tv_selfies', { p_key: TVK, p_known: args.p_known }, ms) : fn === 'rapt' ? rpc('rapt', { p_key: TVK }, ms) : fn === 'table_now' || fn === 'cer_img' || fn === 'cer_wall' ? rpc(fn, { p_token: TVK, ...args }, ms) : Promise.reject(new Error('Écran en lecture seule')))
   : rpc(fn, { p_token: S.token, ...args }, ms);
 async function act(fn, args, okMsg, ms) {
   try { const r = await call(fn, args, ms); if (okMsg) toast(typeof okMsg === 'function' ? okMsg(r) : okMsg); await refresh(true).catch(() => {}); return r; }
@@ -779,7 +779,7 @@ function paintTv() {
   const st = S.st, L = $('#tvl'), R2 = $('#tvr'); if (!L || !R2 || !st) return;
   const hs = houseTotals(st).filter(h => h.cnt).sort((a, b) => b.tot - a.tot);
   let fz = st.frozen ? 'Les scores sont figés.' : '';
-  L.innerHTML = `<h1>EVP</h1><p class="hook">${esc(HOOK)}</p>${(HIDE_TOT ? houseTotals(st).filter(h => h.cnt) : hs).map((h, k) => `<div class="tvh" style="--hc:${h.c}"><i>${HIDE_TOT ? h.e : k + 1}</i><span>${HIDE_TOT ? '' : h.e + ' '}${esc(h.n)}</span><b>${HIDE_TOT ? '?' : h.tot}</b></div>`).join('')}
+  L.innerHTML = `<h1>EVP</h1><p class="hook">${esc(HOOK)}</p>${(hideTot() ? houseTotals(st).filter(h => h.cnt) : hs).map((h, k) => `<div class="tvh" style="--hc:${h.c}"><i>${hideTot() ? h.e : k + 1}</i><span>${hideTot() ? '' : h.e + ' '}${esc(h.n)}</span><b>${hideTot() ? '?' : h.tot}</b></div>`).join('')}
     <p class="mut">${esc(fz)}</p><div class="tvqr"><img src="qr-accueil.svg" alt=""><span class="tvs">${esc(gameLink().replace(/^https?:\/\//, '').replace(/\/$/, ''))}</span></div>`;
   R2.innerHTML = `<h3>👑 La cour</h3>${st.players.slice(0, 8).map((p, i) => `<div class="rank" style="--hc:${HOUSES[p.h].c}"><i>${rankOf(st.players, i)}</i>${img(p.id)}<span>${esc(p.p)} ${HOUSES[p.h].e}${pilOf(p) ? ' ⛓️' : ''}</span><b>${+p.s}</b></div>`).join('')}
     ${gazette(st, { tv: true })}`;
@@ -829,10 +829,10 @@ async function mountCour() {
   if (!cour || !S.st) return;
   if (slot && courCanvas.parentNode !== slot) slot.appendChild(courCanvas);
   if (FOULE.n && slot && !$('#foule')) slot.insertAdjacentHTML('beforeend', '<div id="foule" style="position:absolute;left:8px;top:8px;z-index:2;max-width:64%;font:12px/1.35 system-ui,sans-serif;background:rgba(8,12,24,.8);color:#fff;padding:5px 9px;border-radius:9px;pointer-events:none">Répétition : mesure en cours…</div>');
-  cour.update(crowd(onCourt(S.st.players)), pics(), S.st.me.id, S.st.hb, { egg: !!S.st.me.egg, eggs: S.st.me.eggs || [], hideTot: HIDE_TOT && !S.st.cer }); if (cour.village) cour.village(hamlet(S.st)); mirPaint(); raptPaint(); cour.setActive(!!slot && (S.tab === 'cour' || slot.id === 'cerCour') && !document.hidden);
+  cour.update(crowd(onCourt(S.st.players)), pics(), S.st.me.id, S.st.hb, { egg: !!S.st.me.egg, eggs: S.st.me.eggs || [], hideTot: hideTot() }); if (cour.village) cour.village(hamlet(S.st)); mirPaint(); raptPaint(); cour.setActive(!!slot && (S.tab === 'cour' || slot.id === 'cerCour') && !document.hidden);
 }
 // 13/12 3h11, demande de David : les scores des corporations sont cachés à tous jusqu'à la cérémonie (l'Admin les voit toujours).
-const HIDE_TOT = true;
+const hideTot = () => TBL.ht !== false && !(S.st && S.st.cer && S.st.cer.rs && S.st.cer.step >= S.st.cer.rs);
 const houseTotals = st => HOUSES.map((h, i) => { const l = st.players.filter(p => p.h === i), avg = l.length ? Math.round(l.reduce((a, p) => a + p.s, 0) / l.length) : 0, b = (st.hb && +st.hb[i]) || 0; return { ...h, cnt: l.length, avg, b, tot: avg + b }; });
 const ts = x => new Date(typeof x === 'string' ? x.replace(/(\.\d{3})\d+/, '$1') : x);   // le château envoie 6 décimales de secondes, certains navigateurs n'en lisent que 3
 function ago(at) { const m = Math.max(0, Math.round((Date.now() - ts(at)) / 60000)); return m < 1 ? 'à l\'instant' : m < 60 ? `il y a ${m} min` : m < 1440 ? `il y a ${Math.round(m / 60)} h` : `il y a ${Math.round(m / 1440)} j`; }
@@ -1006,7 +1006,7 @@ function gzMine(st) {
 const MIR = { st: null, img: '', at: 0, busy: false };
 const WANTED = '<svg class="wsvg" viewBox="62 98 176 196" aria-hidden="true"><rect x="63" y="99" width="174" height="194" fill="#f4ead0" stroke="#3b2710" stroke-width="2.5"/><g fill="none" stroke="#2a1a08" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M100 292 C102 250 118 236 150 235 C183 236 198 250 201 292" fill="#fbf6e6"/><path d="M106 262 L195 262 M103 277 L198 277 M112 248 L189 248" stroke="#27407a" stroke-width="4"/><path d="M141 222 L140 238 M160 222 L161 238"/><path d="M118 182 C116 150 134 136 152 137 C172 138 187 152 184 184 C182 210 168 224 150 224 C132 224 120 208 118 182 Z" fill="#f6d9b8"/><path d="M119 176 C108 196 110 216 118 226 M183 176 C194 196 192 216 185 226" stroke-width="4"/><path d="M106 150 C104 126 134 116 158 119 C184 122 200 136 190 150 C168 158 130 158 106 150 Z" fill="#1c1c22"/><path d="M152 118 L156 108"/><circle cx="138" cy="178" r="2.6" fill="#2a1a08"/><circle cx="165" cy="178" r="2.6" fill="#2a1a08"/><path d="M131 168 L143 165 M160 165 L172 169" stroke-width="2.4"/><path d="M150 182 L147 193 L153 193" stroke-width="2.2"/><path d="M136 203 C146 213 160 212 168 201"/><path d="M130 196 C126 199 128 204 133 203" stroke="#c2553d" stroke-width="2"/><path d="M196 262 C214 250 220 232 222 214"/><path d="M222 216 L228 150" stroke="#7a4a1e" stroke-width="4.5"/><path d="M226 150 L231 150 L230 132 C229 126 226 128 226 133 Z" fill="#c8362b" stroke="#2a1a08" stroke-width="2"/><path d="M229 124 C232 118 226 114 229 108" stroke="#c8362b" stroke-width="2.5"/><path d="M104 262 C86 258 70 266 72 280 C74 292 96 294 110 286 C118 281 116 266 104 262 Z" fill="#b98a4e"/><circle cx="84" cy="274" r="4" fill="#c8362b" stroke="none"/><circle cx="96" cy="270" r="4" fill="#e3b021" stroke="none"/><circle cx="100" cy="282" r="4" fill="#2f7d5b" stroke="none"/><circle cx="86" cy="285" r="3.5" fill="#27407a" stroke="none"/></g></svg>';
 const mirOn = () => !!(MIR.st && ts(MIR.st.until) > Date.now());
-function mirPaint() { try { if (cour && cour.miracle) cour.miracle(mirOn() ? { on: true, img: MIR.img, culprit: MIR.st.culprit, onTap: mirShow } : { on: false }); } catch (e) { /* la cour continue sans le miracle */ } }
+function mirPaint() { if (CER.mir) return; try { if (cour && cour.miracle) cour.miracle(mirOn() ? { on: true, img: MIR.img, culprit: MIR.st.culprit, onTap: mirShow } : { on: false }); } catch (e) { /* la cour continue sans le miracle */ } }
 function mirShow() { if (MIR.img && !document.querySelector('.modal')) modal(`<img class="full" src="${MIR.img}" alt="">`); }
 async function mirSync(force) {
   if (!S.token || !S.st || MIR.busy || (!force && (document.hidden || Date.now() - MIR.at < 150000))) return;
@@ -1041,7 +1041,7 @@ async function raptSync(force) {
     const key = () => raptOn() ? RAPT.st.victim + RAPT.st.nick + RAPT.st.until : '', was = key(), r = await call('rapt'); RAPT.at = Date.now(); RAPT.st = r && r.on && r.victim ? r : null;
     const pl = r && r.pli && r.pli.t ? r.pli : null, plWas = RAPT.pli ? RAPT.pli.id : null; RAPT.pli = pl; if ((pl ? pl.id : null) !== plWas && $('#top') && !document.querySelector('.modal,.reveal,#cer,#confess')) repaint();
     if (key() !== was) {   // le pantin quitte son socle (ou y revient), la cour change d'humeur, l'avis paraît ou disparaît
-      if (cour) cour.update(crowd(onCourt(S.st.players)), pics(), S.st.me.id, S.st.hb, { egg: !!S.st.me.egg, eggs: S.st.me.eggs || [], hideTot: HIDE_TOT && !S.st.cer });
+      if (cour) cour.update(crowd(onCourt(S.st.players)), pics(), S.st.me.id, S.st.hb, { egg: !!S.st.me.egg, eggs: S.st.me.eggs || [], hideTot: hideTot() });
       raptPaint(); if ($('#top') && !document.querySelector('.modal,.reveal,#cer,#confess')) repaint();
     }
   } catch (e) { /* un château d'avant le rapt, ou pas de réseau : rien à montrer */ }
@@ -1074,12 +1074,18 @@ const MENUS = [
   ['2026-12-13T15:00', 'Dimanche', 'Déjeuner', '14 h 30, avant le rangement de 15 h', 'Pâtes à la sauce tomate, parmesan à part, taboulé, les pizzas qui restent et la fin du bourguignon.', 'Pâtes, taboulé et pizzas sans viande.'],
 ].map(m => ({ end: new Date(m[0] + ':00+01:00').getTime(), day: m[1], t: m[2], when: m[3], menu: m[4], veg: m[5] }));
 // Quand le planning glisse, la régie dit quel service est en cours (clé « table » de la base, lue par table_now) : le jeu l'affiche à la place de l'heure prévue.
-const TBL = { t: null };
+const TBL = { t: null, ht: true };
 const tblOn = () => { const t = TBL.t; return t && MENUS[+t.i] && !(t.until && ts(t.until) <= Date.now()) ? t : null; };
 const menuNext = () => { const t = tblOn(); return t ? MENUS[+t.i] : MENUS.find(m => m.end > Date.now()); };
+// L'usage réel du jeu, pour les trophées : secondes de musique dans la cour, secondes le nez dans les étoiles, tomates lancées. Compté ici, envoyé par paquets.
+const USE = { disco: 0, ciel: 0, tomate: 0 };
+setInterval(() => { if (document.hidden || !S.st || S.tv || TVK || S.tab !== 'cour' || S.st.cer) return; if (DISCO.on) USE.disco += 5; if (SKY.on) USE.ciel += 5; }, 5000);
+function usageFlush() { if (!S.token || TVK) return; for (const k of Object.keys(USE)) { const n = Math.min(600, USE[k]); if (n > 0) { USE[k] -= n; call('usage', { p_k: k, p_n: n }, 8000).catch(() => {}); } } }
+setInterval(usageFlush, 60000);
 async function tableSync() {
-  if (!S.token || document.hidden) return;
-  try { const r = await call('table_now', {}, 8000); if (!r || r.err) return; TBL.t = r.t || null; } catch (e) {}
+  if ((!S.token && !TVK) || document.hidden) return;
+  try { const r = await call('table_now', {}, 8000), was = TBL.ht; if (!r || r.err) return; TBL.t = r.t || null; TBL.ht = r.ht !== false; if (was !== TBL.ht && S.st) { render(); mountCour().catch(() => {}); } } catch (e) {}
+  usageFlush();
 }
 setTimeout(tableSync, 6000); setInterval(tableSync, 180000);
 function menuSheet() {
@@ -1239,7 +1245,7 @@ const qPick = (l, seed) => l[(Math.floor(Date.now() / 600000) + seed) % l.length
 function houseQuote(st, i) {
   const hs = houseTotals(st), h = hs[i], act = hs.filter(x => x.cnt); if (!h.cnt) return 'Poste à pourvoir. Débutants acceptés.';
   const best = Math.max(...act.map(x => x.tot)), worst = Math.min(...act.map(x => x.tot)), first = h.tot === best, solo = act.filter(x => x.tot === best).length === 1, L = st.players.filter(p => p.h === i), top = L[0], jail = L.find(p => pilOf(p)), out = [];
-  if (HIDE_TOT) return qPick([...QH[i].m, 'Le score ? Secret de corporation, scellé jusqu\'à la cérémonie.'], i * 7);
+  if (hideTot()) return qPick([...QH[i].m, 'Le score ? Secret de corporation, scellé jusqu\'à la cérémonie.'], i * 7);
   if (act.length > 1 && best === worst) return 'Tout le monde à égalité. Gontran déteste les ex æquo.';
   if (jail) out.push(`${jail.p} représente la maison au pilori. Avec dignité, presque.`);
   if (first && !solo) out.push('Ex æquo en tête. Gontran déteste les ex æquo.');
@@ -1261,8 +1267,8 @@ function playerQuote(p, rank, n) {
 const quote = q => q ? `<p class="quote">« ${esc(q)} »</p>` : '';
 function paintCourList() {
   const el = $('#courList'); if (!el) return; const st = S.st;
-  const hs = houseTotals(st), best = HIDE_TOT ? 1e9 : Math.max(-1e9, ...hs.filter(h => h.cnt).map(h => h.tot)), solo = !HIDE_TOT && hs.filter(h => h.cnt && h.tot === best).length === 1;
-  el.innerHTML = `<div class="houses">${hs.map((h, i) => `<button class="house ${h.cnt && h.tot === best ? 'lead' : ''}" style="--hc:${h.c}" data-act="house" data-h="${i}" aria-label="${esc(h.n)}${HIDE_TOT ? '' : ', ' + pts(h.tot)}${solo && h.cnt && h.tot === best ? ', en tête' : ''}">${solo && h.cnt && h.tot === best ? GRAAL : ''}${h.e}<b>${HIDE_TOT ? '?' : h.tot}</b><span>${esc(h.n)}</span></button>`).join('')}</div>${villagePanel(st)}${gazette(st)}`;
+  const hs = houseTotals(st), best = hideTot() ? 1e9 : Math.max(-1e9, ...hs.filter(h => h.cnt).map(h => h.tot)), solo = !hideTot() && hs.filter(h => h.cnt && h.tot === best).length === 1;
+  el.innerHTML = `<div class="houses">${hs.map((h, i) => `<button class="house ${h.cnt && h.tot === best ? 'lead' : ''}" style="--hc:${h.c}" data-act="house" data-h="${i}" aria-label="${esc(h.n)}${hideTot() ? '' : ', ' + pts(h.tot)}${solo && h.cnt && h.tot === best ? ', en tête' : ''}">${solo && h.cnt && h.tot === best ? GRAAL : ''}${h.e}<b>${hideTot() ? '?' : h.tot}</b><span>${esc(h.n)}</span></button>`).join('')}</div>${villagePanel(st)}${gazette(st)}`;
   const gi = $('#gfreason'); if (gi) gi.addEventListener('input', e => { GF.reason = e.target.value; });
   gzAfter();
 }
@@ -1283,7 +1289,7 @@ function lootMount() {
 }
 // Le journal des points : d'où vient le score d'un joueur, ligne à ligne, lu depuis sa fiche (le château le calcule, points_log).
 const PLOG = { depart: 'Capital de départ', arrivee: 'Arrivée au château', photo: 'Photo', photo_corpo: 'Photo, corporation au complet', photo_orion: 'Photo, bonus caché', quiz: 'Quiz', defi_mise: 'Défi, mise', defi_gain: 'Défi gagné, le pot', defi_consolation: 'Défi perdu, consolation', defi_rembourse: 'Défi annulé, mise rendue', defi_conteste: 'Défi contesté',
-  oeuf: 'Secret trouvé', secret: 'Secret trouvé', qr: 'Parchemin', cadeau: 'Largesse reçue', hibou: 'Oiseau de nuit', pilori: 'Pilori', admin: 'Le château', luth: 'Luth', soutien: 'Soutien du village', blindtest: 'Blind test', mission: 'Mission', rumeur: 'Rumeur', sort: 'Sort', chope: 'Chope', epee: 'Épée', bouclier: 'Bouclier', maison: 'Corporation',
+  oeuf: 'Secret trouvé', secret: 'Secret trouvé', qr: 'Parchemin', cadeau: 'Largesse reçue', hibou: 'Oiseau de nuit', prix: 'Prix de la cérémonie', pilori: 'Pilori', admin: 'Le château', luth: 'Luth', soutien: 'Soutien du village', blindtest: 'Blind test', mission: 'Mission', rumeur: 'Rumeur', sort: 'Sort', chope: 'Chope', epee: 'Épée', bouclier: 'Bouclier', maison: 'Corporation',
   pari: 'Pari', pari_mise: 'Pari, mise', pari_gagne: 'Pari gagné', pari_rembourse: 'Pari remboursé', pari_rendu: 'Pari rendu' };
 const plogCat = k => /^photo/.test(k) ? 'Photos' : /^defi/.test(k) ? 'Défis' : /^pari/.test(k) ? 'Paris' : k === 'quiz' ? 'Quiz' : k === 'depart' ? 'Départ' : k === 'arrivee' ? 'Arrivée' : /^(oeuf|secret|qr)$/.test(k) ? 'Secrets' : k === 'pilori' ? 'Pilori' : 'Divers';
 const sgn = d => (d < 0 ? '−' : '+') + Math.abs(+d || 0);
@@ -1799,10 +1805,15 @@ function cerAdminCard(C) {
     else if (c.t === 'trophy') t = `${esc(c.icon)} ${esc(c.title)} : <b>${nm(c.ids)}</b>${c.more ? ` et ${+c.more} autres` : ''} (${esc(c.val)})`;
     else if (c.t === 'photo') t = `⭐ Photo du week-end : <b>${nm(c.ids)}</b> (${esc(c.val)})`;
     else if (c.t === 'house') t = `${ord(c.rank)} corporation : ${(HOUSES[c.h] || HOUSES[0]).e} <b>${esc((HOUSES[c.h] || HOUSES[0]).n)}</b> (${+c.tot})${c.second && c.second.length ? `, devant ${c.second.map(x => esc((HOUSES[x.h] || HOUSES[0]).n) + ' (' + (+x.tot) + ')').join(' et ')}` : ''}`;
+    else if (c.t === 'prix' || c.t === 'cache' || c.t === 'twist') t = `${c.t === 'twist' ? '🌀 One last thing : ' : ''}${esc(c.icon)} ${esc(c.title)} : <b>${nm(c.ids)}</b> (+${+c.pts}${(c.ids || []).length > 1 ? ' chacun' : ''})`;
+    else if (c.t === 'palmares') t = `📜 Palmarès express : ${(c.items || []).map(x => `${esc(x.icon)} <b>${nm(x.ids)}</b>${+x.pts ? ' +' + (+x.pts) : ''}`).join(' · ')}`;
+    else if (c.t === 'race') t = `🏁 Course des corporations : ${(c.houses || []).slice().sort((a, b) => a.rank - b.rank).map(x => `${ord(x.rank)} <b>${esc(HOUSES[x.h].n)}</b> (${+x.tot})`).join(', ')}`;
+    else if (c.t === 'podium3') t = `👑 Podium : ${(c.list || []).map(x => `<b>${esc(P(x.id).p)}</b> (${+x.s})`).join(', ')}`;
+    else if (c.t === 'montage') t = `🖼️ Montage des ${+c.n} photos`;
     else if (c.t === 'podium') t = `${c.rank === 1 ? '👑 Héritier du château' : ord(c.rank) + ' joueur'} : <b>${esc(P(c.id).p)}</b> (${+c.s})`;
     return `<div class="log" ${C.step === i + 1 ? 'style="background:rgba(231,195,106,.14)"' : ''}>${i + 1}. ${t} <button class="btn sm sec" data-act="cerset" data-s="${i + 1}">Montrer</button></div>`;
   };
-  return `<div class="card"><h3>🏆 Cérémonie${C.step ? ' · en cours' : ''}</h3><p class="mut">Une carte à la fois, sur tous les téléphones et sur le grand écran : les trophées, la photo du week-end, les corporations de la dernière à la première, puis le podium. Tu avances avec « Suivant », ici ou sur l'écran de la cérémonie. ${C.frozen ? 'Les scores sont figés : ce palmarès est définitif.' : 'Les scores ne sont pas figés : c\'est une répétition, ce palmarès peut encore bouger et les prix ne sont pas versés.'} Toi seul vois cette liste.</p>
+  return `<div class="card"><h3>🏆 Cérémonie${C.step ? ' · en cours' : ''}</h3><p class="mut">Une carte à la fois, sur tous les téléphones et sur le grand écran : les prix spéciaux, le palmarès, la course des corporations, le podium, puis le montage et l'affiche. Les prix ne sont versés que si les scores sont figés. Tu avances avec « Suivant », ici ou sur l'écran de la cérémonie. ${C.frozen ? 'Les scores sont figés : ce palmarès est définitif.' : 'Les scores ne sont pas figés : c\'est une répétition, ce palmarès peut encore bouger et les prix ne sont pas versés.'} Toi seul vois cette liste.</p>
     ${C.step ? `<button class="btn sm" data-act="cerset" data-s="${Math.min(C.n, C.step + 1)}">Suivant ▶</button> <button class="btn sm sec" data-act="cerset" data-s="0">Arrêter la cérémonie</button>` : `<button class="btn sm" data-act="cerstart">Lancer la cérémonie</button>`}
     ${C.steps.map(line).join('')}</div>`;
 }
@@ -2197,14 +2208,14 @@ const ACT = {
   ranks: () => { const st = S.st; sheet(`<h2>Le classement</h2><div class="ranks">${st.players.map((p, i) => rankRow(p, i, st.me.id)).join('')}</div>`, 'tall'); },
   house: d => {
     const st = S.st, i = +d.h, h = houseTotals(st)[i]; if (!h) return; const L = st.players.map((p, k) => [p, k]).filter(x => x[0].h === i);
-    sheet(`<span class="chip" style="--hc:${h.c}">${esc(h.n)}</span><h2>${HIDE_TOT ? 'Score secret' : pts(h.tot)}</h2>${quote(houseQuote(st, i))}<p class="mut">${HIDE_TOT ? (h.cnt ? `${h.cnt} membre${h.cnt > 1 ? 's' : ''}. Le score des corporations sera dévoilé à la cérémonie.` : 'Personne pour l\'instant') : `${h.cnt ? `Moyenne de ses ${h.cnt} membre${h.cnt > 1 ? 's' : ''} : ${h.avg}` : 'Personne pour l\'instant'}${h.b ? ` · points de corporation : ${h.b > 0 ? '+' : ''}${h.b}` : ''}`}</p>${st.me.hp && !st.frozen ? `<div class="hpbox"><input type="text" id="hpwhy" maxlength="80" placeholder="Motif, lu par tous dans la gazette"><div>${[-3, -2, -1, 1, 2, 3].map(x => `<button class="btn sm ${x < 0 ? 'sec' : ''}" data-act="hpgive" data-h="${i}" data-d="${x}">${x > 0 ? '+' : '−'}${Math.abs(x)}</button>`).join('')}</div></div>` : ''}<div class="ranks">${L.map(x => rankRow(x[0], x[1], st.me.id)).join('')}</div>`, 'tall');
+    sheet(`<span class="chip" style="--hc:${h.c}">${esc(h.n)}</span><h2>${hideTot() ? 'Score secret' : pts(h.tot)}</h2>${quote(houseQuote(st, i))}<p class="mut">${hideTot() ? (h.cnt ? `${h.cnt} membre${h.cnt > 1 ? 's' : ''}. Le score des corporations sera dévoilé à la cérémonie.` : 'Personne pour l\'instant') : `${h.cnt ? `Moyenne de ses ${h.cnt} membre${h.cnt > 1 ? 's' : ''} : ${h.avg}` : 'Personne pour l\'instant'}${h.b ? ` · points de corporation : ${h.b > 0 ? '+' : ''}${h.b}` : ''}`}</p>${st.me.hp && !st.frozen ? `<div class="hpbox"><input type="text" id="hpwhy" maxlength="80" placeholder="Motif, lu par tous dans la gazette"><div>${[-3, -2, -1, 1, 2, 3].map(x => `<button class="btn sm ${x < 0 ? 'sec' : ''}" data-act="hpgive" data-h="${i}" data-d="${x}">${x > 0 ? '+' : '−'}${Math.abs(x)}</button>`).join('')}</div></div>` : ''}<div class="ranks">${L.map(x => rankRow(x[0], x[1], st.me.id)).join('')}</div>`, 'tall');
   },
   hpgive: async d => {   // réservé aux quelques donneurs désignés par l'admin : les autres ne voient pas ces boutons, et le château refuse
     const why = (($('#hpwhy') || {}).value || '').trim(); if (why.length < 3) return toast('Donne un motif (3 caractères au moins)');
     try { await call('house_points', { p_house: +d.h, p_delta: +d.d, p_reason: why }); document.querySelectorAll('.modal').forEach(m => m.remove()); toast('C\'est noté'); await refresh(true).catch(() => {}); } catch (e) { toast(e.message); }
   },
   tomato: async d => {   // la tomate part tout de suite dans la cour ; le compte est partagé, les autres téléphones la voient au rafraîchissement suivant
-    if (cour && cour.tomato) cour.tomato(d.id); const m = document.querySelector('.modal'); if (m) m.classList.add('peek');
+    USE.tomate++; if (cour && cour.tomato) cour.tomato(d.id); const m = document.querySelector('.modal'); if (m) m.classList.add('peek');
     try { const r = await call('tomato', { p_player: d.id }); const e = $('#tomn'); if (e && r.tom) e.textContent = `${+r.tom} tomate${r.tom > 1 ? 's' : ''} reçue${r.tom > 1 ? 's' : ''}`; } catch (e) { toast(e.message); }
   },
   rule: () => { const R0 = $('#rules'); if (!R0 || R0.classList.contains('crack')) return; if (R0.dataset.ann) { store.set('evp_ann', R0.dataset.ann); seenMark('ann' + R0.dataset.ann); } if (R0.dataset.duel) seenMark('duel' + R0.dataset.duel); if (R0.dataset.call) seenMark('call' + R0.dataset.call); R0.classList.remove('hint'); R0.classList.add('crack'); if (navigator.vibrate) navigator.vibrate([12, 30, 25]); setTimeout(() => R0.classList.add('open'), 520); },
@@ -2625,7 +2636,7 @@ function repaint() {
   if (!inWalls()) { GF.open = false; MS.open = false; }   // sorti des murs avec le cadeau ou la mission dépliés : ces plis n'existent plus, la gazette doit se redessiner
   cerSync();
   paintChrome();
-  if (cour) { cour.update(crowd(onCourt(st.players)), pics(), st.me.id, st.hb, { egg: !!st.me.egg, eggs: st.me.eggs || [], hideTot: HIDE_TOT && !st.cer }); if (cour.village) cour.village(hamlet(st)); mirPaint(); raptPaint(); paintCourBtns(); }
+  if (cour) { cour.update(crowd(onCourt(st.players)), pics(), st.me.id, st.hb, { egg: !!st.me.egg, eggs: st.me.eggs || [], hideTot: hideTot() }); if (cour.village) cour.village(hamlet(st)); mirPaint(); raptPaint(); paintCourBtns(); }
   if (S.tv) paintTv();
   else if (S.tab === 'cour') { if (!GF.open && !MS.open) paintCourList(); }
   else if (S.tab === 'defi') { const a = document.activeElement; if (!(a && a.id === 'dfdetail')) viewDefi(); }   // on ne coupe pas quelqu'un qui écrit le sujet de son défi
@@ -2711,19 +2722,22 @@ async function claimQr() {
 
 // ----------------------------------------------------------------- cérémonie
 // L'admin dévoile une carte à la fois ; elle s'affiche en grand sur tous les téléphones et sur le grand écran.
-const CER = { step: 0, hidden: false, disco: false };
+const CER = { step: 0, hidden: false, disco: false, t0: 0, raf: 0, mir: false, race: false, imgs: {}, clock: () => Date.now() };
 function cerSync() {
   const c = S.st && S.st.cer, el = $('#cer');
   if (!c || !c.card) { CER.step = 0; CER.hidden = false; cerCourOut(); if (el) el.remove(); return; }
   if (c.step === CER.step && (el || CER.hidden)) return;
-  CER.step = c.step; CER.hidden = false; cerPaint();
+  if (!CER.step) { cerImg('peintre'); cerImg('cache'); }   // les deux images de la cérémonie, chargées d'avance
+  CER.step = c.step; CER.hidden = false; CER.t0 = Date.now() - (c.at && c.now ? Math.max(0, ts(c.now) - ts(c.at)) : 0); if (c.rs && c.step >= c.rs) TBL.ht = TBL.ht && !S.st.frozen ? TBL.ht : false; cerPaint();
 }
 function cerPaint() {
   const c = S.st && S.st.cer; if (!c || !c.card) return;
   let el = $('#cer'); if (!el) { el = document.createElement('div'); el.id = 'cer'; document.body.appendChild(el); }
   const k = c.card, adm = S.st.me.admin; let h = '', hc = '#16203a', conf = false;
   const fc = (id, big) => { const p = P(id); return `<div class="cface ${big ? 'big' : ''}" style="--hc:${(HOUSES[p.h] || VILLAGE).c}">${img(id)}<b>${esc(p.p)}</b></div>`; };
-  if (k.t === 'intro') h = `<div class="em">🏰</div><h1>La cérémonie du château</h1><p>Place aux trophées, à la photo du week-end, aux corporations, puis à l'héritier.</p>`;
+  let stage = null;
+  if (k.t === 'intro') h = `<div class="em">🏰</div><h1>La cérémonie du château</h1><p>Place aux prix spéciaux, au palmarès, à la grande course des corporations, puis à l'héritier du château.</p>`;
+  else if (CARDS[k.t]) { const o = CARDS[k.t](k, fc); h = o.h; hc = o.hc || hc; conf = !!o.conf; stage = o; }
   else if (k.t === 'trophy') { const ids = k.ids || []; h = `<p class="mut">Trophée</p><div class="em">${esc(k.icon)}</div><h1>${esc(k.title)}</h1><p>${esc(k.sub)}</p><div class="cfaces">${ids.map(id => fc(id, ids.length === 1)).join('')}</div>${k.more ? `<p class="mut">et ${+k.more} autres à égalité</p>` : ''}<p class="val">${esc(k.val)}</p>${k.bonus ? `<p class="mut">+${+k.bonus} pour sa corporation</p>` : ''}`; }
   else if (k.t === 'photo') { const src = okImg(k.thumb); conf = true; h = `<p class="mut">Vous avez voté</p><h1>⭐ La photo du week‑end</h1>${src ? `<img class="cphoto" src="${src}" alt="">` : ''}<p>${names(k.ids || [])}</p><p class="val">${esc(k.val)}</p>`; }
   else if (k.t === 'house') {
@@ -2734,17 +2748,115 @@ function cerPaint() {
     h = `<p class="mut">${first ? 'La vie pro de David est enterrée. Le château revient à' : ord(k.rank) + ' du classement'}</p><div class="em">${first ? '👑' : k.rank === 2 ? '🥈' : '🥉'}</div><div class="cfaces">${fc(k.id, true)}</div>${first ? '<h1>L\'héritier du château</h1>' : ''}<p class="val">${+k.s} points</p>${+k.eq ? `<p class="mut">Ex æquo aux points avec ${+k.eq} autre${k.eq > 1 ? 's' : ''} joueur${k.eq > 1 ? 's' : ''}</p>` : ''}`;
   } else { conf = true; h = `<h1 class="cptitle">EVP</h1><p class="cpsub">Château de Tharoiseau · 11 au 13 décembre 2026</p><div id="cerCour"></div><p><button class="btn sm" data-act="cersave">Garder l'affiche</button></p>`; }
   let cf = ''; if (conf) for (let i = 0; i < 70; i++) cf += `<i class="conf" style="left:${Math.random() * 100}%;background:${[hc, '#e7c36a', '#fff'][i % 3]};animation-duration:${2 + Math.random() * 3}s;animation-delay:${Math.random() * 1.5}s"></i>`;
-  el.style.setProperty('--hc', hc); cerCourOut();
+  el.style.setProperty('--hc', hc); cerCourOut(); el.className = stage && stage.stage ? 'stage' : '';
   el.innerHTML = `${cf}<div class="cbody">${h}</div><div class="cnav"><span class="mut">${+c.step} / ${+c.n}</span>${adm ? `<button class="btn sm sec" data-act="cerset" data-s="${Math.max(1, c.step - 1)}">◀</button><button class="btn sm" data-act="cerset" data-s="${Math.min(c.n, c.step + 1)}" ${c.step >= c.n ? 'disabled' : ''}>Suivant ▶</button><button class="btn sm sec" data-act="cerset" data-s="0">Terminer</button>` : ''}<button class="btn sm sec" data-act="cerhide">Revenir au jeu</button></div>`;
   if (k.t === 'end') cerPoster().catch(() => {});
+  if (stage && stage.run) stage.run(c.step);
   if (k.t === 'photo' && k.pid) {   // la vignette d'abord, puis la photo en grand dès qu'elle arrive (grand écran)
     const step = c.step; call('photo_full', { p_photo: k.pid }).then(r => { const im = $('#cer .cphoto'); if (im && CER.step === step && r && okImg(r.img)) im.src = r.img; }).catch(() => {});
   }
 }
 
+// ----- la cérémonie, deuxième version : prix spéciaux, palmarès, course des corporations dans la cour 3D, podium, retournement, montage.
+const cerEl = () => (CER.clock() - CER.t0) / 1000;
+function cerLoop(step, fn) { if (CER.raf) cancelAnimationFrame(CER.raf); const run = () => { if (CER.step !== step || !$('#cer') || CER.hidden) { CER.raf = 0; return; } try { fn(cerEl()); } catch (e) { /* une image ratée n'arrête pas la cérémonie */ } CER.raf = requestAnimationFrame(run); }; CER.raf = requestAnimationFrame(run); }
+function cerImg(k) { return CER.imgs[k] || (CER.imgs[k] = call('cer_img', { p_k: k }, 30000).then(r => okImg(r && r.img) || null).catch(() => { delete CER.imgs[k]; return null; })); }
+async function cerStage(step) {   // la vraie cour 3D en plein écran derrière le texte ; faux si la 3D manque (le texte suffit alors)
+  S.want3d = true; await mountCour().catch(() => {}); if (CER.step !== step || !$('#cerCour')) return false;
+  if (!cour) { const el = $('#cer'); if (el) el.classList.add('no3d'); return false; }
+  cour.lookUp(false); if (DISCO.on) stopDisco(); cour.setDisco(false); return true;
+}
+function cerConf(hc) { const el = $('#cer'); if (!el || el.querySelector('.conf')) return; let cf = ''; for (let i = 0; i < 80; i++) cf += `<i class="conf" style="left:${Math.random() * 100}%;background:${[hc, '#e7c36a', '#fff'][i % 3]};animation-duration:${2 + Math.random() * 3}s;animation-delay:${Math.random() * 1.5}s"></i>`; el.insertAdjacentHTML('afterbegin', cf); }
+async function cerMir(step, k, culprit, cries) {   // l'image géante se lève derrière le château, le village tombe à genoux
+  const ok = await cerStage(step), src = await cerImg(k); if (CER.step !== step) return;
+  if (!ok || !cour.miracle) { const slot = $('#cerCour'); if (slot && src) slot.outerHTML = `<img class="cphoto" src="${src}" alt="">`; return; }
+  CER.mir = true; cour.miracle({ on: true, img: src, culprit: culprit || null, cries, onTap: () => {} });
+}
+// La course : les totaux montent ensemble ; à chaque palier la corporation arrivée s'arrête et tout le monde retient son souffle (4 s), sauf quand il n'en reste qu'une : elle file jusqu'au bout.
+function racePlan(hs, t0 = 6) {
+  const lv = [...new Set(hs.map(x => +x.tot))].sort((a, b) => a - b), max = Math.max(1, lv[lv.length - 1] || 1), segs = []; let t = t0, v = 0;
+  lv.forEach((L, i) => { const left = hs.filter(x => x.tot > L).length, pause = left >= 2, d = Math.min(10, Math.max(i === lv.length - 1 ? 5 : 3.4, (L - v) / max * 21)); segs.push({ t0: t, t1: t + d, v0: v, v1: L, pause, left, who: hs.filter(x => +x.tot === L) }); t += d + (pause ? 4 : 0); v = L; });
+  return { hs, max, segs, T: t, t0 };
+}
+function raceAt(pl, e) {
+  let L = 0, seg = null, ph = 'wait';
+  for (const g of pl.segs) { if (e >= g.t1) { L = g.v1; seg = g; ph = g.pause && e < g.t1 + 4 ? 'pause' : 'run'; } else { if (e >= g.t0) { const u = (e - g.t0) / (g.t1 - g.t0); L = g.v0 + (g.v1 - g.v0) * (g.pause || !g.left ? 1 - Math.pow(1 - u, 1.5) : u); ph = 'run'; if (!seg || !(seg.pause && e < seg.t1 + 4)) seg = seg || g; } break; } }
+  const done = e >= pl.T, v = [null, null, null, null], stop = [false, false, false, false], rank = [null, null, null, null];
+  for (const x of pl.hs) { const fin = L >= x.tot; v[x.h] = fin ? +x.tot : Math.floor(L); stop[x.h] = fin && (x.tot < pl.max || done); rank[x.h] = fin ? x.rank : null; }
+  return { v, stop, rank, max: pl.max, done, win: pl.hs.filter(x => x.rank === 1).map(x => x.h), ph: done ? 'done' : ph, seg, left: pl.hs.filter(x => L < x.tot).length };
+}
+const hName = h => (HOUSES[h] || HOUSES[0]).n + ' Corp.';
+const raceChips = hs => `<div class="rchips">${hs.slice().sort((a, b) => a.h - b.h).map(x => `<div class="rchip" data-h="${x.h}" style="--hc:${HOUSES[x.h].c}"><span class="rbar"><i></i></span>${HOUSES[x.h].e}<span class="rn">${esc(HOUSES[x.h].n)}</span><b>0</b><em></em></div>`).join('')}</div>`;
+function raceHud(st) { for (const el of document.querySelectorAll('#cer .rchip')) { const h = +el.dataset.h, v = st.v[h]; if (v == null) continue; const b = el.querySelector('b'); if (b.textContent !== String(v)) b.textContent = v;
+    const on = st.stop[h] || (st.done && st.win.includes(h)); el.classList.toggle('stop', st.stop[h] && !(st.done && st.win.includes(h))); el.classList.toggle('win', st.done && st.win.includes(h)); el.querySelector('em').textContent = on && st.rank[h] ? ord(st.rank[h]) : ''; el.querySelector('.rbar i').style.height = Math.round(100 * v / st.max) + '%'; } }
+function raceWin(st, hs) { const w = st.win, box = $('#rcWin'); if (!box || box.dataset.on) return; box.dataset.on = 1; cerConf(HOUSES[w[0]].c); $('#cer').style.setProperty('--hc', HOUSES[w[0]].c);
+  box.innerHTML = `<div class="cfaces">${S.st.players.filter(p => w.includes(p.h)).map(p => `<div class="cface" style="--hc:${HOUSES[p.h].c}">${img(p.id)}<b>${esc(p.p)}</b></div>`).join('')}</div>`; if (navigator.vibrate) navigator.vibrate([80, 60, 80, 60, 300]); }
+const medals = L => { const ss = [...new Set(L.map(x => x.s))]; return L.map(x => `${['👑', '🥈', '🥉'][ss.indexOf(x.s)] || ''} ${esc(P(x.id).p)} (${+x.s})`).join(' · '); };
+const CARDS = {
+  prix(k, fc) { const ids = k.ids || [], many = ids.length > 1, art = k.k === 'peintre' && k.img, who = ids[0];
+    if (art) return { stage: true, conf: true, hc: '#3a2440', h: `<div id="cerCour"></div><div class="ctop"><p class="mut">Prix spécial</p><h1>${esc(k.icon)} ${esc(k.title)}</h1><p>${esc(k.sub)}</p></div><div class="cbot"><div class="cfaces">${fc(who)}</div><p class="val2">${esc(k.val || '')}</p><p class="val">+${+k.pts} points</p></div>`, run: step => cerMir(step, k.k, who) };
+    return { conf: true, h: `<p class="mut">Prix spécial</p><div class="em">${esc(k.icon)}</div><h1>${esc(k.title)}</h1><p>${esc(k.sub)}</p><div class="cfaces">${ids.map(id => fc(id, !many)).join('')}</div>${k.val ? `<p class="val2">${esc(k.val)}</p>` : ''}<p class="val">+${+k.pts} points${many ? ' chacun' : ''}</p>` }; },
+  palmares(k) { const it = k.items || [];
+    return { h: `<p class="mut">Le palmarès express</p><h1>Les exploits du week‑end</h1><div class="cpalm">${it.map((x, i) => `<div class="cprow" style="animation-delay:${(0.6 + i * 0.9).toFixed(2)}s"><span class="cpi">${esc(x.icon)}</span><div class="cpt"><b>${esc(x.title)}</b><i>${esc(x.val)}</i></div><div class="cpf">${(x.ids || []).map(id => `<span style="--hc:${(HOUSES[P(id).h] || VILLAGE).c}">${img(id)}</span>`).join('')}<b>${names(x.ids || [])}</b></div>${+x.pts ? `<span class="cpp">+${+x.pts}</span>` : '<span class="cpp"></span>'}</div>`).join('')}</div>` }; },
+  cache(k, fc) { return { stage: true, hc: '#203a2a', h: `<div id="cerCour"></div><div class="ctop"><p class="mut">Dernière minute</p><h1>${esc(k.icon)} ${esc(k.title)}</h1><p>${esc(k.sub)}</p></div><div class="cbot"><p class="val2">${esc(k.val || '')}</p><div class="cfaces sm">${(k.ids || []).map(id => fc(id)).join('')}</div><p class="val">+${+k.pts} points chacun</p></div>`,
+    run: step => cerMir(step, k.k, null, CACHE_CRIS) }; },
+  race(k) { const hs = k.houses || [], pl = racePlan(hs);
+    return { stage: true, h: `<div id="cerCour"></div><div class="ctop"><p class="mut">La course des corporations</p><h1 id="rcT">À vos marques…</h1></div><div class="cbot">${raceChips(hs)}<div id="rcWin"></div></div>`,
+      run: async step => { const ok = await cerStage(step); if (CER.step !== step) return; if (ok && cour.race) { CER.race = true; cour.race({ on: true, get: () => raceAt(pl, cerEl()) }); }
+        let last = ''; cerLoop(step, e => { const st = raceAt(pl, e); raceHud(st); let t;
+          if (e < pl.t0) t = e < pl.t0 - 3.2 ? 'À vos marques…' : `Prêts ? ${Math.max(1, Math.ceil(pl.t0 - e))}`;
+          else if (st.ph === 'done') { t = st.win.length > 1 ? `${st.win.map(hName).join(' et ')} l'emportent, ex æquo !` : `${hName(st.win[0])} remporte la course !`; raceWin(st, hs); }
+          else if (st.ph === 'pause' && st.seg) t = `${ord(st.seg.who[0].rank)} place : ${st.seg.who.map(x => hName(x.h)).join(' et ')}`;
+          else t = st.left >= 4 ? 'Qui s\'arrêtera la première ?' : st.left === 3 ? 'Plus que trois en course…' : st.left === 2 ? 'Plus que deux. Jusqu\'au bout !' : 'Jusqu\'où ira‑t‑elle ?';
+          if (t !== last) { last = t; const el = $('#rcT'); if (el) { el.textContent = t; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); } } }); } }; },
+  podium3(k, fc) { const L = k.list || [], by = r => L.find(x => x.rank === r), eq = x => L.filter(y => y.s === x.s).length > 1;
+    return { h: `<p class="mut">La vie pro de David est enterrée. Reste à désigner…</p><h1>L'héritier du château</h1><div class="cpod">${[2, 1, 3].map(r => { const x = by(r); return x ? `<div class="cpd r${r}" data-r="${r}" style="--hc:${HOUSES[P(x.id).h].c}">${fc(x.id, r === 1)}<p class="val">${+x.s}</p>${eq(x) ? '<p class="mut">ex æquo</p>' : ''}<div class="cps">${r === 1 ? '👑' : r === 2 ? '🥈' : '🥉'}</div></div>` : ''; }).join('')}</div>`,
+      run: step => cerLoop(step, e => { for (const [r, t] of [[3, 1.2], [2, 4.4], [1, 8]]) { const el = $(`#cer .cpd.r${r}`); if (el && e >= t && !el.classList.contains('on')) { el.classList.add('on'); if (navigator.vibrate) navigator.vibrate(r === 1 ? [80, 60, 300] : 60); if (r === 1 && by(1)) cerConf(HOUSES[P(by(1).id).h].c); } } }) }; },
+  twist(k, fc) { const A = k.before || [], B = k.after || [], T1 = 4.2, T2 = 14, T3 = 16.5, T4 = 23, max = Math.max(1, ...B.map(x => +x.tot)), win = B.filter(x => x.rank === 1).map(x => x.h), a0 = A.filter(x => x.rank === 1).map(x => x.h), newWin = win.join() !== a0.join();
+    const get = e => { const u = Math.max(0, Math.min(1, (e - T3) / (T4 - T3))), q = u * u * (3 - 2 * u), end = e >= T4, v = [null, null, null, null], stop = [false, false, false, false], rank = [null, null, null, null];
+      for (const b of B) { const a = A.find(x => x.h === b.h) || b; v[b.h] = Math.round(a.tot + (b.tot - a.tot) * q); stop[b.h] = end && b.rank !== 1; rank[b.h] = end ? b.rank : e < T3 ? a.rank : null; }
+      return { v, stop: e < T3 ? A.map ? [0, 1, 2, 3].map(h => { const a = A.find(x => x.h === h); return !!a && a.rank !== 1; }) : stop : stop, rank, max, done: end || e < T3, win: end ? win : a0 }; };
+    return { stage: true, hc: '#203a2a', h: `<div id="cerCour"></div><div class="olt"><b>One last thing…</b></div><div class="ctop"><p class="mut">Le retournement</p><h1 id="rcT">${esc(k.icon)} ${esc(k.title)}</h1><p id="twS">${esc(k.sub)}</p></div><div class="cbot"><div id="twA"><p class="val2">${esc(k.val || '')}</p><div class="cfaces sm">${(k.ids || []).map(id => fc(id)).join('')}</div><p class="val">+${+k.pts} points chacun</p></div><div id="twB" hidden>${raceChips(B)}<p class="val2" id="twP"></p><div id="rcWin"></div></div></div>`,
+      run: async step => { const ok = await cerStage(step); if (CER.step !== step) return; let ph = 0; cerImg(k.k);
+        cerLoop(step, e => {
+          if (ph < 1 && e >= T1) { ph = 1; const o = $('#cer .olt'); if (o) o.classList.add('off'); cerMir(step, k.k, null, CACHE_CRIS); }
+          if (ph < 2 && e >= T2) { ph = 2; if (CER.mir) { CER.mir = false; if (cour && cour.miracle) cour.miracle({ on: false }); } $('#twA').hidden = true; $('#twB').hidden = false; $('#rcT').textContent = 'Et ça change tout ?'; $('#twS').textContent = 'Les corporations reprennent leur course…';
+            if (ok && cour && cour.race) { CER.race = true; cour.race({ on: true, get: () => get(cerEl()) }); } }
+          if (ph >= 2) { const st = get(e); st.left = 0; raceHud({ ...st, done: e >= T4, stop: e >= T4 ? st.stop : [false, false, false, false] }); }
+          if (ph < 3 && e >= T4) { ph = 3; $('#rcT').textContent = newWin ? `${win.map(hName).join(' et ')} ${win.length > 1 ? 'passent' : 'passe'} en tête !` : 'Le classement est bouleversé !';
+            $('#twS').textContent = B.slice().sort((x, y) => x.rank - y.rank).map(x => `${ord(x.rank)} ${HOUSES[x.h].n}`).join(' · '); if (newWin) raceWin({ win }, B); else cerConf('#e7c36a'); }
+          if (ph < 4 && e >= T4 + 3.5 && k.podium) { ph = 4; const el = $('#twP'); if (el) { el.innerHTML = 'Et chez les joueurs : ' + medals(k.podium); el.classList.add('pop'); } }
+        }); } }; },
+  montage(k) { return { stage: true, h: `<div class="cwall" id="cwall"></div><div class="cbot cwt"><h1>Le week‑end en ${+k.n} photos</h1><p><button class="btn sm" data-act="cerwall">Garder le montage</button></p></div>`, run: step => cerWall(step) }; },
+};
+const CACHE_CRIS = ['Trouvé !', 'Il était là !', 'Sous le lit ?', 'Dans l\'armoire !', 'Bien caché !', 'On a cherché partout !', 'Coucou !', 'Derrière le rideau !'];
+// Le montage : toutes les photos de la galerie en mosaïque ; elles tombent une à une, puis l'une d'elles grossit à tour de rôle.
+async function cerWall(step) {
+  let L = []; try { const r = await call('cer_wall', {}, 60000); L = ((r && r.list) || []).filter(x => okImg(x.t)); } catch (e) { /* pas de réseau : le titre reste */ }
+  const box = $('#cwall'); if (CER.step !== step || !box || !L.length) return; CER.wall = L;
+  const W = box.clientWidth || innerWidth, H = box.clientHeight || innerHeight, n = L.length; let cols = 1, best = 9;
+  for (let c = 2; c <= 16; c++) { const rws = Math.ceil(n / c), d = Math.abs(Math.log((W / c) / (H / rws) / 1.12)); if (d < best) { best = d; cols = c; } }
+  const rows = Math.ceil(n / cols), tot = cols * rows, order = Array.from({ length: tot }, (_, i) => i).sort((a, b) => ((a * 7919) % 97) - ((b * 7919) % 97)); CER.grid = { cols, rows };
+  box.style.gridTemplateColumns = `repeat(${cols}, 1fr)`; box.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+  box.innerHTML = Array.from({ length: tot }, (_, i) => `<i style="background-image:url(${L[i % n].t});animation-delay:${(order.indexOf(i) * 0.05).toFixed(2)}s;transform-origin:${cols > 1 ? Math.round(100 * (i % cols) / (cols - 1)) : 50}% ${rows > 1 ? Math.round(100 * Math.floor(i / cols) / (rows - 1)) : 50}%"></i>`).join('');
+  let k = 0, at = tot * 0.05 + 1.2; cerLoop(step, () => { const e = (Date.now() - CER.t0) / 1000; if (e < at) return; at = e + 2; const t = box.children; for (const x of box.querySelectorAll('.zoom')) x.classList.remove('zoom'); const el = t[(k++ * 37 + 11) % t.length]; if (el) el.classList.add('zoom'); });
+}
+ACT.cerwall = async () => {
+  const L = CER.wall, G = CER.grid; if (!L || !G) return toast('Le montage n\'est pas encore chargé');
+  try { const W = 2400, tw = W / G.cols, th = tw / 1.12, top = 250, H = Math.round(top + th * G.rows), cv = document.createElement('canvas'), g = cv.getContext('2d'); cv.width = W; cv.height = H; g.fillStyle = '#0b0716'; g.fillRect(0, 0, W, H);
+    const ims = await Promise.all(L.map(x => loadImg(x.t).catch(() => null)));
+    for (let i = 0; i < G.cols * G.rows; i++) { const im = ims[i % L.length]; if (!im) continue; const x = (i % G.cols) * tw, y = top + Math.floor(i / G.cols) * th, sc = Math.max(tw / im.width, th / im.height), sw = tw / sc, sh = th / sc; g.drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, x + 3, y + 3, tw - 6, th - 6); }
+    g.textAlign = 'center'; g.fillStyle = '#e7c36a'; g.font = '800 130px Fraunces, Georgia, serif'; g.fillText('EVP', W / 2, 135); g.fillStyle = '#f3ecdc'; g.font = '600 46px Fraunces, Georgia, serif'; g.fillText('Château de Tharoiseau · 11 au 13 décembre 2026', W / 2, 205);
+    const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', .9)), f = new File([blob], 'EVP-montage.jpg', { type: 'image/jpeg' });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) return void await navigator.share({ files: [f] }).catch(() => {});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  } catch (e) { toast('Impossible d\'enregistrer le montage sur ce téléphone'); }
+};
+
 // L'affiche du week-end, dernière carte de la cérémonie : la vraie cour 3D (pantins, selfies, objets, montures, village), en fête, sous le titre.
 // « Garder l'affiche » en fait une image : le ciel de la cour, la cour telle qu'elle est à l'instant, le titre par-dessus.
-const cerCourOut = () => { if (courCanvas && courCanvas.closest('#cer')) { courCanvas.remove(); if (cour && CER.disco && !DISCO.on) cour.setDisco(false); CER.disco = false; setTimeout(() => mountCour().catch(() => {}), 0); } };
+const cerCourOut = () => { if (CER.raf) cancelAnimationFrame(CER.raf); CER.raf = 0; if (CER.race) { CER.race = false; if (cour && cour.race) cour.race({ on: false }); } if (CER.mir) { CER.mir = false; mirPaint(); }
+  if (courCanvas && courCanvas.closest('#cer')) { courCanvas.remove(); if (cour && CER.disco && !DISCO.on) cour.setDisco(false); CER.disco = false; setTimeout(() => mountCour().catch(() => {}), 0); } };
 async function cerPoster() {
   S.want3d = true; await mountCour().catch(() => {});
   const slot = $('#cerCour'); if (!slot) return;

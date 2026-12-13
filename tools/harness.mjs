@@ -34,7 +34,7 @@ function rpcFor(db, { admin }) {
     players: P,
     photos: [{ id: uid(900), creator: P[1].id, orion: false, members: [{ id: P[1].id, c: true }, { id: me.id, c: null }, { id: P[2].id, c: null }] }],
     duels: [...(db.duels || []), { id: uid(800), creator: P[2].id, status: 'invite', winner: null, topic: '🎯 Fléchettes : en 301', stake: 10, pot: 30, members: [{ id: P[2].id, a: true, v: null }, { id: me.id, a: null, v: null }] }],
-    frozen: false, cer: null, ann: db.ann || null, freeze_at: iso(3 * 86400000), bt: { id: 1, name: 'Essai' }, hb: [0, 2, 0, -1],
+    frozen: false, cer: db.cer || null, ann: db.ann || null, freeze_at: iso(3 * 86400000), bt: { id: 1, name: 'Essai' }, hb: [0, 2, 0, -1],
     badges: db.badges || [], trib: db.trib || [], wait: db.wait || null, village: db.village || [], rumor: db.rumor ? { id: 1, t: 'a déjà dormi dans une baignoire.', opts: [P[1].id, P[2].id, P[3].id, P[4].id], ends: iso(600000), st: db.rumor.st || 'open', n: 3, counts: { [P[2].id]: 2, other: 1 }, mine: db.rumor.mine || null, role: null, who: db.rumor.st === 'found' ? P[2].id : null, right: db.rumor.st === 'found' ? true : null, ok: 3, tot: 5 } : null,
     bets: [{ id: 1, t: 'Qui gagne aux fléchettes ?', o: ['Les Rouges', 'Les Bleus'], s: 3, st: 'open', w: null, share: null, n: 2, by: null, mine: null }], feed,
   });
@@ -49,7 +49,8 @@ function rpcFor(db, { admin }) {
     group_list: () => ({ list: [{ p: 'Ronce', role: 'plebe', pris: false }, { p: 'Ortie', role: 'plebe', pris: false }, { p: 'Chardon', role: 'plebe', pris: true }] }), group_claim: a => { db.inv = { p: a.p_prenom }; return { code: 'abcdef0123' }; },
     rumor_draw: a => { (db.draw = db.draw || []).push(a); return { ok: true }; },
     my_room: () => ({ ok: true, room: db.room || null }),
-    table_now: () => ({ ok: true, t: { i: 1, when: 'en cours, essai', note: 'Le planning glisse un peu.' } }),   // la régie a déplacé le service en cours
+    usage: () => ({ ok: true }), cer_img: () => ({ ok: true, img: db.cerImg || null }), cer_wall: () => ({ ok: true, list: db.wall || [] }),
+    table_now: () => ({ ok: true, t: { i: 1, when: 'en cours, essai', note: 'Le planning glisse un peu.' }, ht: db.ht !== false }),   // la régie a déplacé le service en cours
     points_log: () => ({ ok: true, rows: [{ k: 'defi_gain', d: 48, at: iso(), t: '✨ Autre : Perudo', n: null }, { k: 'defi_mise', d: -5, at: iso(), t: '✨ Autre : Perudo', n: null }, { k: 'photo', d: 16, at: iso(), t: null, n: 8 }, { k: 'depart', d: 30, at: new Date(Date.now() - 864e5).toISOString(), t: null, n: null }] }),
     // les défis déclarés par un seul joueur (v89) : le faux château les garde dans db.duels
     duel_declare: b => { const id = uid(900 + (db.duels || []).length), ids = [...new Set([...(b.p_members || []), me.id])], n = ids.length; db.duels = db.duels || []; db.duels.unshift({ id, creator: me.id, status: 'playing', winner: null, winners: null, by: null, cby: null, topic: b.p_topic, stake: n >= 5 ? 5 : 10, pot: n * (n >= 5 ? 8 : 15), at: new Date().toISOString(), members: ids.map(i => ({ id: i, a: true, v: null })) }); return { ok: true, id, stake: n >= 5 ? 5 : 10 }; },
@@ -105,7 +106,7 @@ export async function attach(page, db, opt, errs) {
 // ----------------------------------------------------------------- le site, servi depuis le dépôt
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 // Les essais ont besoin de voir l'intérieur du jeu (la cour 3D, l'état). On l'ajoute ici, à la volée : rien de tel dans le fichier mis en ligne.
-const HOOK = '\n;window.__evp = { S, BT, refresh, mirSync: typeof mirSync === "function" ? mirSync : null, raptSync: typeof raptSync === "function" ? raptSync : null, annShow: typeof annShow === "function" ? annShow : null, get cour() { return cour; } };\n';
+const HOOK = '\n;window.__evp = { S, BT, refresh, mirSync: typeof mirSync === "function" ? mirSync : null, raptSync: typeof raptSync === "function" ? raptSync : null, annShow: typeof annShow === "function" ? annShow : null, CER: typeof CER === "object" ? CER : null, cerPaint: typeof cerPaint === "function" ? cerPaint : null, get cour() { return cour; } };\n';
 // « steady » : la bibliothèque 3D tire ses propres nombres au hasard (un identifiant par objet créé). On lui donne un tirage à part,
 // sinon le hasard du jeu dépendrait du nombre d'objets créés et deux versions ne seraient plus comparables image par image.
 export async function serve(root, { steady = false } = {}) {
