@@ -906,6 +906,50 @@ export function createCour(canvas, houses, onPick, onEgg) {
     if (done && win.length && VG.n && !VG.still && t > RACE.say) { RACE.say = t + 3.5 + rs() * 3; const nm = houses[win[RACE.nb % win.length]].n; vgSay(['Vive les ' + nm + ' !', 'Gloire aux ' + nm + ' !', 'Hourra !', 'Quelle course !', nm + ' ! ' + nm + ' !', 'Une augmentation !', 'On s\'incline !']); }
   }
 
+  // ----- le palmarès (cérémonie) : l'œil se pose sur le vainqueur d'un trophée, un faisceau de lumière tombe sur lui, l'emblème du trophée tourne au-dessus
+  // de sa tête et il joue son trophée (le ménestrel danse, le songeur montre les étoiles, le lanceur mouline, la cible esquive, le bagnard traîne les pieds…).
+  const SP = { on: false, k: 0, set: null, kind: '', cx: 0, cz: 3, top: 3, beam: null, ico: null, icv: null, key: '' };
+  function spotInit() {
+    SP.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 2.6, 16, 28, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff1c4, map: gtex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
+    SP.beam.renderOrder = 6; scene.add(SP.beam);
+    SP.icv = document.createElement('canvas'); SP.icv.width = SP.icv.height = 256; const t = new THREE.CanvasTexture(SP.icv); t.colorSpace = THREE.SRGBColorSpace;
+    SP.ico = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, opacity: 0, depthWrite: false, depthTest: false, fog: false })); SP.ico.renderOrder = 9; scene.add(SP.ico);
+  }
+  function spotSet(o) {
+    const on = !!(o && o.ids && o.ids.length); if (!on && !SP.beam) return; if (!SP.beam) spotInit(); wake(240);
+    SP.on = on; if (!on) return; SP.set = new Set(o.ids); SP.kind = o.kind || '';
+    const key = (o.icon || '') + '|' + o.ids.join(); if (key !== SP.key) { SP.key = key; const x = SP.icv.getContext('2d'); x.clearRect(0, 0, 256, 256);
+      const g = x.createRadialGradient(128, 128, 10, 128, 128, 126); g.addColorStop(0, 'rgba(255,236,170,.95)'); g.addColorStop(0.62, 'rgba(231,195,106,.55)'); g.addColorStop(1, 'rgba(231,195,106,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+      x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '150px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; x.fillText(o.icon || '🏆', 128, 136); SP.ico.material.map.needsUpdate = true; }
+  }
+  function spotFrame(t, dt) {
+    if (!SP.beam) return; SP.k = Math.max(0, Math.min(1, SP.k + (SP.on ? dt : -dt) / 0.9)); const e = SP.k * SP.k * (3 - 2 * SP.k);
+    SP.beam.visible = SP.ico.visible = e > 0.01; if (!SP.beam.visible) return; wake(4);
+    if (SP.on) { let n = 0, x = 0, z = 0, top = 0; for (const u of puppets.values()) if (SP.set.has(u.pid) && !u.gone) { n++; x += u.root.position.x; z += u.root.position.z; top = Math.max(top, u.hNow + (u.mount ? RIDE : 0)); }
+      if (n) { x /= n; z /= n; } else { x = 0; z = 12.5; top = 1; }   // un villageois : le faisceau tombe sur le village
+      const f = Math.min(1, dt * 3); SP.cx += (x - SP.cx) * f; SP.cz += (z - SP.cz) * f; SP.top += (top - SP.top) * f; }
+    SP.beam.position.set(SP.cx, 8, SP.cz); SP.beam.material.opacity = 0.32 * e * (0.85 + 0.15 * Math.sin(t * 4));
+    SP.ico.position.set(SP.cx, SP.top + 6.2 + Math.sin(t * 2.2) * 0.3, SP.cz); const sc = 3.2 * e * (1 + 0.08 * Math.sin(t * 5)); SP.ico.scale.set(sc, sc, 1); SP.ico.material.opacity = e; SP.ico.material.rotation = Math.sin(t * 1.6) * 0.18;
+  }
+  function spotPose(u, t, face) {   // le vainqueur joue son trophée
+    const ph = u.phase, lel = u.la.userData.el, rel = u.ra.userData.el, w = SP.k * SP.k * (3 - 2 * SP.k), k = SP.kind; u.bowed = true; u.hc.emissive.setRGB(0, 0, 0);
+    u.fig.position.x = u.fig.position.z = 0; u.fig.rotation.x = 0; u.fig.rotation.z = 0; u.fig.rotation.y = face; u.head.rotation.x = 0; u.head.rotation.y = 0; u.head.rotation.z = 0; lel.rotation.x = rel.rotation.x = -0.32; u.la.rotation.x = u.ra.rotation.x = 0; u.ll.rotation.x = u.rl.rotation.x = 0;
+    let y = 0;
+    if (k === 'dj') { const b = t * 7 + ph, s1 = Math.sin(b); y = Math.abs(s1) * 0.35; u.fig.rotation.y = face + s1 * 0.5; u.la.rotation.z = -1.6 - s1 * 1; u.ra.rotation.z = 1.6 - s1 * 1; u.ll.rotation.x = s1 * 0.6; u.rl.rotation.x = -s1 * 0.6; u.head.rotation.z = s1 * 0.25; }
+    else if (k === 'songeur') { u.head.rotation.x = -0.65; u.ra.rotation.z = 2.75; u.ra.rotation.x = -0.25; rel.rotation.x = 0; u.la.rotation.z = -0.3; u.fig.rotation.y = face + Math.sin(t * 0.7 + ph) * 0.35; u.head.rotation.y = Math.sin(t * 0.9) * 0.3; }
+    else if (k === 'lanceur') { const a2 = t * 9 + ph; u.ra.rotation.x = -(a2 % 6.283); u.ra.rotation.z = 0.3; rel.rotation.x = -0.1; u.la.rotation.z = -0.6; u.la.rotation.x = -0.4; lel.rotation.x = -1.4; u.fig.rotation.y = face - 0.5; u.ll.rotation.x = -0.35; u.rl.rotation.x = 0.3; }
+    else if (k === 'cible') { const c2 = (t * 1.4 + ph) % 1, hit = c2 < 0.2 ? 1 - c2 / 0.2 : 0; u.la.rotation.x = u.ra.rotation.x = -1.9; lel.rotation.x = rel.rotation.x = -1.7; u.la.rotation.z = -0.35; u.ra.rotation.z = 0.35; u.head.rotation.x = -0.6 * hit; u.fig.rotation.x = -0.25 * hit; u.fig.rotation.z = Math.sin(t * 20) * 0.05 * hit; y = Math.abs(Math.sin(t * 3)) * 0.05; }
+    else if (k === 'bagnard') { u.head.rotation.x = 0.55; u.la.rotation.x = u.ra.rotation.x = 0.7; u.la.rotation.z = 0.25; u.ra.rotation.z = -0.25; u.fig.rotation.y = face + Math.sin(t * 0.8 + ph) * 0.25; u.ll.rotation.x = Math.sin(t * 2.4) * 0.25; u.rl.rotation.x = -Math.sin(t * 2.4) * 0.25; u.head.rotation.z = Math.sin(t * 1.2) * 0.15; }
+    else if (k === 'rageux') { const s1 = Math.sin(t * 16 + ph); u.la.rotation.z = -2.35 + s1 * 0.25; u.ra.rotation.z = 2.35 - s1 * 0.25; lel.rotation.x = rel.rotation.x = -1.1; u.ll.rotation.x = Math.max(0, Math.sin(t * 6)) * 0.7; y = Math.max(0, Math.sin(t * 6)) * 0.12; u.head.rotation.z = Math.sin(t * 5) * 0.25; }
+    else if (k === 'cerveau') { u.ra.rotation.x = -1.65; u.ra.rotation.z = 0.25; rel.rotation.x = -2.05; u.la.rotation.x = -0.9; lel.rotation.x = -1.2; u.la.rotation.z = -0.1; u.head.rotation.z = 0.22 + Math.sin(t * 1.1) * 0.06; u.head.rotation.x = -0.1; u.fig.rotation.y = face + 0.25; }
+    else if (k === 'fouineur') { u.ra.rotation.z = 0.5; u.ra.rotation.x = -2.0; rel.rotation.x = -1.75; u.la.rotation.z = -1.3; u.la.rotation.x = -0.5; u.fig.rotation.y = face + Math.sin(t * 1.3 + ph) * 1.2; u.head.rotation.x = 0.12; }
+    else if (k === 'filou') { const s1 = Math.sin(t * 3 + ph); y = -0.12; u.fig.rotation.x = 0.35; u.fig.position.x = s1 * 0.4; u.la.rotation.z = -1.1; u.ra.rotation.z = 1.1; u.la.rotation.x = u.ra.rotation.x = -0.9; lel.rotation.x = rel.rotation.x = -1.3; u.ll.rotation.x = s1 * 0.4; u.rl.rotation.x = -s1 * 0.4; u.head.rotation.y = Math.sin(t * 2.2) * 0.6; }
+    else if (k === 'percee') { const c2 = (t * 0.9 + ph) % 1, hop = Math.sin(Math.PI * c2); y = hop * 1.6; u.la.rotation.z = -2.8; u.ra.rotation.z = 2.8; u.ll.rotation.x = -0.4 * hop; u.rl.rotation.x = -0.4 * hop; u.fig.rotation.y = face + c2 * 6.283 * (hop > 0.2 ? 1 : 0); }
+    else if (k === 'degringolade') { const c2 = (t * 0.45 + ph) % 1, f = c2 < 0.35 ? Math.pow(c2 / 0.35, 2) : c2 < 0.85 ? 1 : 1 - (c2 - 0.85) / 0.15; u.fig.rotation.x = -1.45 * f; y = 0.25 * f; u.la.rotation.z = -1.4 - Math.sin(t * 14) * 0.6 * f; u.ra.rotation.z = 1.4 + Math.sin(t * 14) * 0.6 * f; u.ll.rotation.x = -0.9 * f; u.rl.rotation.x = -0.5 * f; }
+    else { const a2 = t * 6 + ph; y = Math.abs(Math.sin(a2)) * 0.4; u.la.rotation.z = -2.4; u.ra.rotation.z = 2.4; }
+    u.fig.position.y = u.hNow + y * w + (u.mount ? RIDE : 0) * 0;
+  }
+
   // ----- le village : la plèbe, en foule au bas de la cour, de dos, tournée vers le château. De vrais membres, une torche ou une fourche, un prénom chacun.
   // Quatre passes de dessin quel que soit leur nombre : les corps (une seule pièce, dont les sommets sont replacés à chaque image d'après un petit squelette
   // par villageois), les flammes, les halos des torches, les prénoms (un atlas). La place, la tenue et l'outil dépendent du rang d'inscription.
@@ -1116,7 +1160,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
     const label = makeLabel(p.p); label.userData.soft = true; label.scale.set(2.2, 0.825, 1); label.position.y = 2.86; fig.add(label);
     const hit = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.6, 1.3), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = 1.3; hit.userData.id = p.id; fig.add(hit);
     scene.add(root);
-    const u = { root, ped, fig, la, ra, ll, rl, head, hc, hcol: new THREE.Color(houses[p.h].c), faceMat, roles: [null, null, null, null], ring, label, hit, h: p.h, hNow: 0.4, hTo: 0.4, x: 0, z: 0, pil: -1, phase: Math.random() * 6, style: puppets.size % 4, img: null, txt: '', rank: 99 };
+    const u = { pid: p.id, root, ped, fig, la, ra, ll, rl, head, hc, hcol: new THREE.Color(houses[p.h].c), faceMat, roles: [null, null, null, null], ring, label, hit, h: p.h, hNow: 0.4, hTo: 0.4, x: 0, z: 0, pil: -1, phase: Math.random() * 6, style: puppets.size % 4, img: null, txt: '', rank: 99 };
     seat(u);
     return u;
   }
@@ -1400,8 +1444,9 @@ export function createCour(canvas, houses, onPick, onEgg) {
     const mk = MIR.k * MIR.k * (3 - 2 * MIR.k), rk = RACE.k * RACE.k * (3 - 2 * RACE.k), wz = RACE.wk * RACE.wk * (3 - 2 * RACE.wk), oty = orbit.ty + Math.max(1.8 * mk, (3.1 - 0.5 * wz) * rk);   // pendant le miracle ou la course, l'œil recule et se lève : l'image géante, ou les colonnes, tiennent dans le cadre
     const r = orbit.r * (orbit.rMin || 1) * (1 + 0.13 * (orbit.arr || 0)) * (1 + Math.max(0.24 * mk, (0.2 - 0.08 * wz) * rk)), phi = orbit.phi, th = orbit.theta * (1 - 0.8 * orbit.dK), ks = orbit.skyK * orbit.skyK * (3 - 2 * orbit.skyK);
     cam.position.set(orbit.tx + r * Math.sin(phi) * Math.sin(th), Math.max(0.6, oty + r * Math.cos(phi)), r * Math.sin(phi) * Math.cos(th));
+    { const sk2 = SP.k * SP.k * (3 - 2 * SP.k); if (sk2 > 0.001) { const tx = SP.cx, tz = SP.cz, ty2 = SP.top + 1.6, P0 = cam.position; P0.x += (tx * 0.9 + Math.sin(orbit.theta) * 3 - P0.x) * sk2 * 0.62; P0.y += (ty2 + 5.2 - P0.y) * sk2 * 0.62; P0.z += (tz + 15 - P0.z) * sk2 * 0.62; SP.look = [orbit.tx + (tx - orbit.tx) * sk2, oty + (ty2 - oty) * sk2, -2 + (tz + 2) * sk2]; } else SP.look = null; }
     if (RACE.shake > 0.01) { cam.position.x += Math.sin(t * 71) * 0.16 * RACE.shake; cam.position.y += Math.cos(t * 83) * 0.12 * RACE.shake; }
-    cam.lookAt(orbit.tx, oty, -2);
+    if (SP.look) cam.lookAt(SP.look[0], SP.look[1], SP.look[2]); else cam.lookAt(orbit.tx, oty, -2);
     if (ks > 0.001) {   // le regard quitte la cour pour le ciel : on fond la position, l'orientation et le champ
       const e = Math.min(1, dt * (ptrs.size ? 22 : 9)); sk.az += (sk.azT - sk.az) * e; sk.el += (sk.elT - sk.el) * e; sk.fov += (sk.fovT - sk.fov) * Math.min(1, dt * 9);
       pO.copy(cam.position); qO.copy(cam.quaternion); cam.position.copy(SKYP); const ce = Math.cos(sk.el);
@@ -1433,8 +1478,10 @@ export function createCour(canvas, houses, onPick, onEgg) {
       u.root.position.z += (u.z - u.root.position.z) * Math.min(1, dt * 3);
       u.ped.scale.y = u.hNow; u.ped.position.y = u.hNow / 2;
       const a = t * (u.rank <= 3 ? 5.5 : 2.4) + u.phase, top = u.rank <= 3, face = Math.atan2(cam.position.x - u.root.position.x, cam.position.z - u.root.position.z);
-      if (u.bowed && !(RACE.wk > 0.02 && RACE.win)) { u.bowed = false; u.fig.rotation.x = 0; u.fig.position.x = u.fig.position.z = 0; u.head.rotation.x = 0; u.la.userData.el.rotation.x = u.ra.userData.el.rotation.x = -0.32; }
-      if (u.pil < 0 && RACE.wk > 0.02 && RACE.win && !u.gone) {
+      const spotMe = SP.k > 0.02 && SP.set && SP.set.has(u.pid) && u.pil < 0 && !u.gone;
+      if (u.bowed && !(RACE.wk > 0.02 && RACE.win) && !spotMe) { u.bowed = false; u.fig.rotation.x = 0; u.fig.position.x = u.fig.position.z = 0; u.head.rotation.x = 0; u.la.userData.el.rotation.x = u.ra.userData.el.rotation.x = -0.32; }
+      if (spotMe) spotPose(u, t, face);
+      else if (u.pil < 0 && RACE.wk > 0.02 && RACE.win && !u.gone) {
         // la course est finie. Les vainqueurs sautent bras au ciel ; tous les autres se tournent vers eux et font la révérence, par vagues qui partent des vainqueurs
         const w = RACE.wk * RACE.wk * (3 - 2 * RACE.wk), ph = u.phase, lel = u.la.userData.el, rel = u.ra.userData.el; u.bowed = true; u.hc.emissive.setRGB(0, 0, 0);
         if (RACE.win.includes(u.h)) {
@@ -1508,6 +1555,7 @@ export function createCour(canvas, houses, onPick, onEgg) {
     villageFrame(t);
     mirFrame(t, dt);
     raceFrame(t, dt);
+    spotFrame(t, dt);
     // carcans : ils suivent leur condamné ; une tomate part de la foule, s'écrase, la tête part en arrière
     for (const sk of stocks) {
       const u = sk.u; if (!sk.g.visible || !u) continue;
@@ -1574,7 +1622,8 @@ export function createCour(canvas, houses, onPick, onEgg) {
     secretAt(k) { const r = canvas.getBoundingClientRect(); starW(k === 'polaire' ? POL : NEB).project(cam); return { x: r.left + (v3.x + 1) / 2 * r.width, y: r.top + (1 - v3.y) / 2 * r.height, front: v3.z < 1, lit: !!found[k] }; },
     village(list) { villageSet(list); },
     miracle(o) { mirSet(o); },
-    race(o) { raceSet(o); },   // { on, get } : la course des corporations de la cérémonie
+    race(o) { raceSet(o); },
+    spot(o) { spotSet(o); },   // { ids, kind, icon } : le vainqueur d'un trophée sous le faisceau ; null pour éteindre   // { on, get } : la course des corporations de la cérémonie
     rapt(o) { raptSet(o); },   // { on, nick } : un joueur est introuvable, la cour s'affole et le village crie son nom   // { on, img, culprit, onTap } : l'image géante, le village à genoux, le béret du coupable
     cheer() { return vgCheer(true); },   // renvoie le cran atteint (0 s'il n'y a personne), pour que le bouton vibre plus fort   // la foule acclame : au pilori, à la tomate, ou à la demande
     tomato(id) { const u = puppets.get(id); for (const sk of stocks) if (sk.u === u && sk.g.visible) { sk.q = Math.min(8, sk.q + 1); sk.tm++; wake(120); if (performance.now() / 1000 - VG.cheer > 6) vgCheer(false); return true; } return false; },

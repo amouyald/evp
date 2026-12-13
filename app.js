@@ -6,7 +6,7 @@
 // ---------------------------------------------------------------------------
 const SB = 'https://naaskpgaeomvsdhyojch.supabase.co';
 const KEY = 'sb_publishable_XSWkGRPhxqtXuanimcNf5Q_peLNeNFc';
-const V = '106';
+const V = '107';
 
 const HOUSES = [   // les quatre corporations : une par étape de la vie pro de David ; l'emblème est un dessin (plus d'émoji)
   { n: 'Salmons', e: '<svg class="emb" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 23c6-9 19-11 28-6l9-6-3 12 3 12-9-6c-9 5-22 3-28-6z" fill="#ef8f76" stroke="#2b1a0b" stroke-width="2" stroke-linejoin="round"/><circle cx="13" cy="20.5" r="1.9" fill="#2b1a0b"/><path d="M9 25c2 1.5 4 1.5 6 0" fill="none" stroke="#2b1a0b" stroke-width="1.4" stroke-linecap="round"/><path d="M19.5 27.5h5l-1.200 3h-2.600z" fill="#7a160f" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/><path d="M20.7 30.5l-1.7 9 3 3.5 3-3.5-1.700-9z" fill="#b3261c" stroke="#2b1a0b" stroke-width="1.1" stroke-linejoin="round"/></svg>', c: '#c8443a', d: 'Les consultants. Ils remontent le courant en 40 slides et facturent la descente.' },
@@ -2820,8 +2820,16 @@ const CARDS = {
   prix(k, fc) { const ids = k.ids || [], many = ids.length > 1, art = k.k === 'peintre' && k.img, who = ids[0];
     if (art) return { stage: true, conf: true, hc: '#3a2440', h: `<div id="cerCour"></div><div class="ctop"><p class="mut">Prix spécial</p><h1>${esc(k.icon)} ${esc(k.title)}</h1><p>${esc(k.sub)}</p></div><div class="cbot"><div class="cfaces">${fc(who)}</div><p class="val2">${esc(k.val || '')}</p><p class="val">+${+k.pts} points</p></div>`, run: step => cerMir(step, k.k, who) };
     return { conf: true, h: `<p class="mut">Prix spécial</p><div class="em">${esc(k.icon)}</div><h1>${esc(k.title)}</h1><p>${esc(k.sub)}</p><div class="cfaces">${ids.map(id => fc(id, !many)).join('')}</div>${k.val ? `<p class="val2">${esc(k.val)}</p>` : ''}<p class="val">+${+k.pts} points${many ? ' chacun' : ''}</p>` }; },
-  palmares(k) { const it = k.items || [];
-    return { h: `<p class="mut">Le palmarès express</p><h1>Les exploits du week‑end</h1><div class="cpalm">${it.map((x, i) => `<div class="cprow" style="animation-delay:${(0.6 + i * 0.9).toFixed(2)}s"><span class="cpi">${esc(x.icon)}</span><div class="cpt"><b>${esc(x.title)}</b><i>${esc(x.val)}</i></div><div class="cpf">${(x.ids || []).map(id => `<span style="--hc:${(HOUSES[P(id).h] || VILLAGE).c}">${img(id)}</span>`).join('')}<b>${names(x.ids || [])}</b></div>${+x.pts ? `<span class="cpp">+${+x.pts}</span>` : '<span class="cpp"></span>'}</div>`).join('')}</div>` }; },
+  palmares(k) { const it = k.items || [], D = 5.2, T0 = 2;   // un trophée toutes les 5 secondes, son vainqueur sous le faisceau dans la cour ; puis la liste complète
+    const row = x => `<div class="cprow"><span class="cpi">${esc(x.icon)}</span><div class="cpt"><b>${esc(x.title)}</b><i>${esc(x.val)}</i></div><div class="cpf">${(x.ids || []).map(id => `<span style="--hc:${(HOUSES[P(id).h] || VILLAGE).c}">${img(id)}</span>`).join('')}<b>${names(x.ids || [])}</b></div>${+x.pts ? `<span class="cpp">+${+x.pts}</span>` : '<span class="cpp"></span>'}</div>`;
+    return { stage: true, hc: '#2a2140', h: `<div id="cerCour"></div><div class="ctop"><p class="mut">Le palmarès express · 5 points par trophée</p><h1 id="paT">Les exploits du week‑end</h1><p class="pdots">${it.map((x, i) => `<i data-i="${i}"></i>`).join('')}</p></div><div class="cbot"><div id="paOne"></div><div class="cpalm" id="paAll" hidden>${it.map(row).join('')}</div></div>`,
+      run: async step => { const ok = await cerStage(step); if (CER.step !== step) return; let cur = -2;
+        cerLoop(step, e => { const i = e < T0 ? -1 : Math.floor((e - T0) / D), n = i >= it.length ? it.length : i; if (n === cur) return; cur = n;
+          document.querySelectorAll('#cer .pdots i').forEach(d => d.classList.toggle('on', +d.dataset.i <= n));
+          if (n >= 0 && n < it.length) { const x = it[n], one = $('#paOne'); if (one) { one.innerHTML = `<div class="paone"><h1>${esc(x.icon)} ${esc(x.title)}</h1><div class="cfaces">${(x.ids || []).map(id => `<div class="cface" style="--hc:${(HOUSES[P(id).h] || VILLAGE).c}">${img(id)}<b>${esc(P(id).p)}</b></div>`).join('')}</div><p class="val2">${esc(x.val)}</p>${+x.pts ? `<p class="val">+${+x.pts} points</p>` : ''}</div>`; }
+            if (ok && cour && cour.spot) cour.spot({ ids: x.ids || [], kind: x.k, icon: x.icon }); if (navigator.vibrate) navigator.vibrate(40); }
+          else if (n >= it.length) { if (ok && cour && cour.spot) cour.spot(null); const one = $('#paOne'), all = $('#paAll'); if (one) one.innerHTML = ''; if (all) all.hidden = false; const T = $('#paT'); if (T) T.textContent = 'Le palmarès complet'; }
+        }); } }; },
   cache(k, fc) { return { stage: true, hc: '#203a2a', h: `<div id="cerCour"></div><div class="ctop"><p class="mut">Dernière minute</p><h1>${esc(k.icon)} ${esc(k.title)}</h1><p>${esc(k.sub)}</p></div><div class="cbot"><p class="val2">${esc(k.val || '')}</p><div class="cfaces sm">${(k.ids || []).map(id => fc(id)).join('')}</div><p class="val">+${+k.pts} points chacun</p></div>`,
     run: step => cerMir(step, k.k, null, CACHE_CRIS) }; },
   race(k) { const hs = k.houses || [], pl = racePlan(hs);
@@ -2879,7 +2887,7 @@ ACT.cerwall = async () => {
 
 // L'affiche du week-end, dernière carte de la cérémonie : la vraie cour 3D (pantins, selfies, objets, montures, village), en fête, sous le titre.
 // « Garder l'affiche » en fait une image : le ciel de la cour, la cour telle qu'elle est à l'instant, le titre par-dessus.
-const cerCourOut = () => { if (CER.raf) cancelAnimationFrame(CER.raf); CER.raf = 0; if (CER.race) { CER.race = false; if (cour && cour.race) cour.race({ on: false }); } if (CER.mir) { CER.mir = false; mirPaint(); }
+const cerCourOut = () => { if (CER.raf) cancelAnimationFrame(CER.raf); CER.raf = 0; if (cour && cour.spot) cour.spot(null); if (CER.race) { CER.race = false; if (cour && cour.race) cour.race({ on: false }); } if (CER.mir) { CER.mir = false; mirPaint(); }
   if (courCanvas && courCanvas.closest('#cer')) { courCanvas.remove(); if (cour && CER.disco && !DISCO.on) cour.setDisco(false); CER.disco = false; setTimeout(() => mountCour().catch(() => {}), 0); } };
 async function cerPoster() {
   S.want3d = true; await mountCour().catch(() => {});
