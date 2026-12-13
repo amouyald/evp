@@ -877,11 +877,25 @@ const CRIER = '<svg class="crier" viewBox="0 0 64 64" aria-hidden="true"><circle
 const CRIER_END = ['Qu\'on se le dise.', 'Et que nul ne prétende ne pas avoir entendu.', 'J\'ai dit.', 'Le château a parlé.', 'Faites passer.', 'Les absents auront tort, comme d\'habitude.'];
 const CRIER_ON = false;   // 12/12 15h30, demande de David : plus de messages à crier dans WhatsApp ; l'annonce reste
 // Une annonce qui finit par le séparateur invisible U+2063 porte le bouton « Voir les menus » (invisible sur les anciennes versions).
-const ANN_MENU = '\u2063', annTxt = t => String(t || '').split(ANN_MENU).join('').split(ANN_CHEST).join('').split(ANN_RAPT).join('').trim(), annMenu = t => String(t || '').includes(ANN_MENU);
+const ANN_MENU = '\u2063', annTxt = t => String(t || '').split(ANN_MENU).join('').split(ANN_CHEST).join('').split(ANN_RAPT).join('').split(ANN_RSVP).join('').trim(), annMenu = t => String(t || '').includes(ANN_MENU);
 // Une annonce qui contient U+2064 s'ouvre sur un coffre au trésor dessiné, et sa première ligne devient le titre de la missive.
 const ANN_CHEST = '\u2064', annChest = t => String(t || '').includes(ANN_CHEST);
 // Une annonce qui contient le séparateur invisible U+2062 s'ouvre sur l'avis de disparition dessiné (le rapt), sa première ligne en titre.
 const ANN_RAPT = '\u2062', annRapt = t => String(t || '').includes(ANN_RAPT);
+// Une annonce qui contient U+2061 est une invitation : elle s'ouvre sur une coupe dessinée, sa première ligne en titre, et porte trois réponses (RSVP), gardées par le château (public.rsvp).
+const ANN_RSVP = '\u2061', annRsvp = t => String(t || '').includes(ANN_RSVP);
+const RSVP_A = [['oui', 'J\'y serai, en grande tenue'], ['retard', 'J\'arrive, mais en retard'], ['non', 'Je serai déjà sur la route']];
+const RSVP_OK = { oui: 'Ta place est gardée au premier rang. Le château a noté ta parole.', retard: 'Noté. On t\'attendra, mais pas pour le dessert.', non: 'Noté. Le château te remettra tes lauriers par pigeon voyageur.' };
+const RSVP = {};   // réponses connues, par annonce
+const CUP = `<svg class="chest" viewBox="0 0 160 112" aria-hidden="true"><defs><radialGradient id="cug" cx=".5" cy=".45" r=".5"><stop offset="0" stop-color="#ffe9a3" stop-opacity=".95"/><stop offset="1" stop-color="#ffe9a3" stop-opacity="0"/></radialGradient></defs>
+  <ellipse class="chglow" cx="80" cy="46" rx="60" ry="42" fill="url(#cug)"/>
+  <path d="M54 18h52c0 30-8 44-26 48c-18-4-26-18-26-48z" fill="#e8b530" stroke="#2b1a0b" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M54 24c-16 0-18 22 2 24M106 24c16 0 18 22-2 24" fill="none" stroke="#2b1a0b" stroke-width="5"/><path d="M54 24c-16 0-18 22 2 24M106 24c16 0 18 22-2 24" fill="none" stroke="#e8b530" stroke-width="2.6"/>
+  <path d="M64 24c0 18 4 30 12 36" fill="none" stroke="#fff2b3" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+  <path d="M74 66h12v14h-12z" fill="#d9a63a" stroke="#2b1a0b" stroke-width="2"/><path d="M60 80h40l4 12h-48z" fill="#7a4a22" stroke="#2b1a0b" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M66 86h28" stroke="#e7c36a" stroke-width="2"/><text x="80" y="44" text-anchor="middle" font-family="Georgia,serif" font-size="13" font-weight="700" fill="#7a4a10">EVP</text>
+  ${[[24, 30, 0], [136, 24, 0.7], [122, 6, 1.3], [38, 8, 1.9], [80, 2, 2.4]].map(([x, y, d]) => `<path class="chsp" style="animation-delay:${d}s" d="M${x} ${y - 7}l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#fff2b3"/>`).join('')}</svg>`;
+const rsvpBtns = id => `<div class="rsvpb" data-ann="${esc(id)}">${RSVP_A.map(([k, l]) => `<button class="gzb${RSVP[id] === k ? ' on' : ''}" data-act="rsvp" data-id="${esc(id)}" data-a="${k}">${nb(l)}</button>`).join('')}</div>`;
 const CHEST = `<svg class="chest" viewBox="0 0 160 112" aria-hidden="true"><defs><radialGradient id="chg" cx=".5" cy=".55" r=".5"><stop offset="0" stop-color="#ffe9a3" stop-opacity=".95"/><stop offset="1" stop-color="#ffe9a3" stop-opacity="0"/></radialGradient></defs>
   <ellipse class="chglow" cx="80" cy="52" rx="64" ry="40" fill="url(#chg)"/>
   <path d="M34 52h92l-6 48H40z" fill="#7a4a22" stroke="#2b1a0b" stroke-width="2.4" stroke-linejoin="round"/><path d="M40 70h80M41 86h78" stroke="#5a3415" stroke-width="2"/>
@@ -1103,7 +1117,7 @@ function gazette(st, o = {}) {
     if (st.fog) A.push(`<div class="avis">${gzRow('Brouillard', '')}<p class="big">Le classement est figé jusqu'à la cérémonie. Les points, eux, continuent de tomber.</p></div>`);
     const nx = nextMove(st); if (nx) A.push(`<div class="avis next">${gzRow('À toi de jouer', '')}<p class="big">${nx[0]}</p>${gzBtn(`data-act="tab" data-t="${nx[1]}"`, nx[2])}</div>`);
     if (st.cer && CER.hidden) A.push(`<div class="avis">${gzRow('Cérémonie', 'en cours')}${gzBtn('data-act="cershow"', 'Y retourner')}</div>`);
-    if (annNew) A.push(`<div class="avis">${gzRow('Le Crieur', h2m(st.ann.at))}${CRIER}<p class="big">Oyez, oyez ! ${nb(esc(annTxt(st.ann.t)))}</p>${annMenu(st.ann.t) ? gzBtn('data-act="menus"', 'Voir les menus') : ''}${gzBtn(`data-act="annok" data-id="${esc(st.ann.id)}"`, 'Vu')}</div>`);
+    if (annNew) A.push(`<div class="avis">${gzRow('Le Crieur', h2m(st.ann.at))}${CRIER}<p class="big">Oyez, oyez ! ${nb(esc(annTxt(st.ann.t)))}</p>${annMenu(st.ann.t) ? gzBtn('data-act="menus"', 'Voir les menus') : ''}${annRsvp(st.ann.t) ? rsvpBtns(st.ann.id) : gzBtn(`data-act="annok" data-id="${esc(st.ann.id)}"`, 'Vu')}</div>`);
     if (st.bt && inWalls()) A.push(`<div class="avis">${gzRow('Blind test', 'en cours')}<p class="big">${nb(esc(st.bt.name))}</p>${gzBtn('data-act="tab" data-t="bt"', 'Venir jouer')}</div>`);
     for (const k of ((st.me.perks || {}).asks || [])) A.push(`<div class="avis">${gzRow('La Chope', '')}<p class="big"><b>${esc(P(k.by).p)}</b> exige d'être servi : ${nb(esc(k.drink))}</p></div>`);
     for (const t of (Array.isArray(st.trib) ? st.trib : [])) if (!(mirOn() && t.t === MIR.st.culprit)) A.push(`<div class="avis">${gzRow('Tribunal', `${+t.n} sur ${+t.need}`)}<p class="big"><b>${esc(P(t.by).p)}</b> accuse <b>${esc(P(t.t).p)}</b> : « ${nb(esc(t.r))} »</p>${!t.me && t.t !== st.me.id && inWalls() ? gzBtn(`data-act="tribsign" data-id="${esc(t.id)}"`, 'Signer') : ''}</div>`);
@@ -1508,7 +1522,7 @@ function annShow() {
   el.classList.add('wait');   // le pli reste caché tant que le faucon ne l'a pas lâché
   el.innerHTML = `${FALC}<div class="rwel"><b>${nb('Un faucon du château vient de te lâcher un pli.')}</b><span>${nb('Romps le sceau pour le lire.')}</span></div><p class="rhint">Touche le sceau pour le rompre</p>
     <button class="env" data-act="rule" aria-label="Rompre le sceau"><span class="envf"></span><span class="seal2"><i class="h1"><b>EVP</b></i><i class="h2"><b>EVP</b></i></span></button>
-    <div class="letter"><div class="lbody roomb"><h2>Oyez, oyez !</h2>${annChest(a.t) || annRapt(a.t) ? (([h, ...r]) => `${annRapt(a.t) ? GONE.replace('wsvg', 'chest') : CHEST}<p class="annh">${esc(nb(h))}</p><p class="annt">${esc(nb(r.join('\n').trim()))}</p>`)(annTxt(a.t).split('\n')) : `<p class="annt">${esc(nb(annTxt(a.t)))}</p>`}</div>${annMenu(a.t) ? '<button class="gzb" data-act="annmenus">Voir les menus</button>' : ''}<button class="gzb" data-act="annmis" id="rulesok">J'ai lu</button></div>`;
+    <div class="letter"><div class="lbody roomb"><h2>Oyez, oyez !</h2>${annChest(a.t) || annRapt(a.t) || annRsvp(a.t) ? (([h, ...r]) => `${annRsvp(a.t) ? CUP : annRapt(a.t) ? GONE.replace('wsvg', 'chest') : CHEST}<p class="annh">${esc(nb(h))}</p><p class="annt">${esc(nb(r.join('\n').trim()))}</p>`)(annTxt(a.t).split('\n')) : `<p class="annt">${esc(nb(annTxt(a.t)))}</p>`}</div>${annMenu(a.t) ? '<button class="gzb" data-act="annmenus">Voir les menus</button>' : ''}${annRsvp(a.t) ? rsvpBtns(a.id) : '<button class="gzb" data-act="annmis" id="rulesok">J\'ai lu</button>'}</div>`;
   document.body.appendChild(el);
   falconDeliver(el);
   setTimeout(() => { if (el.isConnected && !el.classList.contains('open')) el.classList.add('hint'); }, 4000);
@@ -2422,6 +2436,16 @@ const ACT = {
     if ($('#top') && S.st) { paintAlerts(); if (S.tab === 'defi') viewDefi(); }
   },
   vph: async d => { try { const r = await call('vote_photo', { p_photo: d.id }); S.st.me.pv = r.mine; S.sig = ''; if (S.tab === 'galerie') viewGalerie(); } catch (e) { toast(e.message); } },
+  rsvp: async d => {
+    try {
+      const r = await call('rsvp', { p_ann: +d.id, p_ans: d.a }, 10000); RSVP[d.id] = r.me || d.a;
+      store.set('evp_ann', String(d.id)); SEEN.keys.add('ann' + d.id);
+      const m = $('#rules.annlt'); if (m && m.dataset.ann === String(d.id)) m.remove();
+      const n = (+r.oui || 0) + (+r.retard || 0);
+      toast(`${RSVP_OK[d.a] || 'Noté.'} ${n > 1 ? n + ' présences annoncées.' : ''}`.trim());
+      paintAlerts(); if (S.tab === 'cour') paintCourList();
+    } catch (e) { toast(e.message || 'Le château n\'a pas entendu, réessaie'); }
+  },
   annok: d => { store.set('evp_ann', String(d.id)); seenMark('ann' + d.id); paintAlerts(); if (S.tab === 'cour') paintCourList(); },
   tvon: () => { setTv(true); ACT.tvfull(); },
   tvoff: () => { if (!TVK) setTv(false); },
@@ -2590,7 +2614,7 @@ const ACT = {
 Object.assign(ACT, BTACT);
 // Verrou anti double clic : tant qu'une action est en route vers le château, et un court instant après le réaffichage,
 // les autres actions qui changent quelque chose sont ignorées (un second toucher ne tombe plus sur le bouton apparu sous le doigt). La navigation reste libre.
-const LOCKED = new Set(['betpick', 'betnew', 'betclose', 'betwin', 'betvoid', 'login', 'register', 'selfok', 'resume', 'anssave', 'msguess', 'gfsend', 'photoyes', 'photono', 'phsend', 'qzans', 'dfsend', 'duelyes', 'duelno', 'votego', 'vph',
+const LOCKED = new Set(['rsvp', 'betpick', 'betnew', 'betclose', 'betwin', 'betvoid', 'login', 'register', 'selfok', 'resume', 'anssave', 'msguess', 'gfsend', 'photoyes', 'photono', 'phsend', 'qzans', 'dfsend', 'duelyes', 'duelno', 'votego', 'vph',
   'adm', 'admhp', 'hpgive', 'gosadd', 'rumvote', 'rumadm', 'askadd', 'askwa', 'asktel', 'askkeep', 'gmsgsave', 'admrdel', 'admpts', 'admnot', 'admin2', 'leave', 'gosok', 'cfmotus', 'champ', 'vbet', 'spellgo', 'admadd', 'admreset', 'admpin', 'admdel', 'cri', 'criwa', 'anngo', 'pilgo', 'pilfree', 'qron', 'cerset', 'cerstart']);
 const LK = { n: 0, until: 0, timer: 0 };
 function unlock(quick) { LK.n = 0; LK.until = quick ? 0 : performance.now() + 450; clearTimeout(LK.timer); document.body.classList.remove('busy'); document.querySelectorAll('.wait').forEach(x => x.classList.remove('wait')); }

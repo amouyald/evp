@@ -60,6 +60,7 @@ function rpcFor(db, { admin }) {
     duel_contest: b => { const d = (db.duels || []).find(x => x.id === b.p_duel); if (!d) return { err: 'Défi introuvable' }; d.status = 'dispute'; d.cby = me.id; d.why = b.p_why; return { ok: true, status: 'dispute' }; },
     seen: b => { db.seen = db.seen || []; (b.p_keys || []).forEach(k => { if (!db.seen.includes(k)) db.seen.push(k); }); return { ok: true, keys: db.seen, call: db.call && !db.seen.includes('call' + db.call) ? db.call : null }; },
     billet_call: () => ({ ok: true, id: 77, n: 4, who: 'Brume, Cèdre, Dune, Écume' }),   // la mémoire des missives, côté château
+    rsvp: b => ({ ok: true, me: b.p_ans || null, oui: 12, retard: 2, non: 1 }),
     hibou: () => { const f = !!db.hibou; db.hibou = false; return f ? { ok: true, first: true, pts: 5 } : { ok: true, first: false }; },
     reveil: () => { const f = !!db.coq; db.coq = false; return f ? { ok: true, first: true, pts: 5, ann: 9999 } : { ok: true, first: false }; },   // la missive de chambre : rien, sauf si l'essai en pose une
     pont_cross: () => { db.out = false; (db.pres = db.pres || []).push({ p_action: 'cross' }); return { ok: true }; },
