@@ -164,6 +164,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .tomato::after{content:"";position:absolute;left:28px;top:-6px;width:24px;height:16px;background:radial-gradient(ellipse,#3f8a2e 50%,transparent 52%)}
 .tomato.on{transform:scale(1);opacity:1}
 .tomato:active{transform:scale(.9)}
+.introskip{position:absolute;right:14px;top:calc(14px + env(safe-area-inset-top));z-index:8;color:#f3ecdc;background:rgba(13,20,36,.66);border:1px solid rgba(231,195,106,.45);border-radius:999px;padding:11px 18px;min-height:44px;font-weight:700;font-size:.95rem;animation:skipin .4s 1s both}
+@keyframes skipin{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 #err{position:fixed;inset:0;display:none;place-items:center;z-index:20;background:var(--night);text-align:center;padding:24px;font-family:'Cormorant Garamond',Georgia,serif;font-size:1.4rem}
 /* téléphone en portrait */
 @media (max-width:700px) and (orientation:portrait){
@@ -206,6 +208,6 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 </div>
 <div id="finger"></div>
 <div id="err"></div>
-<script type="module" src="revivre.js?v=4"></script>
+<script type="module" src="revivre.js?v=5"></script>
 </body>
 </html>

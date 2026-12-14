@@ -8,11 +8,11 @@
 // quand il se passe quelque chose), et se fige quand le château attend un geste du visiteur.
 // Mise en page : en bas, le parchemin (sa bande cousue porte l'heure, les chapitres et les boutons ; la tapisserie dessous),
 // juste au-dessus Gontran, toujours au même endroit, et la scène au-dessus.
-import { loadFige, photoOf, thumbsTo, makeRpc } from './fige.js?v=4';
-import { makePhone } from './telephone.js?v=4';
-import { HOUSES, BUTLER, CRIER } from './maisons.js?v=4';
-import { SC, scratchMount, scratchKill, scratchOpen, drawPortrait } from './entree.js?v=4';
-import { createTapisserie } from './tapisserie.js?v=4';
+import { loadFige, photoOf, thumbsTo, makeRpc } from './fige.js?v=5';
+import { makePhone } from './telephone.js?v=5';
+import { HOUSES, BUTLER, CRIER } from './maisons.js?v=5';
+import { SC, scratchMount, scratchKill, scratchOpen, drawPortrait } from './entree.js?v=5';
+import { createTapisserie } from './tapisserie.js?v=5';
 
 const $ = s => document.querySelector(s);
 const Z = s => Date.parse(s);
@@ -419,9 +419,15 @@ function butler(say, btns) {
 const BUT = { no: 0 };
 const ACCUEIL = 'Bonsoir. Je crains que la fête ne soit finie : les invités sont repartis dimanche avec leurs points, leurs objets magiques et une légère odeur de raclette. Mais le château se visite. Je vous fais faire le tour ?';
 $('#gate').addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (!b) return;
-  if (b.dataset.a === 'oui') { courReady(); butler('Parfait. Si vous voulez bien me suivre.', []); setTimeout(() => $('#gate').classList.remove('on'), 1500); if (hall) hall.open(); setTimeout(() => { if (!D.mem) souvenir(); }, 30000); }
+  if (b.dataset.a === 'oui') { courReady(); butler('Parfait. Si vous voulez bien me suivre.', []); setTimeout(() => $('#gate').classList.remove('on'), 1500); if (hall) hall.open(); skipBtn(); setTimeout(() => { if (!D.mem) souvenir(); }, 30000); }
   else if (++BUT.no === 1) butler('Très bien. Je dirai que vous êtes passé. Vous êtes sûr ? Il y a un fantôme.', [['oui', 'Visiter le château'], ['non', 'Non merci', true]]);
   else butler('Comme vous voudrez. La porte reste ouverte.', [['oui', 'Finalement, je visite']]); });
+// « Passer › », comme dans le jeu : la porte franchie, on peut sauter la montée de l'escalier et entrer tout de suite dans le souvenir
+function skipBtn() {
+  const h = $('#hero'); if (!h || $('.introskip')) return;
+  h.insertAdjacentHTML('beforeend', '<button class="introskip" type="button">Passer ›</button>');
+  $('.introskip').addEventListener('click', e => { e.currentTarget.remove(); D.fast = true; if (hall && hall.skip) hall.skip(); setTimeout(() => { if (!D.mem) souvenir(); }, 900); });
+}
 // les visages se décodent une fois la page grattée (pas pendant : le doigt doit rester fluide) ; la tapisserie se repeint avec eux
 let facesP = null;
 function facesLater() { if (facesP || !F) return facesP; facesP = F.loadFaces().then(() => { SELF = Object.fromEntries(F.src); if (tap) tap.refaces(); for (const [name, cv] of PT) { const p = F.byName.get(name), im = p && F.img.get(p.id); if (im) { drawPortrait(cv, name, im); if (hall) hall.touch(name); } } }); return facesP; }
@@ -441,12 +447,12 @@ function courReady() {
 }
 // la toile du palier s'anime, on s'en approche, on entre dedans
 async function souvenir() {
-  if (D.mem) return; D.mem = true; const hero = $('#hero'), fl = $('#memflash');
+  if (D.mem) return; D.mem = true; const hero = $('#hero'), fl = $('#memflash'), sk = $('.introskip'); if (sk) sk.remove();
   await courReady(); clearInterval(posterT); if (!cour) return fail('Ce navigateur ne sait pas afficher le château en 3D.');
   let feed = true; cour.setActive(true); cour.setDisco(true);
   const loop = () => { if (!feed) return; affiche(cour.snap()); if (hall) hall.big(); requestAnimationFrame(loop); }; loop();
   phoneBootSoon();
-  await sleep(2800 * LENT);
+  await sleep((D.fast ? 1200 : 2800) * LENT);   // passé : la toile s'anime à peine, on entre vite
   const fr = hall ? hall.frame() : { top: innerHeight * 0.3, bottom: innerHeight * 0.7 }, ph = (fr.bottom - fr.top) * 2.32 / 2.47, cy = (fr.top + fr.bottom) / 2, S = Math.max(innerHeight / ph, innerWidth / (ph * 0.754)) * 1.12;
   courCv.classList.add('full');
   hero.style.transformOrigin = `${innerWidth / 2}px ${cy}px`;
@@ -476,7 +482,7 @@ async function boot() {
   SC.onEnter = enter; $('#enter').addEventListener('click', enter);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (START == null && !calm) scratchMount(); else scratchKill();
-  try { [F, mod3d] = await Promise.all([loadFige(KEY), import('../scenes.js?v=4')]); }
+  try { [F, mod3d] = await Promise.all([loadFige(KEY), import('../scenes.js?v=5')]); }
   catch (e) { return fail(/clé/.test(e.message) ? 'Ce château ne se visite que sur invitation.' : 'Le château ne répond pas. Réessayez plus tard.'); }
   C = casting(); F.cast = C; window.__F = F;
   const toile = SCENES.map(s => { const cap = s.cap().map(x => x.toUpperCase()); return { key: s.draw, draw: s.draw, cap, time: s.time().toUpperCase(), w: Math.max(360, Math.round(Math.max(...cap.map(x => x.length)) * 13.5 + 60)) }; });
