@@ -8,11 +8,11 @@
 // quand il se passe quelque chose), et se fige quand le château attend un geste du visiteur.
 // Mise en page : en bas, le parchemin (sa bande cousue porte l'heure, les chapitres et les boutons ; la tapisserie dessous),
 // juste au-dessus Gontran, toujours au même endroit, et la scène au-dessus.
-import { loadFige, photoOf, thumbsTo, makeRpc } from './fige.js?v=7';
-import { makePhone } from './telephone.js?v=7';
-import { HOUSES, BUTLER, CRIER } from './maisons.js?v=7';
-import { SC, scratchMount, scratchKill, scratchOpen, drawPortrait } from './entree.js?v=7';
-import { createTapisserie } from './tapisserie.js?v=7';
+import { loadFige, photoOf, thumbsTo, makeRpc } from './fige.js?v=8';
+import { makePhone } from './telephone.js?v=8';
+import { HOUSES, BUTLER, CRIER } from './maisons.js?v=8';
+import { SC, scratchMount, scratchKill, scratchOpen, drawPortrait } from './entree.js?v=8';
+import { createTapisserie } from './tapisserie.js?v=8';
 
 const $ = s => document.querySelector(s);
 const Z = s => Date.parse(s);
@@ -157,18 +157,19 @@ async function geste({ text, where, done, act, total = 15000, multi = false }) {
 
 // ------------------------------------------------------------------ la tapisserie en grand : le parchemin monte, l'aiguille brode la scène et sa légende, il redescend
 let tap = null;
-async function brode(i) {
-  const f = $('#parch'), it = tap.items[i]; if (!it || it.p >= 1) { tap.focus(i, false); return; }
+async function brode(i, onDown) {
+  const f = $('#parch'), it = tap.items[i]; if (!it || it.p >= 1) { tap.focus(i, false); if (onDown) onDown(); return; }
   hush(); D.next = false; const p = tap.focus(i, true, { jump: true, delay: 950 / SPEED }); f.classList.add('grand');
   let vite = false;
   try { await until(() => { if (D.next) { D.next = false; vite = true; tap.done(i); } return it.p >= 1; }, 18000); await p; if (!vite) await hold(1100); }
   finally { f.classList.remove('grand'); }
-  await wait(600);
+  if (onDown) onDown();   // la scène paraît pendant que la toile redescend : ce que la légende brodée annonce est déjà là
+  await wait(900);   // Gontran parle quand la toile est redescendue
 }
 
 // ------------------------------------------------------------------ le téléphone : le vrai jeu, à l'heure du film
 let phone = null, phoneP = null, ctl = null;
-function phoneSize() { const h = $('#phoneHost'); if (PORTRAIT()) { h.style.removeProperty('--pw'); return; } const H = innerHeight - $('.rail').offsetHeight - 24; h.style.setProperty('--pw', Math.round(clamp((H - 24) / 2.164 + 24, 220, 380)) + 'px'); }
+function phoneSize() { const h = $('#phoneHost'); if (PORTRAIT()) { h.style.removeProperty('--pw'); return; } const H = innerHeight - $('.rail').offsetHeight - 24, pw = Math.round(clamp((H - 24) / 2.164 + 24, 220, 380)); h.style.setProperty('--pw', pw + 'px'); document.documentElement.style.setProperty('--pwide', pw + 'px'); }
 function phoneBoot() {
   if (phoneP) return phoneP; ctl = { me: C.host.id, T: C.host.atMs + 20e3, seen: new Set(), now() { return this.T; } };
   phoneSize(); addEventListener('resize', phoneSize);
@@ -195,8 +196,10 @@ function preload() { photo(C.p1.id); photo(C.p6.id); photo(C.big.id); thumbs(); 
 const face = id => F.src.get(id) || '';
 const emb = h => (HOUSES[h] || {}).e || '';
 function registre(title, rows, side = true) {
-  const el = cardAdd(`<div class="parch ${side ? 'side' : 'mid'}"><h3>${esc(title)}</h3><ol>${rows.map(r => `<li class="${r.cls || ''}"><b>${hm(r.t)}</b>${r.p ? `<img class="fc" src="${face(r.p.id)}" alt="">` : ''}${r.html}</li>`).join('')}</ol></div>`);
-  const lis = [...el.querySelectorAll('li')], sub = t => lis.forEach((li, i) => li.classList.toggle('on', rows[i].t <= t)); CLK.subs.add(sub); sub(CLK.t); return el;
+  const el = cardAdd(`<div class="parch ${side ? 'side' : 'mid'}"><h3>${esc(title)} <small></small></h3><ol>${rows.map(r => `<li class="${r.cls || ''}"><b>${hm(r.t)}</b>${r.p ? `<img class="fc" src="${face(r.p.id)}" alt="">` : ''}${r.html}</li>`).join('')}</ol></div>`);
+  const lis = [...el.querySelectorAll('li')], n = el.querySelector('h3 small'); let last = -1;
+  const sub = t => { let k = 0; lis.forEach((li, i) => { const on = rows[i].t <= t; li.classList.toggle('on', on); if (on) k++; }); if (k !== last) { last = k; n.textContent = '· ' + k; } };
+  CLK.subs.add(sub); sub(CLK.t); return el;
 }
 async function polaroid(pile, p, src, cap, o = {}) {
   const im = await src; if (!im) return null; pile.querySelectorAll('.gains').forEach(g => g.remove());
@@ -208,17 +211,6 @@ async function polaroid(pile, p, src, cap, o = {}) {
 function secretCard(ic, title, pts, txt, sub) {
   return cardAdd(`<div class="secret"><div class="sx">${ic}</div><small>${sub}</small><h2>${title}</h2><p class="pts">${pts}</p><p>${txt}</p><div class="burst">${Array.from({ length: 22 }, (_, i) => { const a = i / 22 * 6.283, r = 140 + (i % 3) * 50; return `<i style="--x:${Math.round(Math.cos(a) * r)}px;--y:${Math.round(Math.sin(a) * r)}px;animation-delay:${(i % 4) * 0.05}s"></i>`; }).join('')}</div></div>`);
 }
-// découper une suite de moments en temps forts : un par phrase de Gontran, l'horloge réglée sur les moments qu'il couvre
-function beats(times, a, b, n, per, o = {}) {
-  const E = times.filter(t => t > a && t < b).sort((x, y) => x - y), out = []; let cur = a;
-  for (let k = 0; k < n; k++) {
-    const last = k === n - 1, cut = last ? b : o.cuts && o.cuts[k] != null ? o.cuts[k] : (E[Math.round((k + 1) * E.length / n) - 1] || cur) + 25e3;
-    const end = clamp(Math.max(cut, cur), cur, b), pc = pace(E.filter(t => t > cur && t <= end), cur, end, per, k === 0 && o.w0 ? { w: o.w0 } : {});
-    out.push({ to: end, map: pc.map, flowMs: pc.ms }); cur = end;
-  }
-  return out;
-}
-
 // ------------------------------------------------------------------ les chapitres
 function clean() {
   hush(); fingerOff(); document.querySelectorAll('.ring').forEach(e => e.remove()); card.innerHTML = ''; phoneUp(false); phoneClean();
@@ -228,77 +220,64 @@ function clean() {
 const SCENES = [
   { label: 'L\'embauche', draw: 'invitation', cap: () => [`ICI ${C.host.p} INVITE`, 'SES AMIS AU CHÂTEAU'], time: () => 'VENDREDI',
     async run() {
-      const h = C.host.h; at(C.t[0]); await brode(0);
-      const ph = await phoneAt(C.host.atMs + 20e3);
+      const h = C.host.h, tok = D.tok; at(C.t[0]); const phP = phoneAt(C.host.atMs + 20e3);   // le téléphone s'allume pendant que l'aiguille brode
+      await brode(0); const ph = await phP; live(tok);
       if (ph) {
-        phoneUp(true); await wait(500); ph.game().reveal(h, 30);
-        await say(`Vendredi, <b>${hm(C.host.atMs)}</b>. ${N(C.host)} ouvre le premier lien du château.`, { to: C.host.atMs + 30e3 });
-        const vite = () => ph.tap('.reveal .hskip');   // le « Passer » du jeu : le contrat se pose d'un coup
-        await say('Un selfie, trois questions sur son pire job… et le voilà embauché en <b>CDI</b>.', { min: 4200, onNext: vite });
+        phoneUp(true); ph.game().reveal(h, 30); const vite = () => ph.tap('.reveal .hskip');   // le « Passer » du jeu : le contrat se pose d'un coup
+        await say(`Vendredi, <b>${hm(C.host.atMs)}</b> : ${N(C.host)} ouvre le premier lien. Un selfie, trois questions sur son pire job… et le voilà embauché en <b>CDI</b>.`, { to: C.host.atMs + 40e3, min: 6500, onNext: vite });
         await waitFor(() => ph.$('.reveal.hire.landed'), 15000, vite);
-        await geste({ text: '<b>À vous de signer :</b> appuyez sur la cire.', where: () => mid(ph.rectOf('.reveal .hseal')), done: () => !!ph.$('.reveal.hire.stamping') || !ph.$('.reveal.hire'), act: () => ph.tap('.reveal .hseal') });
-        await wait(2400); phoneUp(false);
+        await geste({ text: `Chez les <b>${houseOf(h)}</b> ! À vous de signer : <b>appuyez sur la cire</b>.`, where: () => mid(ph.rectOf('.reveal .hseal')), done: () => !!ph.$('.reveal.hire.stamping') || !ph.$('.reveal.hire'), act: () => ph.tap('.reveal .hseal') });
+        await wait(2200); phoneUp(false);
       }
-      cour.spot({ ids: [C.host.id], kind: 'cdi', icon: '📜' });
-      await say(`Le voilà sur son socle, chez les <b>${houseOf(h)}</b> : 30 points pour commencer.`, { to: C.host.atMs + 3 * 60e3 });
-      cour.spot(null);
+      // un seul temps fort : le voilà sur son socle, puis toutes les embauches de la journée défilent
       const end = C.t[1] - 30e3, sig = C.reg.filter(p => p !== C.host && p.atMs < end);
       registre('Les embauches', [C.host, ...sig].map(p => ({ t: p.atMs, p, html: `<span>${N(p)}</span>${emb(p.h)}` })));
-      const [b1, b2, b3] = beats(sig.map(p => p.atMs), CLK.t, end, 3, 700, { cuts: [sig[1] ? sig[1].atMs + 20e3 : end], w0: () => 0.5 });
-      await say('Puis chacun reçoit son lien.', b1);
-      await say('Quatre corporations : <b>Salmons, Cookies, Kbis et Ultrasons</b>.', b2);
-      await say('Chaque point gagné compte pour la sienne.', b3);
-      await say(`<b>${sig.length + 1} joueurs</b> ont signé avant l'ouverture des portes.`);
+      cour.spot({ ids: [C.host.id], kind: 'cdi', icon: '📜' }); setTimeout(() => { if (tok === D.tok && cour) cour.spot(null); }, 2600 / SPEED);
+      const pc = pace(sig.map(p => p.atMs), CLK.t, end, 620, { w: i => i < 2 ? 0.4 : 1 });
+      await say('Puis chacun reçoit son lien. Quatre corporations : <b>Salmons, Cookies, Kbis, Ultrasons</b>. Chaque point compte pour la sienne.', { to: end, map: pc.map, flowMs: pc.ms + 1500 });
       await cardOff();
     } },
 
   { label: 'Le pont-levis', draw: 'pont', cap: () => ['ICI LE PONT-LEVIS', 'S\'ABAISSE'], time: () => 'VENDREDI · ' + hm(C.ins[0].inMs),
     async run() {
-      at(C.t[1]); await brode(1);
-      const ph = await phoneAt(CLK.t), first = C.ins.filter(p => p.inMs - C.ins[0].inMs < 2 * 60e3);
+      const tok = D.tok; at(C.t[1]); const phP = phoneAt(C.t[1]);
+      await brode(1); const ph = await phP; live(tok);
+      const first = C.ins.filter(p => p.inMs - C.ins[0].inMs < 2 * 60e3);
       if (ph) {
-        phoneUp(true);
-        await say('Avant d\'arriver, le jeu reste fermé : on regarde la cour, on attend.');
-        await say(`<b>${hm(C.ins[0].inMs)}</b> : ${et(first.map(N))} arrivent au château.`, { to: C.pont, ms: 3000 });
-        ctl.T = C.pont; await ph.refresh(); ph.win().__vite = false; ph.game().arrival(true);
-        const vite = () => { ph.win().__vite = true; };
-        await say('Sur leur téléphone, le pont-levis s\'abaisse.', { min: 4200, onNext: vite });
-        await waitFor(() => ph.$('#rules.roomlt .env'), 12000, vite);
-        await geste({ text: '<b>Une missive les attend.</b> Rompez le sceau.', where: () => mid(ph.rectOf('#rules .env')), done: () => !!ph.$('#rules.crack') || !ph.$('#rules.roomlt'), act: () => ph.tap('#rules .env') });
-        await wait(800);
-        await say(C.room ? `Leur chambre : <b>la ${esc(C.room.chambre)}${C.room.etage ? ', ' + esc(C.room.etage) : ''}</b>. Le plan est dessous.` : 'Leur chambre, et le plan du château pour la trouver.');
-        await fingerTap(mid(ph.rectOf('#rulesok'))); ph.tap('#rulesok'); fingerOff();
-        if (await waitFor(() => ph.$('#rules:not(.roomlt) .env'), 6000)) { await wait(400); await fingerTap(mid(ph.rectOf('#rules .env'))); ph.tap('#rules .env'); fingerOff(); }
-        await say('Puis les règles du jeu, en une lettre.', { min: 3200 });
-        await say('La meilleure corporation, dimanche, <b>hérite du château</b>.');
-        phoneUp(false); await wait(500); phoneClean();
+        phoneUp(true); ph.win().__vite = false;
+        // un temps fort : le compte à rebours, l'arrivée, le pont-levis qui s'abaisse au milieu de la phrase
+        let started = false; const go = async () => { if (started || tok !== D.tok) return; started = true; ctl.T = C.pont; await ph.refresh(); if (tok === D.tok) ph.game().arrival(true); };
+        const tm = setTimeout(go, 2600 / SPEED);
+        await say(`Jusqu'à l'arrivée, le jeu reste fermé. <b>${hm(C.ins[0].inMs)}</b> : ${et(first.map(N))} arrivent, et le pont-levis s'abaisse.`, { to: C.pont, flowMs: 2600, min: 6500, onNext: () => { clearTimeout(tm); ph.win().__vite = true; } });
+        clearTimeout(tm); await go();
+        await waitFor(() => ph.$('#rules.roomlt .env'), 12000, () => { ph.win().__vite = true; });
+        await geste({ text: '<b>Une missive les attend :</b> rompez le sceau.', where: () => mid(ph.rectOf('#rules .env')), done: () => !!ph.$('#rules.crack') || !ph.$('#rules.roomlt'), act: () => ph.tap('#rules .env') });
+        // un temps fort : la chambre, puis les règles ; le doigt fantôme tourne les pages
+        let on = true; const pages = async () => { await sleep(3400 / SPEED); if (!on) return; fingerAt(mid(ph.rectOf('#rulesok'))); await sleep(700); if (!on) return; ph.tap('#rulesok'); fingerOff();
+          for (let k = 0; k < 40 && on && !ph.$('#rules:not(.roomlt) .env'); k++) await sleep(100); await sleep(500); if (!on) return; fingerAt(mid(ph.rectOf('#rules .env'))); await sleep(700); if (!on) return; ph.tap('#rules .env'); fingerOff(); };
+        await say(`${C.room ? `Leur chambre, la ${esc(C.room.chambre)}${C.room.etage ? ` (${esc(C.room.etage)})` : ''}, et le plan.` : 'Leur chambre, et le plan.'} Puis les règles : la meilleure corporation, dimanche, <b>hérite du château</b>.`, { min: 9000, during: () => { pages().catch(() => {}); } });
+        on = false; fingerOff(); phoneUp(false); await wait(500); phoneClean();
       } else at(C.pont);
+      // un temps fort : les arrivées de la soirée, le village compris
       const end = C.t[2] - 30e3, arr = C.ins.filter(p => p.inMs < end), vil = C.vil.filter(p => p.atMs > C.pont && p.atMs < end);
       const rows = [...arr.map(p => ({ t: p.inMs, p, html: `<span>${N(p)}</span>${emb(p.h)}` })), ...vil.map(p => ({ t: p.atMs, p, cls: 'vil', html: `<span>${N(p)}</span><i>au village</i>` }))].sort((a, b) => a.t - b.t);
       registre('Les arrivées', rows);
-      const times = rows.map(r => r.t).filter(t => t > CLK.t);
-      if (vil.length) {
-        const [b1, b2, b3] = beats(times, CLK.t, end, 3, 900, { cuts: [vil[0].atMs - 1e3, vil[vil.length - 1].atMs + 30e3] });
-        await say('Les autres arrivent dans la soirée.', b1);
-        await say('Ceux qui ne viennent pas jouent de chez eux : <b>le village</b>, en bas de la cour.', { ...b2, during: () => cour.cheer() });
-        await say('Arriver tard ne coûte rien : on démarre à la médiane des scores.', b3);
-      } else { const [b1] = beats(times, CLK.t, end, 1, 900); await say('Les autres arrivent dans la soirée.', b1); }
+      if (vil.length) { let cheered = false; CLK.subs.add(t => { if (!cheered && t >= vil[0].atMs) { cheered = true; cour.cheer(); } }); }
+      const pc = pace(rows.map(r => r.t).filter(t => t > CLK.t), CLK.t, end, 800);
+      await say(`Les autres arrivent dans la soirée.${vil.length ? ' Ceux qui ne viennent pas jouent de chez eux : <b>le village</b>, en bas de la cour.' : ''}`, { to: end, map: pc.map, flowMs: pc.ms + 1200 });
       await cardOff();
     } },
 
   { label: 'Les photos', draw: 'photo', cap: () => [membres(C.p1).length === 2 ? `ICI ${et(membres(C.p1).map(q => F.by.get(q).p))}` : `ICI ${F.by.get(membres(C.p1)[0]).p} ET LES SIENS`, 'POSENT ENSEMBLE'], time: () => hm(C.p1.T),
     async run() {
-      const { p1, p6 } = C; at(C.t[2]); await brode(2);
-      const pile = cardAdd('<div class="pile"></div>');
-      await say('La photo est le cœur du jeu : on pose ensemble, chacun confirme.', { to: p1.T - 60e3 });
-      await say('Le château paie les <b>visages nouveaux</b> : ceux avec qui on n\'a jamais posé.', { to: p1.T });
+      const { p1, p6 } = C; at(p1.T - 20e3); let pile = null;
+      // la photo tombe pendant que la toile redescend : la légende « ICI … POSENT ENSEMBLE » et la photo arrivent ensemble
+      await brode(2, () => { pile = cardAdd('<div class="pile"></div>'); polaroid(pile, p1, photo(p1.id), `${hm(p1.T)} · la première`, { gains: true, r: -4, dx: -24 }); });
       const g1 = gainsOf(p1.id), same = g1.length && g1.every(l => l.d === g1[0].d);
-      await polaroid(pile, p1, photo(p1.id), `${hm(p1.T)} · la première`, { gains: true, r: -4, dx: -24 });
-      await say(`<b>${hm(p1.T)}</b> : ${et(membres(p1).map(N))}, la première photo.${same ? ` <b>+${g1[0].d}</b> chacun.` : ''}`, { to: p6.T - 30e3 });
+      await say(`La photo est le cœur du jeu. <b>${hm(p1.T)}</b> : ${et(membres(p1).map(N))}, la toute première.${same ? ` <b>+${g1[0].d}</b> chacun.` : ''}`, { to: p1.T + 40e3 });
       const g6 = gainsOf(p6.id), top = Math.max(...g6.map(l => l.d)), low = g6.filter(l => l.d < top), deja = low.map(l => [l.p, membres(p1).find(q => q !== l.p && membres(p6).includes(q))]).filter(x => x[1]);
-      await polaroid(pile, p6, photo(p6.id), `${hm(p6.T)} · ${membres(p6).length} têtes`, { gains: true, r: 3, dx: 22, dy: 6 });
-      await say(`${Math.max(1, Math.round((p6.T - p1.T) / 60e3))} minutes plus tard, ${membres(p6).length} têtes : <b>+${top}</b> chacun.`, { to: p6.T });
-      if (deja.length) await say(`Sauf ${N(deja[0][0])}, qui avait déjà posé avec ${N(deja[0][1])} : <b>+${low[0].d}</b>.`, { to: p6.T + 3 * 60e3 });
+      polaroid(pile, p6, photo(p6.id), `${hm(p6.T)} · ${membres(p6).length} têtes`, { gains: true, r: 3, dx: 22, dy: 6 });
+      await say(`${Math.max(1, Math.round((p6.T - p1.T) / 60e3))} minutes plus tard, ${membres(p6).length} têtes : le château paie les visages nouveaux. <b>+${top}</b> chacun${deja.length ? `, +${low[0].d} pour ${N(deja[0][0])} qui connaissait déjà ${N(deja[0][1])}` : ''}.`, { to: p6.T + 3 * 60e3 });
       // puis toutes les photos du week-end s'empilent, vite ; un toucher les pose toutes d'un coup
       pile.querySelectorAll('.gains').forEach(g => g.remove());
       const all = (await thumbs()).filter(x => x.id !== p1.id && x.id !== p6.id), cnt = cardAdd('<div class="pilecount"><b>2</b>photos</div>'), W = card.clientWidth, H = card.clientHeight;
@@ -311,50 +290,40 @@ const SCENES = [
 
   { label: 'Orion', draw: 'orion', cap: () => [`ICI ${F.by.get(C.ori.p).p} LÈVE LES YEUX`, 'ET TROUVE ORION'], time: () => hm(C.ori.T),
     async run() {
-      const o = C.ori; at(C.t[3]); await brode(3);
-      await say(`Le jeu cache <b>${C.nSecrets} secrets</b>. Personne ne les annonce.`, { to: o.T - 90e3 });
-      cour.lookUp(true);
-      await say('Le premier est dans le ciel : le vrai ciel de Tharoiseau, ce soir-là.', { to: o.T - 20e3, min: 3200 });
-      await say(`<b>${hm(o.T)}</b> : ${N(o.p)} remarque trois étoiles alignées.`, { to: o.T });
+      const o = C.ori; at(C.t[3]);
+      await brode(3, () => cour.lookUp(true));   // le regard monte vers le ciel pendant que la toile redescend
+      await say(`Le jeu cache <b>${C.nSecrets} secrets</b>, que personne n'annonce. <b>${hm(o.T)}</b> : ${N(o.p)} lève les yeux et voit trois étoiles alignées.`, { to: o.T, min: 5500 });
       const lit = () => cour.orion().every(x => x.lit);
       if (!lit()) await geste({ text: '<b>À vous :</b> touchez les trois étoiles.', total: 18000, multi: true, where: () => { const s = cour.orion().find(x => !x.lit); return s ? { x: s.x, y: s.y } : null; }, done: lit, act: p => tapCour(p) });
-      D.orionLit = true; D.courO.egg = true; await wait(1000);
+      D.orionLit = true; D.courO.egg = true; await wait(900);
       secretCard('✨', 'Orion', '+3 points', 'La vraie ceinture est au-dessus du château. Et de nuit, une photo sous les étoiles rapporte 5 points de plus.', `Secret du château · 1 sur ${C.nSecrets}`);
-      await say(`<b>Orion !</b> Comme ${N(o.p)} à ${hm(o.T)} : +3 points.`, { to: o.T + 40e3 });
-      if (C.voeu) await say('Une étoile filante passait au même moment : il a fait un vœu. <b>+2</b>.', { to: o.T + 90e3 });
-      await say(`Les ${C.nSecrets} secrets seront trouvés. Le dernier, <b>dimanche midi</b>.`, { to: o.T + 150e3 });
-      await cardOff(); cour.lookUp(false); await wait(1200);
+      await say(`<b>Orion !</b> +3 points pour ${N(o.p)}${C.voeu ? ', +2 pour son vœu sur une étoile filante' : ''}. Les ${C.nSecrets} secrets seront tous trouvés.`, { to: o.T + 150e3 });
+      await cardOff(); cour.lookUp(false); await wait(1000);
     } },
 
   { label: 'Le filou', draw: 'triche', cap: () => [`ICI ${C.tri.p} TRICHE`, 'ET FINIT AU PILORI'], time: () => hm(C.pil.T),
     async run() {
-      const v = C.tri, pil = C.pil; at(C.t[4]); await brode(4);
+      const v = C.tri, pil = C.pil; at(C.t[4]);
       const lab = { appat_mode_debug: 'ouvre le mode debug', appat_admin_login: 'tape le code admin', appat_add_points: 'tente de s\'ajouter des points' }, L = C.ch.filter(c => c.T <= pil.T);
-      const el = cardAdd(`<div class="parch mid"><h3>Le code du site, ligne 1</h3><code><i>// DEV (David) : à retirer avant vendredi !!</i>\n<i>//  - console admin :</i> <em>?debug=1</em><i>, PIN admin provisoire</i> <em>1937</em>\n<i>//  - corriger un score :</i> <em>admin_add_points</em><i>('David', 50)</i></code><ol>${L.map(c => `<li><b>${fHM.format(c.T)}:${String(new Date(c.T).getUTCSeconds()).padStart(2, '0')}</b><span>${N(v)} ${lab[c.what] || 'triche'}</span></li>`).join('')}</ol></div>`);
-      const lis = [...el.querySelectorAll('li')]; CLK.subs.add(t => lis.forEach((li, i) => li.classList.toggle('on', L[i].T <= t)));
-      await say(`Tout en haut du code du site, ${N(C.host)} avait laissé une note…`, { to: L[0].T - 40e3 });
-      await say('Un faux mode debug, un faux code admin : <b>un appât</b>.', { to: L[0].T - 4e3 });
-      const pc = pace(L.map(c => c.T), CLK.t, pil.T - 3e3, 480, { dwell: 5e3 });
-      await say(`${N(v)} mord : <b>${C.burst} tentatives en une minute</b>.`, { to: pil.T - 3e3, map: pc.map, flowMs: pc.ms });
+      await brode(4, () => {
+        const el = cardAdd(`<div class="parch mid"><h3>Le code du site, ligne 1</h3><code><i>// DEV (David) : à retirer avant vendredi !!</i>\n<i>//  - console admin :</i> <em>?debug=1</em><i>, PIN admin provisoire</i> <em>1937</em>\n<i>//  - corriger un score :</i> <em>admin_add_points</em><i>('David', 50)</i></code><ol>${L.map(c => `<li><b>${fHM.format(c.T)}:${String(new Date(c.T).getUTCSeconds()).padStart(2, '0')}</b><span>${N(v)} ${lab[c.what] || 'triche'}</span></li>`).join('')}</ol></div>`);
+        const lis = [...el.querySelectorAll('li')]; CLK.subs.add(t => lis.forEach((li, i) => li.classList.toggle('on', L[i].T <= t))); });
+      const pc = pace(L.map(c => c.T), CLK.t, pil.T - 3e3, 430, { dwell: 5e3 });
+      await say(`Tout en haut du code du site, un faux code admin : <b>un appât</b>. ${N(v)} mord : <b>${C.burst} tentatives en une minute</b>${C.pal ? `, ${C.ch.length} en tout (prix du ${esc(C.pal.title.replace(/^(Le|La) /, ''))})` : ''}.`, { to: pil.T - 3e3, map: pc.map, flowMs: Math.max(pc.ms + 1500, 6500) });
       await cardOff();
       D.courO.tom = { [v.id]: 0 }; at(pil.T + 20e3); cour.spot({ ids: [v.id], kind: 'pilori', icon: '🍅' });
-      await say(`<b>${hm(pil.T)}</b> : pilori. ${Math.round((pil.u - pil.T) / 60e3)} minutes, ${pil.fine || 10} points d'amende.`);
-      await say('Et tout le monde peut lui lancer des tomates.', { ms: 2800 });
       const tb = cardAdd('<button class="tomato" type="button" aria-label="Lancer une tomate"></button>'); let n = 0; tb.addEventListener('click', () => { n++; cour.tomato(v.id); });
-      await geste({ text: '<b>À vous :</b> trois tomates.', multi: true, where: () => mid((r => ({ x: r.left, y: r.top, w: r.width, h: r.height }))(tb.getBoundingClientRect())), done: () => n >= 3, act: () => tb.click() });
-      await wait(700); tb.classList.remove('on');
-      D.courO.tom = { [v.id]: pil.tom || 0 }; syncCour(true);
-      await say(`Il en recevra <b>${pil.tom || 0}</b> ce soir-là.`, { to: pil.T + 8 * 60e3 });
-      cour.spot(null); card.innerHTML = '';
+      await geste({ text: `<b>${hm(pil.T)} : pilori</b>, ${Math.round((pil.u - pil.T) / 60e3)} minutes et ${pil.fine || 10} points d'amende. À vous : lancez-lui trois tomates !`, multi: true, total: 17000, where: () => mid((r => ({ x: r.left, y: r.top, w: r.width, h: r.height }))(tb.getBoundingClientRect())), done: () => n >= 3, act: () => tb.click() });
+      await wait(600); tb.classList.remove('on');
+      // un temps fort : la pluie de tomates, et la photo de la raclette prise pendant sa peine
+      D.courO.tom = { [v.id]: pil.tom || 0 }; syncCour(true); cour.spot(null);
       const big = C.big;
       if (big) {
         const pile = cardAdd('<div class="pile"></div>'), gb = gainsOf(big.id), dedans = membres(big).includes(v.id), pendant = big.T > pil.T && big.T < pil.u;
-        await say(`${pendant ? 'Pendant sa peine' : 'Plus tard'}, autour de la raclette…`, { to: big.T, ms: 2800 });
-        await polaroid(pile, big, photo(big.id), `${hm(big.T)} · ${membres(big).length} têtes`, { gains: true, r: -2 });
-        await say(`<b>${membres(big).length} têtes</b> sur une seule photo : <b>+${gb[0] ? gb[0].d : 0}</b> chacun${dedans ? `, ${N(v)} compris` : ''}.`, { to: big.T + 3 * 60e3 });
+        polaroid(pile, big, photo(big.id), `${hm(big.T)} · ${membres(big).length} têtes`, { gains: true, r: -2 });
+        await say(`Il en reçoit <b>${pil.tom || 0}</b>. ${pendant ? 'Pendant sa peine' : 'Plus tard'}, la raclette réunit <b>${membres(big).length} têtes</b> sur une photo : +${gb[0] ? gb[0].d : 0} chacun${dedans ? `, ${N(v)} compris` : ''}.`, { to: C.t[5] });
         await cardOff();
-      }
-      if (C.pal) await say(`Dimanche, il recevra le prix du <b>${esc(C.pal.title.replace(/^(Le|La) /, ''))}</b> : ${C.ch.length} tentatives en tout.`, { to: C.t[5] });
+      } else await say(`Il en reçoit <b>${pil.tom || 0}</b> ce soir-là.`, { to: C.t[5] });
     } },
 ];
 const SOON = [{ label: 'Les défis', draw: 'defi', when: '23 h 15' }, { label: 'Les cornichons', draw: 'cornichons', when: '23 h 27' }, { label: 'Les parchemins', draw: 'parchemins', when: '23 h 36' }];
@@ -499,7 +468,7 @@ async function boot() {
   SC.onEnter = enter; $('#enter').addEventListener('click', enter);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (START == null && !calm) scratchMount(); else scratchKill();
-  try { [F, mod3d] = await Promise.all([loadFige(KEY), import('../scenes.js?v=7')]); }
+  try { [F, mod3d] = await Promise.all([loadFige(KEY), import('../scenes.js?v=8')]); }
   catch (e) { return fail(/clé/.test(e.message) ? 'Ce château ne se visite que sur invitation.' : 'Le château ne répond pas. Réessayez plus tard.'); }
   C = casting(); F.cast = C; window.__F = F;
   const toile = SCENES.map(s => { const cap = s.cap().map(x => x.toUpperCase()); return { key: s.draw, draw: s.draw, cap, time: s.time().toUpperCase(), w: Math.max(360, Math.round(Math.max(...cap.map(x => x.length)) * 13.5 + 60)) }; });
