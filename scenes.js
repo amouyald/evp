@@ -1929,7 +1929,7 @@ export function createHall(canvas, portraits, big, onPick, opt = {}) {
   let T_AP, T_WALK, T0, TOTAL, once = false, arrived = false, tOff = 0, fadeOutAt = 0, tNow = 0;
   const setTimes = (ap, wait, wk, hold) => { T_AP = ap; T_WALK = wk; T0 = ap + wait; TOTAL = T0 + wk + hold; };
   // 'rest' : pas de film, on est déjà sur le palier (le film se revoit avec replay())
-  if (opt.mode === 'intro' || opt.mode === 'rest') { setTimes(3.0, 0.3, 6.7, 0); once = true; } else if (opt.mode === 'short') { setTimes(1.3, 0.2, 3.1, 0); once = true; } else setTimes(3.8, 0.7, 16.5, 2.8);
+  if (opt.mode === 'intro' || opt.mode === 'rest') { setTimes(3.0, 0.3, opt.walk || 6.7, 0); once = true; } else if (opt.mode === 'short') { setTimes(1.3, 0.2, 3.1, 0); once = true; } else setTimes(3.8, 0.7, 16.5, 2.8);   // opt.walk : durée de la montée (le souvenir prend son temps devant les portraits)
   let clk = opt.mode === 'rest' ? (opt.gate ? 3.0 * 0.78 : T0 + T_WALK) : 0, started = !!opt.raw, warm = 0, paused = false, shiftTo = 0, shiftNow = 0, aimPx = null;
   // 'hold' : la scène est prête et dessinée sur la première image du film (le château vu de l'allée), mais le film attend go() : c'est ce qu'on découvre en grattant la page d'arrivée
   let held = !!opt.hold, noIn = false, heldN = 0;
@@ -1986,7 +1986,7 @@ export function createHall(canvas, portraits, big, onPick, opt = {}) {
       const bob = Math.sin(d * 4.3) * (once ? 0.008 : 0.022) * (1 - sm(0.9, 1, u)) + (once && arrived ? Math.sin(ts / 1000 * 0.9) * 0.012 : 0);
       cam.position.set(Math.sin(d * 0.42) * 0.16 * (1 - sm(0.8, 0.97, u)), eyeY(d) + bob + 0.25 * sm(0.85, 1, u), zAt(d));
       // le regard balaie doucement les portraits, à gauche puis à droite, et finit sur le grand cadre
-      const a = d + 5.2, sway = Math.sin(d * 0.5) * 1.55 * sm(0.5, 3, d) * (1 - sm(0.8, 0.97, u));
+      const a = d + 5.2, sway = Math.sin(d * 0.5) * 1.55 * (opt.sway || 1) * sm(0.5, 3, d) * (1 - sm(0.8, 0.97, u));
       tgt.set(sway, (floorAt(a - 0.5) + floorAt(a) + floorAt(a + 0.5)) / 3 + 1.75, zAt(a)).lerp(once ? tg3 : tg2, sm(0.8, 0.98, u)); cam.lookAt(tgt);
     }
     inside = d > 0.2;

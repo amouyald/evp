@@ -1,6 +1,6 @@
 // La Tapisserie de Tharoiseau : la frise du souvenir. Une scène brodée par moment du week-end, des arbres entrelacés entre elles,
 // des bordures aux emblèmes des corporations. La scène en cours se brode sous nos yeux ; celles à venir ne sont encore que tracées à la craie.
-import * as B from './broderie.js';
+import * as B from './broderie.js?v=3';
 const W0 = B.WOOL, H0 = 440, BH = 48, GY = H0 - BH - 26, CAP = 84, TREE = 46, FIG = 1.25;   // FIG : les personnages remplissent le registre, comme à Bayeux
 
 // ------------------------------------------------------------------ les dessins de chaque scène (coordonnées de la tapisserie, hauteur 440)
@@ -52,6 +52,18 @@ export const DESSINS = {
   parchemins: (g, w) => { B.scroll(g, w / 2 + 40, GY - 50, 1.4, true); B.falconMotif(g, w / 2 + 20, GY - 170, 1.2, 0.6); B.figure(g, w / 2 - 70, GY + 8, 1.2, { tunic: W0.violet, legs: W0.ochre, pose: 'point', dir: 1 }); },
 };
 
+// ------------------------------------------------------------------ l'aiguille : acier poli, chas ouvert, dessinée une fois
+const NEEDLE = (() => {
+  const c = document.createElement('canvas'); c.width = 600; c.height = 80; const g = c.getContext('2d'); g.scale(4, 4);   // 150 × 20, pointe en (146, 10), chas en (14, 10)
+  const body = new Path2D(); body.moveTo(146, 10); body.bezierCurveTo(110, 8.6, 60, 7.4, 30, 7.3); body.quadraticCurveTo(5, 7, 5, 10); body.quadraticCurveTo(5, 13, 30, 12.7); body.bezierCurveTo(60, 12.6, 110, 11.4, 146, 10); body.closePath();
+  const gr = g.createLinearGradient(0, 7, 0, 13); gr.addColorStop(0, '#5f646c'); gr.addColorStop(0.3, '#f7f9fb'); gr.addColorStop(0.55, '#aeb4bc'); gr.addColorStop(1, '#4b5058');
+  g.fillStyle = gr; g.fill(body); g.strokeStyle = 'rgba(30,30,36,.6)'; g.lineWidth = 0.45; g.stroke(body);
+  g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.ellipse(15, 10, 6.5, 1.05, 0, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over';
+  g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 0.45; g.beginPath(); g.moveTo(26, 8.5); g.bezierCurveTo(60, 8.4, 100, 9.1, 138, 9.8); g.stroke();
+  return c;
+})();
+const NSH = (() => { const c = document.createElement('canvas'); c.width = 600; c.height = 80; const g = c.getContext('2d'); try { g.filter = 'blur(3px)'; } catch (e) { /* tant pis */ } g.globalAlpha = 0.35; g.drawImage(NEEDLE, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#1b120a'; g.fillRect(0, 0, 600, 80); return c; })();
+
 // ------------------------------------------------------------------ la tapisserie
 export function createTapisserie(canvas, F, list, o = {}) {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -96,13 +108,22 @@ export function createTapisserie(canvas, F, list, o = {}) {
       ensure(it);
       if (it.p >= 1) g.drawImage(it.cv, it.x, 0, it.w + TREE, H0);
       else { g.drawImage(it.chalk, it.x, 0, it.w + TREE, H0);
-        if (it.p > 0) {   // le front de broderie avance, irrégulier ; l'aiguille et son fil le suivent
-          const fx = it.x + (it.w + TREE) * it.p, c = it.cv;
-          g.save(); g.beginPath(); g.moveTo(it.x, 0); for (let y = 0; y <= H0; y += 22) g.lineTo(fx + Math.sin(y * 0.09 + it.p * 9) * 10 + ((y * 37) % 13), y); g.lineTo(it.x, H0); g.closePath(); g.clip();
-          g.drawImage(c, it.x, 0, it.w + TREE, H0); g.restore();
-          const ny = 150 + Math.sin(now / 160) * 70;
-          g.save(); g.strokeStyle = '#d6d6d6'; g.lineWidth = 2.4; g.lineCap = 'round'; g.beginPath(); g.moveTo(fx + 30, ny + 40); g.lineTo(fx - 6, ny - 4); g.stroke();
-          g.strokeStyle = W0.ochre; g.lineWidth = 1.5; g.beginPath(); g.moveTo(fx + 30, ny + 40); g.bezierCurveTo(fx + 60, ny + 80, fx + 20, ny + 110, fx + 48, ny + 150); g.stroke(); g.restore();
+        if (it.p > 0) {   // la broderie gagne la toile par un front doux, légèrement penché ; l'aiguille pique devant, son fil de laine la suit
+          const fx = it.x + (it.w + TREE) * it.p, c = it.cv, lx = (fx - it.x) * 2;
+          if (!st.fr) st.fr = document.createElement('canvas'); const fr = st.fr; if (fr.width !== c.width || fr.height !== c.height) { fr.width = c.width; fr.height = c.height; }
+          const fg = fr.getContext('2d'); fg.globalCompositeOperation = 'source-over'; fg.clearRect(0, 0, fr.width, fr.height); fg.drawImage(c, 0, 0);
+          const gm = fg.createLinearGradient(lx - 90, 0, lx + 8, 16); gm.addColorStop(0, 'rgba(0,0,0,1)'); gm.addColorStop(1, 'rgba(0,0,0,0)');
+          fg.globalCompositeOperation = 'destination-in'; fg.fillStyle = gm; fg.fillRect(0, 0, fr.width, fr.height);
+          g.drawImage(fr, it.x, 0, it.w + TREE, H0);
+          const tt = (now - it.t0) / 1000, ny = 112 + 200 * (0.5 + 0.5 * Math.sin(tt * 1.9)), push = 7 * Math.sin(tt * 11), s = 0.62, th = 2.35, ca = Math.cos(th), sa = Math.sin(th);
+          const tx = fx - 18 + ca * push, ty = ny + sa * push, ex = tx - ca * 132 * s, ey = ty - sa * 132 * s;
+          g.save(); g.lineCap = 'round';   // le fil : du chas, il retombe vers la partie déjà brodée
+          const bx = fx - 70 - 30 * Math.sin(tt * 0.9), by = ny + 70;
+          g.strokeStyle = 'rgba(60,35,10,.35)'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(ex + 1, ey + 2); g.bezierCurveTo(ex + 26, ey - 30, bx + 40, by - 90, bx + 1, by + 2); g.stroke();
+          g.strokeStyle = W0.gold; g.lineWidth = 1.8; g.beginPath(); g.moveTo(ex, ey); g.bezierCurveTo(ex + 26, ey - 32, bx + 40, by - 92, bx, by); g.stroke();
+          g.translate(tx, ty); g.rotate(th);
+          g.drawImage(NSH, -146 * s + 4, -10 * s + 6, 150 * s, 20 * s); g.drawImage(NEEDLE, -146 * s, -10 * s, 150 * s, 20 * s);
+          g.restore();
         } }
       if (it.i === st.focus && it.p >= 1) {   // la scène en cours, éclairée
         const rg = g.createRadialGradient(it.x + it.w / 2, H0 * 0.55, 30, it.x + it.w / 2, H0 * 0.55, it.w * 0.9); rg.addColorStop(0, 'rgba(255,200,120,.16)'); rg.addColorStop(1, 'rgba(255,200,120,0)'); g.fillStyle = rg; g.fillRect(it.x - 40, 0, it.w + 80, H0);
@@ -113,11 +134,11 @@ export function createTapisserie(canvas, F, list, o = {}) {
     const ed = g.createLinearGradient(0, 0, w, 0); ed.addColorStop(0, 'rgba(10,6,3,.75)'); ed.addColorStop(0.08, 'rgba(10,6,3,0)'); ed.addColorStop(0.92, 'rgba(10,6,3,0)'); ed.addColorStop(1, 'rgba(10,6,3,.75)'); g.fillStyle = ed; g.fillRect(0, 0, w, h);
     const tp = g.createLinearGradient(0, 0, 0, h); tp.addColorStop(0, 'rgba(0,0,0,.35)'); tp.addColorStop(0.04, 'rgba(0,0,0,0)'); g.fillStyle = tp; g.fillRect(0, 0, w, h);
   }
-  function loop(now) { st.raf = 0; let busy = Math.abs(st.xTo - st.x) > 0.5;
-    for (const it of items) if (it.p > 0 && it.p < 1) { busy = true;
-      if (it.hold) { if (Math.abs(st.xTo - st.x) < 12) { it.hold = false; it.t0 = now + 250; } continue; }   // l'aiguille attend que la scène soit devant nous
+  function loop(now) { st.raf = 0; let busy = Math.abs(st.xTo - st.x) > 0.5; const gap = st.ll ? now - st.ll : 0; st.ll = now;
+    for (const it of items) if (it.p > 0 && it.p < 1) { busy = true; if (st.paused) { it.t0 += gap; continue; }
+      if (it.hold) { if (Math.abs(st.xTo - st.x) < 12 && now >= (it.wait || 0)) { it.hold = false; it.t0 = now + 150; } continue; }   // l'aiguille attend que la scène soit devant nous
       it.p = Math.max(0.0001, Math.min(1, (now - it.t0) / st.dur)); if (it.p >= 1 && it.ok) { const f = it.ok; it.ok = null; setTimeout(f, 300); } }
-    if (!busy) st.last = 0;
+    if (!busy) { st.last = 0; st.ll = 0; }
     draw(now); if (busy) st.raf = requestAnimationFrame(loop); }
   const kick = () => { if (!st.raf) st.raf = requestAnimationFrame(loop); };
   canvas.addEventListener('click', e => { if (!o.onPick) return; const r = canvas.getBoundingClientRect(), k = r.height / H0, xx = (e.clientX - r.left - r.width / 2) / k + st.x; const it = items.find(t => xx >= t.x && xx <= t.x + t.w); if (it && it.p >= 1) o.onPick(it.i, it.key); });
@@ -125,10 +146,12 @@ export function createTapisserie(canvas, F, list, o = {}) {
   return {
     items,
     // aller à une scène ; la broder si elle ne l'est pas encore. La promesse se tient quand la broderie est finie.
-    focus(i, stitch = true) { const it = items[i]; if (!it) return Promise.resolve(); st.focus = i; st.xTo = it.x + it.w / 2;
-      if (stitch && it.p < 1) { ensure(it); it.hold = true; it.p = 0.0001; kick(); return new Promise(ok => { it.ok = ok; setTimeout(ok, st.dur + 9000); }); }
+    // o.jump : la toile se place d'un coup sur la scène (avant de monter en grand) ; o.delay : l'aiguille attend que la toile ait fini de grandir
+    focus(i, stitch = true, o = {}) { const it = items[i]; if (!it) return Promise.resolve(); st.focus = i; st.xTo = it.x + it.w / 2; if (o.jump) st.x = st.xTo;
+      if (stitch && it.p < 1) { ensure(it); it.hold = true; it.p = 0.0001; it.wait = performance.now() + (o.delay || 0); kick(); return new Promise(ok => { it.ok = ok; setTimeout(ok, st.dur + 9000 + (o.delay || 0)); }); }
       it.p = 1; kick(); return new Promise(ok => setTimeout(ok, 700)); },
     done(i) { const it = items[i]; if (it) { it.p = 1; it.hold = false; if (it.ok) { const f = it.ok; it.ok = null; f(); } kick(); } },
     redraw: kick,
+    pause(b) { st.paused = !!b; kick(); },
   };
 }

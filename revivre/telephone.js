@@ -1,6 +1,6 @@
 // Le téléphone du souvenir : le vrai jeu (index.html et app.js, tels qu'en ligne), dans un cadre de téléphone,
 // branché sur le château figé au lieu de Supabase, à l'heure que choisit le film. Rien n'est écrit nulle part.
-import { SB } from './fige.js';
+import { SB } from './fige.js?v=3';
 
 // Ce code tourne DANS le téléphone, avant le jeu : stockage à part (le vrai jeu du même site n'est pas touché),
 // horloge du souvenir, appels au château servis par le film, pas de 3D (la cour en 3D est celle de la scène).
@@ -29,8 +29,10 @@ export async function makePhone(host, o) {
   const base = o.base;   // adresse du jeu (le dossier qui contient index.html et app.js)
   const [html, app] = await Promise.all([fetch(base + 'index.html', { cache: 'no-store' }).then(r => r.text()), fetch(base + 'app.js', { cache: 'no-store' }).then(r => r.text())]);
   const V = (/const V = '(\d+)'/.exec(app) || [])[1] || '0';
-  const code = app.replace(/import\('\.\/(scenes|faucon|boulier)\.js/g, (m, n) => `import('${base}${n}.js`)
-    + '\n;window.__evp = { S, refresh, render, paintChrome, arrival, roomShow, rulesShow, pontLower, annShow, playerCard, ACT, shell, reveal, toast };\n';
+  // retouches du souvenir, dans cette copie seulement : le pont-levis tombe plus lentement, pour qu'on le voie
+  const slow = s => s.replace('const t0 = performance.now(), D = 1600;', 'const t0 = performance.now(), D = 3000;').replace('setTimeout(end, 4200);', 'setTimeout(end, 7000);').replace('navigator.vibrate(40); setTimeout(end, 750);', 'navigator.vibrate(40); setTimeout(end, 1500);');
+  const code = slow(app).replace(/import\('\.\/(scenes|faucon|boulier)\.js/g, (m, n) => `import('${base}${n}.js`)
+    + '\n;window.__evp = { S, refresh, render, paintChrome, arrival, roomShow, rulesShow, pontLower, annShow, playerCard, ACT, shell, reveal, toast, reset: () => { ARRIVING = false; ROOM_DONE = null; } };\n';
   const blob = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
   const doc = html.replace('<head>', `<head><base href="${base}"><script>(${shim.toString()})()<\/script>`)
     .replace(/<script type="module" src="app\.js[^"]*"><\/script>/, `<script type="module" src="${blob}"><\/script>`);

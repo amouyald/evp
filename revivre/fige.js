@@ -10,10 +10,10 @@ export const loadImg = src => new Promise((ok, ko) => { const i = new Image(); i
 export async function loadFige(key) {
   const [base, events, ledger, faces] = await Promise.all([post('souvenir', { p_key: key, p_part: 'base' }), post('souvenir', { p_key: key, p_part: 'events' }), post('souvenir', { p_key: key, p_part: 'ledger' }), post('souvenir_faces', { p_key: key }).catch(() => ({}))]);
   if (!base || base.err) throw new Error(base && base.err === 'auth' ? 'clé' : 'données');
-  const f = new Fige(base, events, ledger || [], faces && !faces.err ? faces : {});
-  await f.loadFaces(); return f;
+  return new Fige(base, events, ledger || [], faces && !faces.err ? faces : {});   // les visages se décodent à part (loadFaces), quand la page a fini d'être grattée
 }
 export const photoOf = (key, id) => post('souvenir', { p_key: key, p_part: 'photo', p_arg: id });
+export const thumbsTo = (key, iso) => post('souvenir', { p_key: key, p_part: 'thumbs', p_arg: iso });
 
 export class Fige {
   constructor(base, ev, ledger, faces) {
@@ -35,7 +35,8 @@ export class Fige {
     this.cfg = base.config || {};
     this.img = new Map(); this.src = new Map();
   }
-  async loadFaces() {
+  loadFaces() { return this.facesP || (this.facesP = this.decodeFaces()); }
+  async decodeFaces() {
     await Promise.all(this.all.map(async p => { const s = this.facesOver[p.id] || p.selfie; if (!s || !/^data:image\//.test(s)) return; this.src.set(p.id, s); try { this.img.set(p.id, await loadImg(s)); } catch (e) { /* une tête manquante n'arrête rien */ } }));
   }
   P(name) { return this.byName.get(name); }
