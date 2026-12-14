@@ -132,7 +132,7 @@ export function chapitres(K) {
       async run(i) {
         const s = S(), host = C().host; K.at(C().t[i]); let box = null;
         await K.brode(i, () => { box = K.cardAdd(`<div class="defis">${s.d0.map((d, k) => defiCard(d, { r: [-4, 3, -2][k], st: false, cls: 'k' + k })).join('')}</div>`); });
-        await K.say(`<b>${hm(s.d0[0].T)}</b> : les défis s'ouvrent. Chacun mise 10 points, le vainqueur rafle la cagnotte. Les trois premiers visent… ${nm(host.id)}.`, { to: s.d0[2].T + 40e3 });
+        await K.say(`<b>${hm(s.d0[0].T)}</b> : premier défi du week-end. Chacun mise 10 points, le vainqueur rafle la cagnotte. Les trois premiers visent… ${nm(host.id)}.`, { to: s.d0[2].T + 40e3 });
         const tgt = () => box && [...box.querySelectorAll('.k0 .fc')].find(im => im.src === K.face(host.id));
         let hit = false; box.addEventListener('click', e => { if (e.target === tgt()) { hit = true; e.target.classList.add('bouh'); K.sfx('toc'); } });
         if (!tgt()) D.k++; else await K.geste({ text: `<b>À vous :</b> faites sursauter ${nm(host.id)}, touchez sa tête.`, where: () => { const im = tgt(); if (!im) return null; const r = im.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, done: () => hit, act: () => { const im = tgt(); if (im) im.click(); } });
@@ -169,7 +169,7 @@ export function chapitres(K) {
         await K.brode(i, () => { pl = planche(0, { cls: 'sealed' }); const sl = pl.querySelector(`.pq[data-n="${q.n}"]`); sl.classList.add('seal'); sl.addEventListener('click', () => { if (opened) return; opened = true; K.sfx('sceau'); K.at(q.T + 20e3); pl.light(q.n); K.sfx('etoiles'); }); });
         await K.geste({ text: `Huit parchemins cachés dans le château, huit objets magiques. <b>Brisez le sceau du n° ${q.n}.</b>`, where: () => K.mid(K.rectEl(pl.querySelector(`.pq[data-n="${q.n}"]`))), done: () => opened, act: () => pl.querySelector(`.pq[data-n="${q.n}"]`).click() });
         await K.say(`<b>${hm(q.T)}</b> : ${nm(q.p)} trouve le premier parchemin, ${OBJ[q.n][0].toLowerCase()}. Son pouvoir : il ${OBJ[q.n][1]}.`, { to: q.T + 3 * 60e3 });
-        await K.say('Les sept autres resteront cachés jusqu\'au samedi soir. Chacun son pouvoir : l\'épée vole une victoire, la couronne gracie un condamné…', { to: C().t[i + 1] - 20e3 });
+        await K.say('Les sept autres tomberont un à un, jusqu\'au samedi soir. Chacun son pouvoir : l\'épée vole une victoire, la couronne gracie un condamné…', { to: C().t[i + 1] - 20e3 });
         await K.cardOff();
       } },
 
@@ -202,7 +202,7 @@ export function chapitres(K) {
         const s = S(); K.at(C().t[i]); await K.brode(i);
         const host = document.createElement('div'); host.className = 'falchost'; document.body.appendChild(host); let pli = null;
         const fly = async () => { try { const m = await import('../faucon.js?v=11'); const f = m.flyFalcon(host); K.sfx('faucon'); await K.sleep(m.DROP * 1000); pli = K.cardAdd(`<div class="pli"><div class="pls">🦅</div><small>Le faucon de ${nm(s.falconBy)} · à tout le château</small><p>« ${esc(s.falconTxt)} »</p></div>`); await f.done; } catch (e) { pli = pli || K.cardAdd(`<div class="pli"><small>Le faucon de ${nm(s.falconBy)}</small><p>« ${esc(s.falconTxt)} »</p></div>`); } host.remove(); };
-        await K.say(`Samedi, <b>${hm(s.falconT)}</b> : ${nm(s.falconBy)} lâche le faucon. Une question, pour tout le château, à la première heure.`, { to: s.falconT + 60e3, min: 9500, during: () => { fly(); } });
+        await K.say(`Samedi, <b>${hm(s.falconT)}</b> : ${nm(s.falconBy)} lâche le faucon. Une question urgente, pour tout le château.`, { to: s.falconT + 60e3, min: 9500, during: () => { fly(); } });
         const g = s.giftAfter, L = s.gifts.filter(x => x.T <= C().t[i + 1]).slice(-5);
         await K.cardOff();
         K.cardAdd(`<div class="gifts"><h3>Les largesses <small>· 3 points, et un mot</small></h3>${L.map(x => `<div class="gf${x === g ? ' hi' : ''}">${face(x.a)}<span class="ar">→</span>${face(x.b)}<p><b>${nm(x.a)}</b> à <b>${nm(x.b)}</b> : « ${esc(x.t || '')} »</p></div>`).join('')}</div>`);
@@ -257,14 +257,15 @@ export function chapitres(K) {
           const r = el.querySelector('input'), o = el.querySelector('output'); r.addEventListener('input', () => { o.textContent = r.value + ' cm'; });
           el.querySelector('button').addEventListener('click', () => { if (val != null) return; val = +r.value; el.classList.add('rendu'); K.sfx('page'); });
         });
-        await K.say(`Depuis samedi matin, le grimoire cache un problème. Une seule copie par joueur ; <b>12 points</b> pour le premier qui trouve.`, { to: C().t[i] + 60e3 });
+        await K.say(`Depuis samedi matin, le grimoire cache un problème. Une copie par joueur : <b>12 points</b> si la toute première est juste, 4 sinon.`, { to: C().t[i] + 60e3 });
         const r = el.querySelector('input');
         await K.geste({ text: '<b>À vous :</b> glissez jusqu\'à votre réponse, puis rendez votre copie.', total: 20000, where: () => K.mid(K.rectEl(val == null && +r.value === 0 ? r : el.querySelector('button'))),
           done: () => val != null, act: () => { if (+r.value === 0) { r.value = 16; r.dispatchEvent(new Event('input')); } else el.querySelector('button').click(); }, multi: true });
         const cop = el.querySelector('.cop'), rows = [...s.enigBefore.map(x => ({ t: x.T, p: x.p, a: x.a, ok: x.ok })), ...(val != null ? [{ you: true, a: val }] : [])];
         rows.forEach((x, k) => setTimeout(() => cop.insertAdjacentHTML('beforeend', `<li class="${x.ok ? 'ok' : ''}${x.you ? ' you' : ''}">${x.you ? '<b>Vous</b>' : `<b>${hm(x.t)}</b>${face(x.p)}${nm(x.p)}`}<span>${esc(String(x.a))} cm</span>${x.ok ? '<i>✓</i>' : ''}</li>`), 300 + k * 450));
         const near = val != null && Math.abs(val - 119.5) <= 5;
-        await K.say(`Réponse : <b>119,5 cm</b>, la taille d'un enfant${near ? ', bravo !' : '. Le piège ? Le réflexe des 16 cm.'} À <b>${hm(ok.T)}</b>, ${nm(ok.p)} est le seul à trouver : 12 points.`, { to: ok.T + 40e3, min: 8000 });
+        const f1 = s.enig[0], prime = f1 && f1.ok && f1 === ok;
+        await K.say(`${near ? 'Bravo ! ' : ''}Réponse : <b>119,5 cm</b>. À <b>${hm(ok.T)}</b>, ${nm(ok.p)} est le seul à trouver${prime ? ', et touche les 12 points.' : `. Les 12 points ? Perdus dès ${hm(f1.T)} : la toute première copie était fausse.`}`, { to: ok.T + 40e3, min: 8000 });
         await K.cardOff();
       } },
 
@@ -279,15 +280,15 @@ export function chapitres(K) {
         try { if (!BOUL) { const m = await import('../boulier.js?v=11'); BOUL = m.createBoulier() || false; } boul = BOUL || null; if (boul) { boul.rest(); boul.mount(host.querySelector('.bh')); boul.spin(); } } catch (e) { boul = null; }
         if (boul) setTimeout(() => K.sfx('boule'), 1300);
         const reveal = boul ? boul.reveal({ t: 'Quelqu\'un, ici… ' + cap1(txt).replace(/^A /, 'a ').replace(/…$/, '') + '.' }) : Promise.resolve();
-        await K.say(`Toutes les deux heures, le boulier tire une rumeur, sans nom. Si le château devine juste, le coupable file au pilori.`, { to: r.T - 60e3, min: 7000 });
+        await K.say(`Toutes les deux heures, le boulier tire une rumeur, sans nom. Ceux qui devinent de qui il s'agit marquent 5 points.`, { to: r.T - 60e3, min: 7000 });
         await Promise.race([reveal, K.sleep(6000)]);
         if (!boul) host.querySelector('.bh').innerHTML = `<div class="slip">Quelqu'un, ici… ${esc(txt)}</div>`;
         const bv = host.querySelector('.bv'); bv.innerHTML = opts.map(id => `<button type="button" data-id="${id}">${face(id)}<b>${nm(id)}</b></button>`).join(''); host.classList.add('voting');
         bv.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { if (vote) return; vote = b.dataset.id; host.classList.add('voted'); bv.querySelectorAll('button').forEach(x => { x.classList.toggle('right', x.dataset.id === who); x.classList.toggle('wrong', x.dataset.id === vote && vote !== who); }); K.sfx(vote === who ? 'foule' : 'huee', 0.7); }));
         await K.geste({ text: `<b>À vous de voter :</b> qui, ici, ${esc(txt.replace(/^A /, 'a ').replace(/^Est /, 'est '))} ?`, where: () => K.mid(K.rectEl(bv.querySelector(`[data-id="${who}"]`))), done: () => !!vote, act: () => bv.querySelector(`[data-id="${who}"]`).click() });
         host.querySelector('.bres').innerHTML = vote === who ? 'Bien vu !' : `Raté : c'était ${nm(who)}.`;
-        const nx = s.rumNext;
-        await K.say(`${vote === who ? 'Bien vu' : 'Le château, lui, a trouvé'} : à <b>${hm(r.T)}</b>, ${nm(who)} file au pilori. ${nx ? `À ${hm(nx.T)}, ${nm(nx.a)} tombera aussi : « ${esc(String(nx.t || '').replace(/^./, c => c.toLowerCase()))} ».` : ''}`, { to: C().t[i + 1] - 15e3, min: 8000 });
+        const nx = s.rumNext, bons = K.F.ledger.filter(l => l.k === 'rumeur' && l.d === 5 && Math.abs(l.T - r.T) < 90e3).length;
+        await K.say(`${vote === who ? 'Bien vu' : 'Le château, lui, a trouvé'} : à <b>${hm(r.T)}</b>, ${bons} joueurs devinent juste, +5 chacun. ${nx ? `Deux heures plus tard, ${nm(nx.a)} tombe à son tour : « ${esc(String(nx.t || '').replace(/^./, c => c.toLowerCase()))} ».` : ''}`, { to: C().t[i + 1] - 15e3, min: 8000 });
         await K.cardOff(); if (boul && boul.el) boul.el.remove();   // le contexte 3D reste, prêt pour un autre passage
       } },
 
@@ -337,7 +338,7 @@ export function chapitres(K) {
           K.cour.spot(null); } else D.k++;
         K.cour.setDisco(false);
         const h = s.hibou, phP = h ? K.phoneAt(h.T + 20e3, { vu: true }) : null; let up = false;
-        await K.say(h ? `Le château s'endort. À <b>${hm(h.T)}</b>, une seule âme debout : ${nm(h.p)}. La chouette le note : +${h.d} points.` : 'Le château s\'endort.', { to: h ? h.T + 30e3 : C().t[i + 1] - 20e3, flowMs: 6000, min: 8000,
+        await K.say(h ? `Le château s'endort. À <b>${hm(h.T)}</b>, un seul joueur ouvre encore le jeu : ${nm(h.p)}. La chouette le note, +${h.d} points.` : 'Le château s\'endort.', { to: h ? h.T + 30e3 : C().t[i + 1] - 20e3, flowMs: 6000, min: 8000,
           during: async () => { const ph = await phP; await K.until(() => !CLK.dur || CLK.t >= h.T, 9000); if (!ph || h.p !== ph.game().S.st.me.id) return; K.phoneUp(true); up = true; K.sfx('hibou'); try { ph.game().hibouShow(h.d); } catch (e) { /* rien */ } } });
         if (up) await K.hold(4200);
         K.phoneUp(false); await K.wait(400); K.phoneClean();
@@ -358,7 +359,8 @@ export function chapitres(K) {
         }
         const [a, b] = s.ghost;
         await K.say(`Le fantôme ! <b>${hm(s.ghostT[0])}</b> : ${nm(a)} le débusque${b ? `, ${nm(b)} deux minutes après` : ''}. Les ${s.nSecrets} secrets du château sont percés.`, { to: s.ghostT[0] + 60e3 });
-        K.secretCard('👻', 'Le fantôme', '+3 points', 'Il hantait les fenêtres éclairées. Trois coups, et il sort.', `Secret du château · ${s.nSecrets} sur ${s.nSecrets}`);
+        const gp = (K.F.ledger.find(l => l.k === 'oeuf' && l.r === 'fantome' && l.p === a) || {}).d || 2;
+        K.secretCard('👻', 'Le fantôme', `+${gp} points`, 'Il hantait les fenêtres éclairées. Trois coups, et il sort.', `Secret du château · ${s.nSecrets} sur ${s.nSecrets}`);
         await K.wait(2600); await K.cardOff();
       } },
 
