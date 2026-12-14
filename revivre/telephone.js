@@ -1,6 +1,6 @@
 // Le téléphone du souvenir : le vrai jeu (index.html et app.js, tels qu'en ligne), dans un cadre de téléphone,
 // branché sur le château figé au lieu de Supabase, à l'heure que choisit le film. Rien n'est écrit nulle part.
-import { SB } from './fige.js?v=9';
+import { SB } from './fige.js?v=10';
 
 // Ce code tourne DANS le téléphone, avant le jeu : stockage à part (le vrai jeu du même site n'est pas touché),
 // horloge du souvenir, appels au château servis par le film, pas de 3D (la cour en 3D est celle de la scène).
@@ -30,6 +30,7 @@ function shim() {
 // - le tampon : il tombe d'un coup (0,2 s), frappe (onde dorée, le contrat tressaute, la cire s'écrase),
 //   se relève en 0,75 s au total ; l'emblème de la corporation reste frappé en or dans la cire, et « ✓ Contrat signé » remplace la consigne.
 const LOOK = `.reveal .hskip{display:none!important}
+.hire .contrat p .hw{animation-duration:.65s}
 .hire.stamping .hstamp{animation:hstamp2 .75s cubic-bezier(.55,0,.45,1) both}
 .hire.stamping .hwax{animation:hsquash2 .75s both}
 .hire.stamping .hwax .emb{opacity:.95;mix-blend-mode:normal;filter:sepia(1) saturate(2.2) brightness(1.15) contrast(1.1) drop-shadow(0 -1px 0 rgba(0,0,0,.55)) drop-shadow(0 1px 0 rgba(255,255,255,.3));transition:opacity .12s .2s}
@@ -51,13 +52,15 @@ export async function makePhone(host, o) {
   const V = (/const V = '(\d+)'/.exec(app) || [])[1] || '0';
   // retouches du souvenir, dans cette copie seulement : le pont-levis tombe plus lentement, pour qu'on le voie
   // et window.__vite (le visiteur passe l'animation) le pose d'un coup
+  // le contrat s'écrit plus vite (une ligne toutes les 0,7 s au lieu de 1,05 s : il se pose vers 6,7 s au lieu de 9,3 s),
   // et le tampon du contrat frappe plus vite (le contrat s'en va à 1,5 s au lieu de 1,9 s, disparaît à 2,2 s au lieu de 2,8 s)
   const slow = s => s.replace('const t0 = performance.now(), D = 1600;', 'const t0 = performance.now(), D = 3000;').replace('setTimeout(end, 4200);', 'setTimeout(end, 7000);')
     .replace('navigator.vibrate(40); setTimeout(end, 750);', 'navigator.vibrate(40); setTimeout(end, window.__vite ? 60 : 1500);')
     .replace('const step = now => { const k = Math.max(0, Math.min(1, (now - t0) / D))', 'const step = now => { const k = window.__vite ? 1 : Math.max(0, Math.min(1, (now - t0) / D))')
+    .replace('animation-delay:${1.3 + i * 1.05}s', 'animation-delay:${0.9 + i * 0.7}s').replace('}, 1300 + L.length * 1050 + 500));', '}, 900 + L.length * 700 + 300));')
     .replace("setTimeout(() => el.classList.add('signed'), 1900);", "setTimeout(() => el.classList.add('signed'), 1500);")
     .replace('if (inWalls()) setTimeout(() => rulesShow(false), 400); }, 2800); },', 'if (inWalls()) setTimeout(() => rulesShow(false), 400); }, 2200); },');
-  const ret = slow(app); ['D = 3000', 'setTimeout(end, 7000)', "add('signed'), 1500)", '}, 2200); },'].forEach(m => { if (!ret.includes(m)) console.warn('souvenir : retouche du jeu non appliquée :', m); });
+  const ret = slow(app); ['D = 3000', 'setTimeout(end, 7000)', '0.9 + i * 0.7', '900 + L.length * 700', "add('signed'), 1500)", '}, 2200); },'].forEach(m => { if (!ret.includes(m)) console.warn('souvenir : retouche du jeu non appliquée :', m); });
   const code = ret.replace(/import\('\.\/(scenes|faucon|boulier)\.js/g, (m, n) => `import('${base}${n}.js`)
     + '\n;window.__evp = { S, refresh, render, paintChrome, arrival, roomShow, rulesShow, pontLower, annShow, playerCard, ACT, shell, reveal, toast, reset: () => { ARRIVING = false; ROOM_DONE = null; } };\n';
   const blob = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));

@@ -8,11 +8,11 @@
 // quand il se passe quelque chose), et se fige quand le château attend un geste du visiteur.
 // Mise en page : en haut Gontran, toujours au même endroit, avec le numéro de l'étape ; en bas le parchemin (sa bande cousue porte
 // l'heure, le fil des chapitres et les boutons ; la tapisserie dessous) ; la scène entre les deux.
-import { loadFige, photoOf, thumbsTo, makeRpc } from './fige.js?v=9';
-import { makePhone } from './telephone.js?v=9';
-import { HOUSES, BUTLER, CRIER } from './maisons.js?v=9';
-import { SC, scratchMount, scratchKill, scratchOpen, drawPortrait } from './entree.js?v=9';
-import { createTapisserie } from './tapisserie.js?v=9';
+import { loadFige, photoOf, thumbsTo, makeRpc } from './fige.js?v=10';
+import { makePhone } from './telephone.js?v=10';
+import { HOUSES, BUTLER, CRIER } from './maisons.js?v=10';
+import { SC, scratchMount, scratchKill, scratchOpen, drawPortrait } from './entree.js?v=10';
+import { createTapisserie } from './tapisserie.js?v=10';
 
 const $ = s => document.querySelector(s);
 const Z = s => Date.parse(s);
@@ -237,8 +237,8 @@ const SCENES = [
       const end = C.t[1] - 30e3, sig = C.reg.filter(p => p !== C.host && p.atMs < end);
       registre('Les embauches', [C.host, ...sig].map(p => ({ t: p.atMs, p, html: `<span>${N(p)}</span>${emb(p.h)}` })));
       cour.spot({ ids: [C.host.id], kind: 'cdi', icon: '📜' }); setTimeout(() => { if (tok === D.tok && cour) cour.spot(null); }, 2600 / SPEED);
-      const pc = pace(sig.map(p => p.atMs), CLK.t, end, 620, { w: i => i < 2 ? 0.4 : 1 });
-      await say('Puis chacun reçoit son lien. Quatre corporations : <b>Salmons, Cookies, Kbis, Ultrasons</b>. Chaque point compte pour la sienne.', { to: end, map: pc.map, flowMs: pc.ms + 1500 });
+      const pc = pace(sig.map(p => p.atMs), CLK.t, end, 620, { w: i => i < 2 ? 0.4 : 1 });   // la forme du défilé ; sa durée est fixée : 8 s, le temps de lire
+      await say('Puis chacun reçoit son lien. Quatre corporations : <b>Salmons, Cookies, Kbis, Ultrasons</b>. Chaque point compte pour la sienne.', { to: end, map: pc.map, flowMs: 8000 });
       await cardOff();
     } },
 
@@ -487,7 +487,7 @@ async function boot() {
   SC.onEnter = enter; $('#enter').addEventListener('click', enter);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (START == null && !calm) scratchMount(); else scratchKill();
-  try { [F, mod3d] = await Promise.all([loadFige(KEY), import('../scenes.js?v=9')]); }
+  try { [F, mod3d] = await Promise.all([loadFige(KEY), import('../scenes.js?v=10')]); }
   catch (e) { return fail(/clé/.test(e.message) ? 'Ce château ne se visite que sur invitation.' : 'Le château ne répond pas. Réessayez plus tard.'); }
   C = casting(); F.cast = C; window.__F = F;
   const toile = SCENES.map(s => { const cap = s.cap().map(x => x.toUpperCase()); return { key: s.draw, draw: s.draw, cap, w: Math.max(360, Math.round(Math.max(...cap.map(x => x.length)) * 13.5 + 60)) }; });
