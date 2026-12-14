@@ -81,6 +81,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .ctl button svg{width:13px;height:13px;fill:currentColor}
 .ctl button[data-c="pause"]{background:#a3442e}
 .ctl button:disabled{opacity:.35}
+.ctl button[data-c="son"]{background:#5b3c27}.ctl button.off{opacity:.55}
 #frise{display:block;width:100%;height:var(--band);transition:height .9s cubic-bezier(.3,.1,.2,1);cursor:pointer}
 #parch.grand #frise{height:min(54vh,520px)}
 .gskip{position:absolute;right:12px;top:calc(var(--rail) + 10px);z-index:2;display:none;padding:8px 14px;border-radius:999px;background:#3c4b6d;color:#efe3c6;font:700 .86rem Inter,system-ui,sans-serif;box-shadow:0 0 0 2px #2a1f19}
@@ -336,6 +337,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .wall i{background-size:cover;background-position:center;border-radius:3px;box-shadow:0 4px 10px rgba(0,0,0,.5);animation:wallin .6s both;transition:transform .5s,box-shadow .5s}
 @keyframes wallin{from{opacity:0;transform:scale(1.6) rotate(-4deg)}}
 .wall i.zoom{transform:scale(2.2);z-index:2;box-shadow:0 0 0 3px #f7f2e6,0 20px 40px rgba(0,0,0,.7)}
+/* au tournage de la vidéo : pas de boutons « Passer » à l'image */
+.film .introskip,.film .gskip{display:none!important}
 /* téléphone en portrait */
 @media (max-width:700px) and (orientation:portrait){
   :root{--rail:44px;--band:clamp(84px,11vh,104px);--gz:84px}

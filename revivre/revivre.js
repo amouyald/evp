@@ -14,6 +14,7 @@ import { makePhone } from './telephone.js?v=11';
 import { HOUSES, BUTLER, CRIER } from './maisons.js?v=11';
 import { SC, scratchMount, scratchKill, scratchOpen, drawPortrait } from './entree.js?v=11';
 import { createTapisserie } from './tapisserie.js?v=11';
+import { createSon } from './son.js?v=11';
 
 const $ = s => document.querySelector(s);
 const Z = s => Date.parse(s);
@@ -23,6 +24,8 @@ const ease = x => x * x * (3 - 2 * x), easeIn = x => x * x * x, clamp = (x, a, b
 const PORTRAIT = () => innerWidth <= 700 && innerHeight > innerWidth;
 const Q = new URLSearchParams(location.search);
 const SPEED = clamp(+Q.get('x') || 1, 1, 20), LENT = clamp(+Q.get('lent') || 1, 1, 10);   // essais : le film en accéléré, le zoom au ralenti
+const FILM = Q.has('film');   // …?film=1 : le tournage de la vidéo (gestes faits d'eux-mêmes, vite ; le son est noté, rendu à part)
+if (FILM) document.documentElement.classList.add('film');
 const START = Q.has('scene') ? Math.max(0, Math.round(+Q.get('scene')) || 0) : null;      // …?scene=3 : droit à un chapitre
 const KEY = (() => { const m = /[#&]s=([a-f0-9]{8,40})\b/i.exec(location.hash || ''); if (m) { try { sessionStorage.setItem('evp_souvenir', m[1]); } catch (e) { /* rien */ } return m[1].toLowerCase(); } try { return sessionStorage.getItem('evp_souvenir'); } catch (e) { return null; } })();
 
@@ -49,6 +52,13 @@ function casting() {
   c.pont = ins[0].inMs + 4e3;
   return c;
 }
+
+// ------------------------------------------------------------------ le son : musique de ménestrel et bruits du château, tout synthétisé
+let MUTE = false; try { MUTE = localStorage.getItem('evp_rv_mute') === '1'; } catch (e) { /* rien */ }
+const SON = createSon({ muted: MUTE });
+const sfx = (n, v) => { if (window.__sonLog) window.__sonLog.push([performance.now(), n, v || 1]); if (!FILM) SON.play(n, null, v); };
+const sonOn = () => { if (window.__sonLog) window.__sonLog.push([performance.now(), '♪', 1]); if (!FILM) { SON.unlock(); SON.music(true); } };
+addEventListener('pointerdown', () => SON.unlock(), { once: true });
 
 // ------------------------------------------------------------------ le metteur en scène
 const D = { tok: 0, paused: false, next: false, i: -1, t0: 0, jump: null, wake: null, clockOn: false, courO: {}, orionLit: false };
@@ -145,7 +155,8 @@ const fingerOff = () => finger.classList.remove('on', 'tap');
 async function fingerTap(p) { if (!p) return; fingerAt(p); await wait(650); finger.classList.add('tap'); await wait(170); finger.classList.remove('tap'); }
 const mid = r => r && r.w > 0 ? { x: r.x + r.w / 2, y: r.y + r.h / 2 } : null;
 async function geste({ text, where, done, act, total = 12000, multi = false }) {
-  const pie = bubble(text, 'charge', null); D.next = false; frozen(true);
+  if (FILM) total = Math.min(total, 3800);   // au tournage, le doigt fantôme le fait vite
+  const pie = bubble(text, 'charge', null); D.next = false; frozen(true); sfx('anneau');
   const tok = D.tok; let el = 0, last = performance.now(), ring = null, auto = false, lastAct = 0;
   try {
     while (!done()) {
@@ -159,7 +170,7 @@ async function geste({ text, where, done, act, total = 12000, multi = false }) {
       if (auto && p && n - lastAct > 850 && !D.paused) { lastAct = n; await fingerTap(p); live(tok); act(p); if (!multi) { await until(done, 2500); break; } }
     }
   } finally { if (ring) ring.remove(); fingerOff(); frozen(false); D.next = false; }
-  bubState('done');
+  if (done()) sfx('ok'); bubState('done');
 }
 
 // ------------------------------------------------------------------ la tapisserie en grand : le parchemin monte, l'aiguille brode la scène et sa légende, il redescend
@@ -167,9 +178,10 @@ let tap = null;
 async function brode(i, onDown) {
   const f = $('#parch'), it = tap.items[i]; if (!it || it.p >= 1) { tap.focus(i, false); if (onDown) onDown(); return; }
   hush(); D.next = false; const p = tap.focus(i, true, { jump: true, delay: 950 / SPEED }); f.classList.add('grand');
+  const ai = setInterval(() => { if (!D.paused && it.p > 0 && it.p < 1) sfx('aiguille'); }, 1150);
   let vite = false;
   try { await until(() => { if (D.next) { D.next = false; vite = true; tap.done(i); } return it.p >= 1; }, 18000); await p; if (!vite) await hold(800); }
-  finally { f.classList.remove('grand'); }
+  finally { f.classList.remove('grand'); clearInterval(ai); }
   if (onDown) onDown();   // la scène paraît pendant que la toile redescend : ce que la légende brodée annonce est déjà là
   await wait(650);   // Gontran parle quand la toile est redescendue
 }
@@ -194,7 +206,8 @@ const phoneUp = on => { $('#phoneHost').classList.toggle('on', !!on); $('#ui').c
 
 // ------------------------------------------------------------------ la scène : registres, photos, secrets ; ce qu'on charge d'avance
 const card = $('#card');
-function cardAdd(html, into = card) { const w = document.createElement('div'); w.innerHTML = html.trim(); const el = w.firstElementChild; into.appendChild(el); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on'))); return el; }
+let pageAt = 0;
+function cardAdd(html, into = card) { if (performance.now() - pageAt > 500) { pageAt = performance.now(); sfx('page'); } const w = document.createElement('div'); w.innerHTML = html.trim(); const el = w.firstElementChild; into.appendChild(el); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on'))); return el; }
 async function cardOff() { card.querySelectorAll('.on').forEach(e => e.classList.remove('on')); await wait(400); card.innerHTML = ''; }
 const PRE = { ph: new Map(), thumbs: null };
 const photo = id => PRE.ph.get(id) || (PRE.ph.set(id, photoOf(KEY, id).then(r => r && (r.img || r.thumb)).then(src => src ? new Promise(ok => { const i = new Image(); i.onload = () => ok(src); i.onerror = () => ok(null); i.src = src; }) : null).catch(() => null)), PRE.ph.get(id));
@@ -234,7 +247,7 @@ const SCENES = [
         phoneUp(true); ph.game().reveal(h, 30); const vite = () => ph.tap('.reveal .hskip');   // le « Passer » du jeu : le contrat se pose d'un coup
         await say(`Vendredi, <b>${hm(C.host.atMs)}</b> : ${N(C.host)} ouvre le premier lien. Un selfie, trois questions sur son pire job… et le voilà embauché en <b>CDI</b>.`, { to: C.host.atMs + 40e3, min: 6500, onNext: vite });
         await waitFor(() => ph.$('.reveal.hire.landed'), 15000, vite);
-        await geste({ text: `Chez les <b>${houseOf(h)}</b> ! À vous de signer : <b>appuyez sur la cire</b>.`, where: () => mid(ph.rectOf('.reveal .hseal')), done: () => !!ph.$('.reveal.hire.stamping') || !ph.$('.reveal.hire'), act: () => ph.tap('.reveal .hseal') });
+        await geste({ text: `Chez les <b>${houseOf(h)}</b> ! À vous de signer : <b>appuyez sur la cire</b>.`, where: () => mid(ph.rectOf('.reveal .hseal')), done: () => !!ph.$('.reveal.hire.stamping') || !ph.$('.reveal.hire'), act: () => ph.tap('.reveal .hseal') }); sfx('tampon');
         await wait(2200); phoneUp(false);
       } else D.k += 2;
       // un seul temps fort : le voilà sur son socle, puis toutes les embauches de la journée défilent
@@ -254,12 +267,12 @@ const SCENES = [
       if (ph) {
         phoneUp(true); ph.win().__vite = false;
         // un temps fort : le compte à rebours, l'arrivée, le pont-levis qui s'abaisse au milieu de la phrase
-        let started = false; const go = async () => { if (started || tok !== D.tok) return; started = true; ctl.T = C.pont; await ph.refresh(); if (tok === D.tok) ph.game().arrival(true); };
+        let started = false; const go = async () => { if (started || tok !== D.tok) return; started = true; ctl.T = C.pont; await ph.refresh(); if (tok === D.tok) { ph.game().arrival(true); setTimeout(() => sfx('pont'), 900); } };
         const tm = setTimeout(go, 2600 / SPEED);
         await say(`Jusqu'à l'arrivée, le jeu reste fermé. <b>${hm(C.ins[0].inMs)}</b> : ${et(first.map(N))} arrivent, et le pont-levis s'abaisse.`, { to: C.pont, flowMs: 2600, min: 6500, onNext: () => { clearTimeout(tm); ph.win().__vite = true; } });
         clearTimeout(tm); await go();
         await waitFor(() => ph.$('#rules.roomlt .env'), 12000, () => { ph.win().__vite = true; });
-        await geste({ text: '<b>Une missive les attend :</b> rompez le sceau.', where: () => mid(ph.rectOf('#rules .env')), done: () => !!ph.$('#rules.crack') || !ph.$('#rules.roomlt'), act: () => ph.tap('#rules .env') });
+        await geste({ text: '<b>Une missive les attend :</b> rompez le sceau.', where: () => mid(ph.rectOf('#rules .env')), done: () => !!ph.$('#rules.crack') || !ph.$('#rules.roomlt'), act: () => ph.tap('#rules .env') }); sfx('sceau');
         // un temps fort : la chambre, puis les règles. Le doigt fantôme tourne les pages tant que le visiteur ne touche pas le téléphone ;
         // il ne referme jamais les règles. Dès que le visiteur prend la main, le doigt s'efface et Gontran l'attend (cercle plein) :
         // les règles refermées par le visiteur, ou un toucher sur Gontran, et c'est la suite.
@@ -319,7 +332,7 @@ const SCENES = [
       const lit = () => cour.orion().every(x => x.lit);
       if (lit()) D.k++; else await geste({ text: '<b>À vous :</b> touchez les trois étoiles.', total: 18000, multi: true, where: () => { const s = cour.orion().find(x => !x.lit); return s ? { x: s.x, y: s.y } : null; }, done: lit, act: p => tapCour(p) });
       D.orionLit = true; D.courO.egg = true; await wait(900);
-      secretCard('✨', 'Orion', '+3 points', 'La vraie ceinture est au-dessus du château. Et de nuit, une photo sous les étoiles rapporte 5 points de plus.', `Secret du château · 1 sur ${C.nSecrets}`);
+      sfx('etoiles'); secretCard('✨', 'Orion', '+3 points', 'La vraie ceinture est au-dessus du château. Et de nuit, une photo sous les étoiles rapporte 5 points de plus.', `Secret du château · 1 sur ${C.nSecrets}`);
       await say(`<b>Orion !</b> +3 points pour ${N(o.p)}${C.voeu ? ', +2 pour son vœu sur une étoile filante' : ''}. Les ${C.nSecrets} secrets seront tous trouvés.`, { to: o.T + 150e3 });
       await cardOff(); cour.lookUp(false); await wait(1000);
     } },
@@ -335,7 +348,7 @@ const SCENES = [
       await say(`Tout en haut du code du site, un faux code admin : <b>un appât</b>. ${N(v)} mord : <b>${C.burst} tentatives en une minute</b>${C.pal ? `, ${C.ch.length} en tout (prix du ${esc(C.pal.title.replace(/^(Le|La) /, ''))})` : ''}.`, { to: pil.T - 3e3, map: pc.map, flowMs: Math.max(pc.ms + 1500, 6500) });
       await cardOff();
       D.courO.tom = { [v.id]: 0 }; at(pil.T + 20e3); cour.spot({ ids: [v.id], kind: 'pilori', icon: '🍅' });
-      const tb = cardAdd('<button class="tomato" type="button" aria-label="Lancer une tomate"></button>'); let n = 0; tb.addEventListener('click', () => { n++; cour.tomato(v.id); });
+      const tb = cardAdd('<button class="tomato" type="button" aria-label="Lancer une tomate"></button>'); let n = 0; tb.addEventListener('click', () => { n++; cour.tomato(v.id); sfx('tomate'); }); sfx('huee');
       await geste({ text: `<b>${hm(pil.T)} : pilori</b>, ${Math.round((pil.u - pil.T) / 60e3)} minutes et ${pil.fine || 10} points d'amende. À vous : lancez-lui trois tomates !`, multi: true, total: 17000, where: () => mid((r => ({ x: r.left, y: r.top, w: r.width, h: r.height }))(tb.getBoundingClientRect())), done: () => n >= 3, act: () => tb.click() });
       await wait(600); tb.classList.remove('on');
       // un temps fort : la pluie de tomates, et la photo de la raclette prise pendant sa peine
@@ -353,7 +366,7 @@ const SCENES = [
 const prixImgs = {}; const prixImg = k => prixImgs[k] || (prixImgs[k] = prixImgOf(KEY, k).then(r => r && r.img ? new Promise(ok => { const i = new Image(); i.onload = () => ok(r.img); i.onerror = () => ok(null); i.src = r.img; }) : null).catch(() => null));
 const rectEl = el => { if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
 const K = { get F() { return F; }, get C() { return C; }, get cour() { return cour; }, get mod3d() { return mod3d; }, D, CLK, SPEED, HOUSES, KEY, $, esc, N, et, hm, membres, gainsOf, houseOf,
-  sleep, wait, until, live, at, flow, pace, say, geste, brode, hold, waitFor, cardAdd, cardOff, polaroid, photo, thumbs, secretCard, face, emb, mid, rectEl, tapCour, fingerAt, fingerOff, phoneAt, phoneUp, phoneClean, syncCour, prixImg };
+  sfx, sleep, wait, until, live, at, flow, pace, say, geste, brode, hold, waitFor, cardAdd, cardOff, polaroid, photo, thumbs, secretCard, face, emb, mid, rectEl, tapCour, fingerAt, fingerOff, phoneAt, phoneUp, phoneClean, syncCour, prixImg };
 SCENES.push(...chapitres(K));
 const BASE = SCENES.map((s, i) => SCENES.slice(0, i).reduce((a, x) => a + x.n, 0)), TOTAL = SCENES.reduce((a, x) => a + x.n, 0);
 const SOON = [];   // chapitres annoncés mais pas encore brodés (aucun : le week-end est entier)
@@ -368,7 +381,7 @@ async function film(from) {
   let i = from;
   for (;;) {
     if (i >= SCENES.length) { D.i = SCENES.length; D.tok++; clean(); paintBar(); await outro(); if (D.jump == null) await new Promise(ok => { D.wake = ok; }); i = D.jump; D.jump = null; continue; }
-    D.i = i; D.k = 0; D.tok++; D.t0 = performance.now(); clean(); paintBar();
+    D.i = i; D.k = 0; D.tok++; D.t0 = performance.now(); clean(); paintBar(); if (i) sfx('cloche');
     try { await SCENES[i].run(i); } catch (e) { if (!(e instanceof Saut)) console.error(e); }
     clean();
     if (D.jump != null) { const j = D.jump; D.jump = null; for (let k = i; k < j; k++) tap.done(k); i = j; continue; }
@@ -378,15 +391,18 @@ async function film(from) {
 function goto(i) { if (D.paused) setPause(false); D.jump = clamp(i, 0, SCENES.length - 1); D.tok++; if (D.wake) { const w = D.wake; D.wake = null; w(); } }
 
 // ------------------------------------------------------------------ la bande du parchemin : l'heure, les chapitres (curseur de laiton), précédent, pause, suivant
-const ICON = { prev: '<svg viewBox="0 0 24 24"><path d="M6 5h2.4v14H6zM19 5v14L9 12z"/></svg>', next: '<svg viewBox="0 0 24 24"><path d="M15.6 5H18v14h-2.4zM5 5v14l10-7z"/></svg>',
+const ICON = { son: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="1.6" fill="currentColor" fill-opacity=".001"/><path d="M4 9h4l5-4v14l-5-4H4z"/></svg>', mute: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" stroke-width="1.8"/></svg>', prev: '<svg viewBox="0 0 24 24"><path d="M6 5h2.4v14H6zM19 5v14L9 12z"/></svg>', next: '<svg viewBox="0 0 24 24"><path d="M15.6 5H18v14h-2.4zM5 5v14l10-7z"/></svg>',
   pause: '<svg viewBox="0 0 24 24"><path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg>', play: '<svg viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg>' };
 let CHAPS = [];
 function buildBar() {
   CHAPS = [...SCENES.map((s, i) => ({ label: s.label, t0: C.t[i], t1: C.t[i + 1] })), ...SOON.map(s => ({ ...s, soon: true }))];
   $('.segs').innerHTML = CHAPS.map((c, i) => `<button type="button" class="sg${c.soon ? ' soon' : ''}" data-i="${i}" ${c.soon ? 'disabled' : ''} title="${esc(c.label)}${c.soon ? ' (bientôt)' : ''}" aria-label="${esc(c.label)}${c.soon ? ', bientôt' : ''}"><i></i></button>`).join('');
-  $('.ctl').innerHTML = `<button type="button" data-c="prev" aria-label="Début du chapitre, puis chapitre précédent">${ICON.prev}</button><button type="button" data-c="pause" aria-label="Pause">${ICON.pause}</button><button type="button" data-c="next" aria-label="Chapitre suivant">${ICON.next}</button>`;
+  $('.ctl').innerHTML = `<button type="button" data-c="prev" aria-label="Début du chapitre, puis chapitre précédent">${ICON.prev}</button><button type="button" data-c="pause" aria-label="Pause">${ICON.pause}</button><button type="button" data-c="next" aria-label="Chapitre suivant">${ICON.next}</button><button type="button" data-c="son" aria-label="Couper le son">${ICON.son}</button>`;
 }
+function paintSon() { const b = $('.ctl [data-c="son"]'); if (!b) return; b.innerHTML = MUTE ? ICON.mute : ICON.son; b.setAttribute('aria-label', MUTE ? 'Remettre le son' : 'Couper le son'); b.classList.toggle('off', MUTE); }
+function setMute(on) { MUTE = !!on; SON.unlock(); SON.mute(MUTE); try { localStorage.setItem('evp_rv_mute', MUTE ? '1' : '0'); } catch (e) { /* rien */ } paintSon(); }
 function paintBar() {
+  paintSon();
   const p = $('.ctl [data-c="pause"]'); if (!p) return; p.innerHTML = D.paused ? ICON.play : ICON.pause; p.setAttribute('aria-label', D.paused ? 'Reprendre' : 'Pause');
   $('.ctl [data-c="next"]').disabled = D.i >= SCENES.length - 1;
   document.querySelectorAll('.sg').forEach((c, i) => { c.classList.toggle('done', i < D.i); c.classList.toggle('cur', i === D.i); if (i !== D.i) c.querySelector('i').style.width = ''; });
@@ -394,6 +410,7 @@ function paintBar() {
 function barCursor() { const c = CHAPS[D.i]; if (!c || c.soon) return; const el = $(`.sg[data-i="${D.i}"] i`); if (el) el.style.width = (100 * clamp((CLK.t - c.t0) / (c.t1 - c.t0), 0, 1)).toFixed(1) + '%'; }
 $('.rail').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.dataset.c === 'pause') setPause(!D.paused);
+  else if (b.dataset.c === 'son') setMute(!MUTE);
   else if (b.dataset.c === 'prev') goto(D.i >= SCENES.length ? SCENES.length - 1 : performance.now() - D.t0 > 3500 ? D.i : D.i - 1);
   else if (b.dataset.c === 'next') goto(D.i + 1);
   else if (b.dataset.i != null) goto(+b.dataset.i); });
@@ -403,10 +420,11 @@ addEventListener('keydown', e => {
   if (e.key === 'ArrowRight') { e.preventDefault(); if (e.shiftKey) { if (D.i < SCENES.length - 1) goto(D.i + 1); } else if (D.i >= SCENES.length) goto(0); else D.next = true; }   // la suite, ou passer l'animation en cours
   else if (e.key === 'ArrowLeft') { e.preventDefault(); goto(D.i >= SCENES.length ? SCENES.length - 1 : performance.now() - D.t0 > 3500 ? D.i : D.i - 1); }
   else if (e.key === ' ' || e.key === 'Spacebar') { e.preventDefault(); setPause(!D.paused); }
+  else if (e.key === 'm' || e.key === 'M') setMute(!MUTE);
 });
 const HELD = [];
 function setPause(on) {
-  D.paused = !!on; if (tap) tap.pause(on); if (cour) cour.setActive(!on);
+  D.paused = !!on; if (tap) tap.pause(on); if (cour) cour.setActive(!on); SON.pause(D.paused);
   const docs = [document]; try { if (phone) docs.push(phone.doc()); } catch (e) { /* rien */ }
   if (on) { for (const d of docs) for (const a of d.getAnimations()) if (a.playState === 'running') { a.pause(); HELD.push(a); } }
   else HELD.splice(0).forEach(a => { try { a.play(); } catch (e) { /* rien */ } });
@@ -427,14 +445,14 @@ function affiche(src) {
 }
 let hall = null, wantGo = false, entered = false;
 const PT = new Map();
-function enter() { if (entered) return; const b = $('#enter'); if (b) b.classList.add('go'); if (hall && hall.go) { entered = true; hall.go(); facesLater(); } else wantGo = true; }
+function enter() { SON.unlock(); if (entered) return; const b = $('#enter'); if (b) b.classList.add('go'); if (hall && hall.go) { entered = true; hall.go(); facesLater(); } else wantGo = true; }
 function butler(say, btns) {
   const g = $('#gate'); g.innerHTML = `<div class="butler">${BUTLER}<p>${esc(say)}</p></div><div class="gbody">${btns.map(([a, l, sec]) => `<button class="btn ${sec ? 'sec' : ''}" data-a="${a}">${esc(l)}</button>`).join('')}</div>`; g.classList.add('on');
 }
 const BUT = { no: 0 };
 const ACCUEIL = 'Bonsoir. Je crains que la fête ne soit finie : les invités sont repartis dimanche avec leurs points, leurs objets magiques et une légère odeur de raclette. Mais le château se visite. Je vous fais faire le tour ?';
 $('#gate').addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (!b) return;
-  if (b.dataset.a === 'oui') { courReady(); butler('Parfait. Si vous voulez bien me suivre.', []); setTimeout(() => $('#gate').classList.remove('on'), 1500); if (hall) hall.open(); skipBtn(); setTimeout(() => { if (!D.mem) souvenir(); }, 30000); }
+  if (b.dataset.a === 'oui') { sonOn(); courReady(); butler('Parfait. Si vous voulez bien me suivre.', []); setTimeout(() => $('#gate').classList.remove('on'), 1500); if (hall) hall.open(); skipBtn(); setTimeout(() => { if (!D.mem) souvenir(); }, 30000); }
   else if (++BUT.no === 1) butler('Très bien. Je dirai que vous êtes passé. Vous êtes sûr ? Il y a un fantôme.', [['oui', 'Visiter le château'], ['non', 'Non merci', true]]);
   else butler('Comme vous voudrez. La porte reste ouverte.', [['oui', 'Finalement, je visite']]); });
 // « Passer › », comme dans le jeu : la porte franchie, on peut sauter la montée de l'escalier et entrer tout de suite dans le souvenir
@@ -512,7 +530,7 @@ async function boot() {
     cour.setActive(true); for (let i = 0; i < START; i++) tap.done(i);
     D.clockOn = true; at(C.t[START]); preload(); phoneBoot();
     await Promise.all(['700 20px Cinzel', '400 16px Fondamento'].map(f => document.fonts.load(f).catch(() => {})));
-    $('#parch').classList.add('on'); if (START) tap.focus(START - 1, false); film(START); return;
+    $('#parch').classList.add('on'); if (START) tap.focus(START - 1, false); sonOn(); film(START); return;
   }
   // l'escalier : tous les joueurs, dans l'ordre de leur arrivée ; les visages viendront quand la page sera grattée
   const list = [...F.joueurs].sort((a, b) => (a.inMs || 9e15) - (b.inMs || 9e15)).map(p => { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 340; drawPortrait(cv, p.p, null); PT.set(p.p, cv); return { name: p.p, cv }; });

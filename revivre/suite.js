@@ -118,7 +118,7 @@ export function chapitres(K) {
     const q = S().qr, slot = (n, force) => { const f = q[n], on = f && (force || f.T <= upto); return `<div class="pq${on ? ' on' : ''}" data-n="${n}"><div class="pqi">${on ? `<img src="${loot(n)}" alt="">` : '<i>?</i>'}</div><b>${esc(OBJ[n][0])}</b>${on ? `<span>${face(f.p)}${nm(f.p)} · ${hm(f.T)}</span>` : `<span class="pqs">${esc(OBJ[n][1])}</span>`}</div>`; };
     const el = K.cardAdd(`<div class="planche${o.cls ? ' ' + o.cls : ''}"><h3>Les huit parchemins <small></small></h3><div class="pqg">${[1, 2, 3, 4, 5, 6, 7, 8].map(n => slot(n)).join('')}</div></div>`);
     const count = () => { el.querySelector('h3 small').textContent = '· ' + el.querySelectorAll('.pq.on').length + ' sur 8'; }; count();
-    el.light = (n, T) => { const f = q[n], s = el.querySelector(`.pq[data-n="${n}"]`); if (!f || !s || s.classList.contains('on')) return; s.outerHTML = slot(n, true).replace('class="pq on"', 'class="pq on pop"'); count(); };
+    el.light = (n, T) => { const f = q[n], s = el.querySelector(`.pq[data-n="${n}"]`); if (!f || !s || s.classList.contains('on')) return; if (T) K.sfx('etoiles'); s.outerHTML = slot(n, true).replace('class="pq on"', 'class="pq on pop"'); count(); };
     el.follow = () => { const sub = tt => { for (const n of Object.keys(q)) if (q[n].T <= tt) el.light(n, tt); }; CLK.subs.add(sub); };
     return el;
   }
@@ -134,7 +134,7 @@ export function chapitres(K) {
         await K.brode(i, () => { box = K.cardAdd(`<div class="defis">${s.d0.map((d, k) => defiCard(d, { r: [-4, 3, -2][k], st: false, cls: 'k' + k })).join('')}</div>`); });
         await K.say(`<b>${hm(s.d0[0].T)}</b> : les défis s'ouvrent. Chacun mise 10 points, le vainqueur rafle la cagnotte. Les trois premiers visent… ${nm(host.id)}.`, { to: s.d0[2].T + 40e3 });
         const tgt = () => box && [...box.querySelectorAll('.k0 .fc')].find(im => im.src === K.face(host.id));
-        let hit = false; box.addEventListener('click', e => { if (e.target === tgt()) { hit = true; e.target.classList.add('bouh'); } });
+        let hit = false; box.addEventListener('click', e => { if (e.target === tgt()) { hit = true; e.target.classList.add('bouh'); K.sfx('toc'); } });
         if (!tgt()) D.k++; else await K.geste({ text: `<b>À vous :</b> faites sursauter ${nm(host.id)}, touchez sa tête.`, where: () => { const im = tgt(); if (!im) return null; const r = im.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, done: () => hit, act: () => { const im = tgt(); if (im) im.click(); } });
         box.querySelectorAll('.defi').forEach((el, k) => { el.insertAdjacentHTML('beforeend', `<em class="st ${s.d0[k].st}">${ST[s.d0[k].st] || s.d0[k].st}</em>`); });
         await K.say(`Pour de vrai, ce défi-là est refusé dans la minute, et les deux autres ne seront jamais joués. Sur le week-end, <b>${s.nDuels} défis</b>, ${s.nDone} joués jusqu'au bout.`, { to: C().t[i + 1] - 20e3, min: 6000 });
@@ -152,12 +152,12 @@ export function chapitres(K) {
             <path d="M70 80q8-10 16 0" stroke="#fff" stroke-opacity=".5" stroke-width="3" fill="none"/></svg>
             <div class="tags">${tags.map((id, k) => `<span style="--a:${(k / tags.length * 360).toFixed(0)}deg">${face(id)}</span>`).join('')}</div></figure>
             <figcaption>Photo de groupe · <b>${tags.length} têtes</b> · par ${nm(s.jarBy)}</figcaption><div class="jarb"><button type="button" data-v="ok">Valider</button><button type="button" data-v="no">Refuser</button></div><div class="stamp">Refusée</div></div>`);
-          card.querySelectorAll('.jarb button').forEach(b => b.addEventListener('click', () => { if (choice) return; choice = b.dataset.v; card.classList.add('voted', 'v' + choice); setTimeout(() => card.classList.add('refused'), choice === 'no' ? 200 : 1100); }));
+          card.querySelectorAll('.jarb button').forEach(b => b.addEventListener('click', () => { if (choice) return; choice = b.dataset.v; card.classList.add('voted', 'v' + choice); setTimeout(() => { card.classList.add('refused'); K.sfx('tampon'); }, choice === 'no' ? 200 : 1100); }));
         });
         await K.say(`À <b>${hm(big.T)}</b>, ${nm(s.jarBy)} envoie une photo de groupe : ${tags.length} têtes taguées. Sur la photo, un pot de cornichons.`, { to: s.cornT - 30e3 });
         await K.geste({ text: `Vous êtes ${nm(s.jarNo)}, il manque votre accord. <b>Validez-vous cette photo ?</b>`, where: () => K.mid(K.rectEl(card.querySelector('[data-v="no"]'))), done: () => !!choice, act: () => card.querySelector('[data-v="no"]').click() });
         await K.wait(1300); await K.cardOff();
-        const pils = s.corn.map(x => x.p); K.cour.spot({ ids: pils, kind: 'pilori', icon: '🥒' });
+        const pils = s.corn.map(x => x.p); K.cour.spot({ ids: pils, kind: 'pilori', icon: '🥒' }); K.sfx('huee');
         await K.say(`${choice === 'ok' ? `${nm(s.jarNo)} a refusé, contrairement à vous. ` : ''}<b>${hm(s.cornT)}</b>, verdict : ${nm(s.jarBy)} au pilori, −${s.corn.find(x => x.p === s.jarBy).fine}, avec ${et(ids(pils.filter(p => p !== s.jarBy)))}. ${nm(s.jarNo)} : +5 pour son œil.`, { to: C().t[i + 1] - 20e3, min: 7000 });
         K.cour.spot(null);
       } },
@@ -166,7 +166,7 @@ export function chapitres(K) {
     { label: 'Les parchemins', n: 3, draw: 'parchemins', cap: () => [`ICI ${K.F.by.get(S().qr1.p).p.toUpperCase()} TROUVE`, 'LE PREMIER PARCHEMIN'],
       async run(i) {
         const s = S(), q = s.qr1; K.at(C().t[i]); let pl = null, opened = false;
-        await K.brode(i, () => { pl = planche(0, { cls: 'sealed' }); const sl = pl.querySelector(`.pq[data-n="${q.n}"]`); sl.classList.add('seal'); sl.addEventListener('click', () => { if (opened) return; opened = true; K.at(q.T + 20e3); pl.light(q.n); }); });
+        await K.brode(i, () => { pl = planche(0, { cls: 'sealed' }); const sl = pl.querySelector(`.pq[data-n="${q.n}"]`); sl.classList.add('seal'); sl.addEventListener('click', () => { if (opened) return; opened = true; K.sfx('sceau'); K.at(q.T + 20e3); pl.light(q.n); K.sfx('etoiles'); }); });
         await K.geste({ text: `Huit parchemins cachés dans le château, huit objets magiques. <b>Brisez le sceau du n° ${q.n}.</b>`, where: () => K.mid(K.rectEl(pl.querySelector(`.pq[data-n="${q.n}"]`))), done: () => opened, act: () => pl.querySelector(`.pq[data-n="${q.n}"]`).click() });
         await K.say(`<b>${hm(q.T)}</b> : ${nm(q.p)} trouve le premier parchemin, ${OBJ[q.n][0].toLowerCase()}. Son pouvoir : il ${OBJ[q.n][1]}.`, { to: q.T + 3 * 60e3 });
         await K.say('Les sept autres resteront cachés jusqu\'au samedi soir. Chacun son pouvoir : l\'épée vole une victoire, la couronne gracie un condamné…', { to: C().t[i + 1] - 20e3 });
@@ -191,7 +191,7 @@ export function chapitres(K) {
         // la partie de 2 h, puis le château s'endort jusqu'au premier debout ; le téléphone reçoit sa missive
         const coq = s.coq, sonar = s.sonar, phP = coq ? K.phoneAt(coq.T + 30e3, { vu: true }) : null; let up = false;
         await K.say(`${sonar ? `<b>${hm(sonar.T)}</b>, une dernière partie à trois contre trois. ` : ''}Puis le château s'endort, jusqu'au premier debout : <b>${hm(coq.T)}</b>, ${nm(coq.a)}, cocorico !`, { to: coq.T + 20e3, flowMs: 6000, min: 7500,
-          during: async () => { const ph = await phP; await K.until(() => CLK.t >= coq.T - 1000 || !CLK.dur, 9000); if (!ph) return; await ph.refresh(); K.phoneUp(true); up = true; try { ph.game().annShow(); } catch (e) { /* rien */ } await K.sleep(1600); ph.tap('#rules .env'); } });
+          during: async () => { const ph = await phP; await K.until(() => CLK.t >= coq.T - 1000 || !CLK.dur, 9000); if (!ph) return; await ph.refresh(); K.phoneUp(true); up = true; K.sfx('coq'); try { ph.game().annShow(); } catch (e) { /* rien */ } await K.sleep(1600); ph.tap('#rules .env'); } });
         if (up) await K.hold(4200);   // le temps de lire la missive du coq ; un toucher abrège
         K.phoneUp(false); await K.wait(400); K.phoneClean();
       } },
@@ -201,7 +201,7 @@ export function chapitres(K) {
       async run(i) {
         const s = S(); K.at(C().t[i]); await K.brode(i);
         const host = document.createElement('div'); host.className = 'falchost'; document.body.appendChild(host); let pli = null;
-        const fly = async () => { try { const m = await import('../faucon.js?v=11'); const f = m.flyFalcon(host); await K.sleep(m.DROP * 1000); pli = K.cardAdd(`<div class="pli"><div class="pls">🦅</div><small>Le faucon de ${nm(s.falconBy)} · à tout le château</small><p>« ${esc(s.falconTxt)} »</p></div>`); await f.done; } catch (e) { pli = pli || K.cardAdd(`<div class="pli"><small>Le faucon de ${nm(s.falconBy)}</small><p>« ${esc(s.falconTxt)} »</p></div>`); } host.remove(); };
+        const fly = async () => { try { const m = await import('../faucon.js?v=11'); const f = m.flyFalcon(host); K.sfx('faucon'); await K.sleep(m.DROP * 1000); pli = K.cardAdd(`<div class="pli"><div class="pls">🦅</div><small>Le faucon de ${nm(s.falconBy)} · à tout le château</small><p>« ${esc(s.falconTxt)} »</p></div>`); await f.done; } catch (e) { pli = pli || K.cardAdd(`<div class="pli"><small>Le faucon de ${nm(s.falconBy)}</small><p>« ${esc(s.falconTxt)} »</p></div>`); } host.remove(); };
         await K.say(`Samedi, <b>${hm(s.falconT)}</b> : ${nm(s.falconBy)} lâche le faucon. Une question, pour tout le château, à la première heure.`, { to: s.falconT + 60e3, min: 9500, during: () => { fly(); } });
         const g = s.giftAfter, L = s.gifts.filter(x => x.T <= C().t[i + 1]).slice(-5);
         await K.cardOff();
@@ -214,14 +214,14 @@ export function chapitres(K) {
     { label: 'Le miracle', n: 3, draw: 'miracle', cap: () => ['ICI LE SOLEIL SE LÈVE', 'SUR THAROISEAU EN DÉCEMBRE'],
       async run(i) {
         const s = S(), cul = s.mirBy; K.at(C().t[i]); const img = await K.prixImg('peintre'); let w = null, dn = false;
-        await K.brode(i, () => { if (img) K.cour.miracle({ on: true, img, culprit: cul, onTap: () => {} }); });
+        await K.brode(i, () => { if (img) { K.cour.miracle({ on: true, img, culprit: cul, onTap: () => {} }); setTimeout(() => K.sfx('foule', 0.8), 2200); } });
         await K.say('Certains ont un peu abusé de l\'IA : une photo de groupe, cinq invités en maillot, au grand soleil. En décembre. Le village crie au miracle.', { to: C().t[i] + 12 * 60e3, min: 8000 });
         w = K.cardAdd(`<div class="wanted"><small>Avis de recherche</small><h2>Wanted</h2><div class="wp">${img ? `<img src="${img}" alt="">` : ''}</div><p>Qui a peint ça ?</p><button type="button">Dénoncer ${nm(cul)}</button><div class="stamp">Au tribunal</div></div>`);
-        w.querySelector('button').addEventListener('click', () => { dn = true; w.classList.add('done'); });
+        w.querySelector('button').addEventListener('click', () => { dn = true; w.classList.add('done'); K.sfx('tampon'); });
         await K.geste({ text: `<b>À vous :</b> le tribunal populaire est ouvert. Dénoncez la faussaire.`, where: () => K.mid(K.rectEl(w.querySelector('button'))), done: () => dn, act: () => w.querySelector('button').click() });
         await K.wait(900); await K.cardOff();
         const end = s.mirPil ? s.mirPil.T + 40e3 : C().t[i + 1] - 20e3;
-        CLK.subs.add(t => { if (s.mirPil && t >= s.mirPil.T) K.cour.miracle({ on: false }); });
+        let hu = false; CLK.subs.add(t => { if (s.mirPil && t >= s.mirPil.T) { K.cour.miracle({ on: false }); if (!hu) { hu = true; K.sfx('huee'); } } });
         await K.say(`Vous n'êtes pas les premiers : ${et(ids(s.mirAcc))} avaient déjà dénoncé ${nm(cul)}. À <b>${s.mirPil ? hm(s.mirPil.T) : ''}</b>, le château tranche : faux en peinture, pilori.`, { to: end, flowMs: 6500, min: 7500 });
         K.cour.miracle({ on: false });
       } },
@@ -255,7 +255,7 @@ export function chapitres(K) {
             <p>Une tour ronde de <b>5 m</b> de rayon. Une guirlande en fait le tour au ras des pierres ; on la rallonge de <b>1 m</b> et on la tire en un seul point, tendue. <b>À quelle distance du mur, la main ?</b></p>
             <div class="sl"><input type="range" min="0" max="300" step="1" value="0" aria-label="Distance en centimètres"><output>0 cm</output></div><button type="button">Rendre ma copie</button><ol class="cop"></ol></div>`);
           const r = el.querySelector('input'), o = el.querySelector('output'); r.addEventListener('input', () => { o.textContent = r.value + ' cm'; });
-          el.querySelector('button').addEventListener('click', () => { if (val != null) return; val = +r.value; el.classList.add('rendu'); });
+          el.querySelector('button').addEventListener('click', () => { if (val != null) return; val = +r.value; el.classList.add('rendu'); K.sfx('page'); });
         });
         await K.say(`Depuis samedi matin, le grimoire cache un problème. Une seule copie par joueur ; <b>12 points</b> pour le premier qui trouve.`, { to: C().t[i] + 60e3 });
         const r = el.querySelector('input');
@@ -277,12 +277,13 @@ export function chapitres(K) {
         const txt = String(r.t || '').replace(/poingouin/gi, 'pingouin');
         await K.brode(i, () => { host = K.cardAdd('<div class="boul"><div class="bh"></div><div class="bv"></div><p class="bres"></p></div>'); });
         try { if (!BOUL) { const m = await import('../boulier.js?v=11'); BOUL = m.createBoulier() || false; } boul = BOUL || null; if (boul) { boul.rest(); boul.mount(host.querySelector('.bh')); boul.spin(); } } catch (e) { boul = null; }
+        if (boul) setTimeout(() => K.sfx('boule'), 1300);
         const reveal = boul ? boul.reveal({ t: 'Quelqu\'un, ici… ' + cap1(txt).replace(/^A /, 'a ').replace(/…$/, '') + '.' }) : Promise.resolve();
         await K.say(`Toutes les deux heures, le boulier tire une rumeur, sans nom. Si le château devine juste, le coupable file au pilori.`, { to: r.T - 60e3, min: 7000 });
         await Promise.race([reveal, K.sleep(6000)]);
         if (!boul) host.querySelector('.bh').innerHTML = `<div class="slip">Quelqu'un, ici… ${esc(txt)}</div>`;
         const bv = host.querySelector('.bv'); bv.innerHTML = opts.map(id => `<button type="button" data-id="${id}">${face(id)}<b>${nm(id)}</b></button>`).join(''); host.classList.add('voting');
-        bv.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { if (vote) return; vote = b.dataset.id; host.classList.add('voted'); bv.querySelectorAll('button').forEach(x => { x.classList.toggle('right', x.dataset.id === who); x.classList.toggle('wrong', x.dataset.id === vote && vote !== who); }); }));
+        bv.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { if (vote) return; vote = b.dataset.id; host.classList.add('voted'); bv.querySelectorAll('button').forEach(x => { x.classList.toggle('right', x.dataset.id === who); x.classList.toggle('wrong', x.dataset.id === vote && vote !== who); }); K.sfx(vote === who ? 'foule' : 'huee', 0.7); }));
         await K.geste({ text: `<b>À vous de voter :</b> qui, ici, ${esc(txt.replace(/^A /, 'a ').replace(/^Est /, 'est '))} ?`, where: () => K.mid(K.rectEl(bv.querySelector(`[data-id="${who}"]`))), done: () => !!vote, act: () => bv.querySelector(`[data-id="${who}"]`).click() });
         host.querySelector('.bres').innerHTML = vote === who ? 'Bien vu !' : `Raté : c'était ${nm(who)}.`;
         const nx = s.rumNext;
@@ -298,7 +299,7 @@ export function chapitres(K) {
         await K.say(`<b>${hm(s.qr[4] ? s.qr[4].T : s.epeeT)}</b> : ${nm(s.epeeBy)} trouve l'épée. Une minute plus tard, il la tire sur ${nm(s.epeeTo)} : un défi perdu devient gagné, <b>${s.epeeD} points</b> changent de main.`, { to: s.epeeT + 30e3 });
         await K.cardOff();
         const sig = K.cardAdd(`<div class="trib"><small>Tribunal populaire · ${s.epeeAcc ? hm(s.epeeAcc.T) : ''}</small><h3>${s.epeeAcc ? `« ${esc(s.epeeAcc.why)} »` : 'Au voleur !'}</h3><p>${face(s.epeeBy, 'big')}Accusé : <b>${nm(s.epeeBy)}</b></p><div class="sigs">${[0, 1, 2, 3, 4].map(k => `<i class="${k < 4 ? 'on' : ''}">${k === 0 && s.epeeAcc ? face(s.epeeAcc.by) : k < 4 ? '✍' : '?'}</i>`).join('')}</div><button type="button">Signer l'accusation</button><div class="stamp">Pilori</div></div>`);
-        let signed = false; sig.querySelector('button').addEventListener('click', () => { if (signed) return; signed = true; sig.querySelectorAll('.sigs i')[4].classList.add('on', 'you'); sig.querySelectorAll('.sigs i')[4].textContent = '✍'; setTimeout(() => sig.classList.add('done'), 500); });
+        let signed = false; sig.querySelector('button').addEventListener('click', () => { if (signed) return; signed = true; sig.querySelectorAll('.sigs i')[4].classList.add('on', 'you'); sig.querySelectorAll('.sigs i')[4].textContent = '✍'; setTimeout(() => { sig.classList.add('done'); K.sfx('tampon'); }, 500); });
         await K.geste({ text: `Il faut cinq signatures pour envoyer quelqu'un au pilori. <b>Signez la cinquième.</b>`, where: () => K.mid(K.rectEl(sig.querySelector('button'))), done: () => signed, act: () => sig.querySelector('button').click() });
         await K.wait(1200); await K.cardOff();
         pl = planche(CLK.t); pl.follow(); const L = s.lance, opp = L && ((L.m || []).find(k => k.p !== L.by) || {}).p, won = L && (L.ws || [L.w]).includes(L.by);
@@ -314,7 +315,7 @@ export function chapitres(K) {
         await K.brode(i, () => { D.courO.gone = s.raptWho; K.syncCour(true); K.cour.rapt({ on: true, nick: s.raptNick }); });
         await K.say(`<b>${hm(A.T)}</b> : ${esc(s.raptNick)} a disparu, pour de vrai, quelque part dans le château. Le village sort les fourches.`, { to: A.T + 4 * 60e3 });
         const hide = 4, dv = K.cardAdd(`<div class="doors"><h3>Où est ${esc(s.raptNick)} ?</h3><div class="dg">${[0, 1, 2, 3, 4, 5].map(k => `<button type="button" data-k="${k}"><span class="door"></span><em>${k === hide ? face(s.raptWho) : 'Personne'}</em></button>`).join('')}</div></div>`);
-        dv.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { if (b.classList.contains('open') || found) return; b.classList.add('open'); opened++; if (+b.dataset.k === hide || opened >= 3) { found = 1; dv.querySelector(`[data-k="${hide}"]`).classList.add('open', 'found'); } }));
+        dv.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { if (b.classList.contains('open') || found) return; b.classList.add('open'); opened++; K.sfx('porte'); if (+b.dataset.k === hide || opened >= 3) { found = 1; dv.querySelector(`[data-k="${hide}"]`).classList.add('open', 'found'); K.sfx('foule'); } }));
         await K.geste({ text: '<b>À vous :</b> ouvrez les portes, trouvez-la avant les autres.', multi: true, where: () => { const b = [...dv.querySelectorAll('button:not(.open)')].sort((x, y) => (+y.dataset.k === hide) - (+x.dataset.k === hide))[opened < 1 ? 1 : 0]; return b ? K.mid(K.rectEl(b)) : null; }, done: () => !!found, act: p => { const el = document.elementFromPoint(p.x, p.y); const b = el && el.closest('.doors button'); if (b) b.click(); } });
         await K.wait(1400); await K.cardOff();
         const c = s.cache, fv = (c.ids || []).slice(-1)[0], tv = (c.ids || []).slice(0, -1);
@@ -337,7 +338,7 @@ export function chapitres(K) {
         K.cour.setDisco(false);
         const h = s.hibou, phP = h ? K.phoneAt(h.T + 20e3, { vu: true }) : null; let up = false;
         await K.say(h ? `Le château s'endort. À <b>${hm(h.T)}</b>, une seule âme debout : ${nm(h.p)}. La chouette le note : +${h.d} points.` : 'Le château s\'endort.', { to: h ? h.T + 30e3 : C().t[i + 1] - 20e3, flowMs: 6000, min: 8000,
-          during: async () => { const ph = await phP; await K.until(() => !CLK.dur || CLK.t >= h.T, 9000); if (!ph || h.p !== ph.game().S.st.me.id) return; K.phoneUp(true); up = true; try { ph.game().hibouShow(h.d); } catch (e) { /* rien */ } } });
+          during: async () => { const ph = await phP; await K.until(() => !CLK.dur || CLK.t >= h.T, 9000); if (!ph || h.p !== ph.game().S.st.me.id) return; K.phoneUp(true); up = true; K.sfx('hibou'); try { ph.game().hibouShow(h.d); } catch (e) { /* rien */ } } });
         if (up) await K.hold(4200);
         K.phoneUp(false); await K.wait(400); K.phoneClean();
       } },
@@ -348,10 +349,10 @@ export function chapitres(K) {
         const s = S(); K.at(C().t[i]); await K.brode(i);
         await K.say(`Dimanche matin. ${s.reveil2 ? `${nm(s.reveil2.p)} est le premier debout, à ${hm(s.reveil2.T)}. ` : ''}À ${s.ghostAnn ? hm(s.ghostAnn.T) : 'midi'}, le château avoue : un secret n'a jamais été percé.`, { to: s.ghostAnn ? s.ghostAnn.T + 60e3 : C().t[i] + 3 * 3600e3, flowMs: 6500 });
         const lit = () => K.cour.litWindow && K.cour.litWindow();
-        if (lit()) await K.geste({ text: '<b>À vous :</b> frappez trois fois à une fenêtre éclairée.', multi: true, total: 18000, where: () => lit(), done: () => K.cour.ghost && K.cour.ghost().on, act: p => K.tapCour(p) });
+        if (lit()) await K.geste({ text: '<b>À vous :</b> frappez trois fois à une fenêtre éclairée.', multi: true, total: 18000, where: () => lit(), done: () => K.cour.ghost && K.cour.ghost().on, act: p => { K.tapCour(p); K.sfx('toc'); } }); if (K.cour.ghost && K.cour.ghost().on) K.sfx('fantome');
         else {   // aucune fenêtre éclairée à l'écran (cadrage de la cour) : la tour en dessin, et sa fenêtre
           let kn = 0; const gw = K.cardAdd(`<div class="ghostwin"><svg viewBox="0 0 160 200" aria-hidden="true"><path d="M30 200V60h-8V40h16v10h12V40h16v10h12V40h16v10h12V40h16v20h-8v140Z" fill="#3a2a22"/><rect class="lw" x="62" y="88" width="36" height="48" rx="18" fill="#ffcf6b"/></svg><div class="gh">👻</div><p>Toc, toc, toc…</p></div>`);
-          gw.querySelector('.lw').addEventListener('click', () => { kn++; gw.classList.remove('k'); void gw.offsetWidth; gw.classList.add('k'); if (kn >= 3) gw.classList.add('out'); });
+          gw.querySelector('.lw').addEventListener('click', () => { kn++; K.sfx('toc'); if (kn === 3) setTimeout(() => K.sfx('fantome'), 300); gw.classList.remove('k'); void gw.offsetWidth; gw.classList.add('k'); if (kn >= 3) gw.classList.add('out'); });
           await K.geste({ text: '<b>À vous :</b> frappez trois fois à la fenêtre éclairée.', multi: true, total: 18000, where: () => K.mid(K.rectEl(gw.querySelector('.lw'))), done: () => kn >= 3, act: () => gw.querySelector('.lw').dispatchEvent(new MouseEvent('click', { bubbles: true })) });
           await K.wait(1400); await K.cardOff();
         }
@@ -375,26 +376,26 @@ export function chapitres(K) {
         // le palmarès : un trophée sous le faisceau, l'un après l'autre
         const L = s.palm.filter(x => (x.ids || []).length), one = K.cardAdd('<div class="palm"><h3>Le palmarès</h3><div class="pa1"></div><p class="pdots"></p></div>'); let k = 0, stop = false;
         one.querySelector('.pdots').innerHTML = L.map(() => '<i></i>').join('');
-        const show = x => { one.querySelector('.pa1').innerHTML = `<div class="pai"><span>${esc(x.icon)}</span><b>${esc(x.title)}</b><div>${faces(x.ids)}</div><p>${et(ids(x.ids))}</p><em>${esc(x.val || '')}</em></div>`; one.querySelectorAll('.pdots i').forEach((d, j) => d.classList.toggle('on', j <= k)); K.cour.spot({ ids: x.ids, kind: x.k, icon: x.icon }); };
+        const show = x => { K.sfx('cloche', 0.5); one.querySelector('.pa1').innerHTML = `<div class="pai"><span>${esc(x.icon)}</span><b>${esc(x.title)}</b><div>${faces(x.ids)}</div><p>${et(ids(x.ids))}</p><em>${esc(x.val || '')}</em></div>`; one.querySelectorAll('.pdots i').forEach((d, j) => d.classList.toggle('on', j <= k)); K.cour.spot({ ids: x.ids, kind: x.k, icon: x.icon }); };
         const run = async () => { try { for (k = 0; k < L.length && !stop; k++) { show(L[k]); await K.wait(1500); } } catch (e) { /* chapitre quitté */ } };
         const top = s.palmTop, tops = top ? L.filter(x => x.ids.includes(top[0])) : [], cib = tops.find(x => x.k === 'cible');
         await K.say(`Le palmarès : ${L.length} trophées tirés du jeu. ${top ? `${nm(top[0])} en rafle ${top[1]}${cib ? `, dont la Cible : ${esc(cib.val)}` : ''}.` : ''}`, { to: s.cerT + 4 * 60e3, min: L.length * 1500 + 800, during: run, skip: () => { stop = true; } });
         K.cour.spot(null); await K.cardOff();
         // la course des corporations : le visiteur donne le départ
         const pl = racePlan(s.race), chips = K.cardAdd(`<div class="race"><h3>La course des corporations</h3><div class="rch">${s.race.slice().sort((a, b) => a.h - b.h).map(x => `<div class="rc" data-h="${x.h}" style="--hc:${K.HOUSES[x.h].c}"><span class="rb"><i></i></span>${K.HOUSES[x.h].e}<b>0</b><em></em></div>`).join('')}</div><button type="button" class="go">Donner le départ</button></div>`);
-        let t0 = 0; chips.querySelector('.go').addEventListener('click', () => { if (t0) return; t0 = performance.now(); chips.classList.add('run'); });
+        let t0 = 0; chips.querySelector('.go').addEventListener('click', () => { if (t0) return; t0 = performance.now(); chips.classList.add('run'); K.sfx('cloche'); });
         await K.geste({ text: '<b>À vous :</b> donnez le départ de la course.', where: () => K.mid(K.rectEl(chips.querySelector('.go'))), done: () => !!t0, act: () => chips.querySelector('.go').click() });
         let rt = 0, lt = 0; const clk = () => { const n = performance.now(); if (t0 && !D.paused) rt += (n - (lt || n)) / 1000 * K.SPEED; lt = n; return rt; };
         K.cour.race({ on: true, get: () => raceAt(pl, rt) });
         const hud = () => { const st = raceAt(pl, clk()); chips.querySelectorAll('.rc').forEach(c => { const h = +c.dataset.h, v = st.v[h]; if (v == null) return; c.querySelector('b').textContent = v; c.querySelector('.rb i').style.height = Math.round(100 * v / st.max) + '%'; c.classList.toggle('stop', !!st.stop[h] && !(st.done && st.win.includes(h))); c.classList.toggle('win', st.done && st.win.includes(h)); c.querySelector('em').textContent = st.rank[h] && (st.stop[h] || st.done) ? st.rank[h] + (st.rank[h] === 1 ? 're' : 'e') : ''; }); return st; };
         const tick = setInterval(hud, 60); const winH = s.race.find(x => x.rank === 1);
         await K.say('Les quatre corporations montent ensemble ; à chaque palier, l\'une s\'arrête. Qui héritera du château ?', { min: pl.T * 1000 + 1500, skip: () => { rt = pl.T + 1; } });
-        hud(); clearInterval(tick);
+        hud(); clearInterval(tick); K.sfx('fanfare'); K.sfx('foule');
         await K.say(`<b>${K.HOUSES[winH.h].n} Corp.</b> l'emporte, ${winH.tot} points : la corporation hérite du château. ${s.race.filter(x => x.rank > 1).sort((a, b) => a.rank - b.rank).map(x => `${K.HOUSES[x.h].n} ${x.tot}`).join(', ')}.`, { to: s.cerT + 6 * 60e3, min: 7000 });
         K.cour.race({ on: false }); await K.cardOff();
         // le podium : le visiteur retourne la dernière carte
         const [p1, p2, p3] = s.podium, pod = K.cardAdd(`<div class="pod">${[p2, p1, p3].map((x, k) => x ? `<div class="pd r${x.rank}${x.rank === 1 ? ' hidden' : ''}" style="--hc:${(K.HOUSES[K.F.by.get(x.id).h] || {}).c}"><div class="pdf">${face(x.id, 'big')}<span class="q">?</span></div><b>${nm(x.id)}</b><em>${x.s} pts</em><i>${['🥈', '👑', '🥉'][k]}</i></div>` : '').join('')}</div>`);
-        let shown = false; const c1 = pod.querySelector('.r1'); c1.addEventListener('click', () => { if (shown) return; shown = true; c1.classList.remove('hidden'); c1.classList.add('reveal'); K.cour.spot({ ids: [p1.id], kind: 'percee', icon: '👑' }); });
+        let shown = false; const c1 = pod.querySelector('.r1'); c1.addEventListener('click', () => { if (shown) return; shown = true; K.sfx('fanfare'); setTimeout(() => K.sfx('foule'), 600); c1.classList.remove('hidden'); c1.classList.add('reveal'); K.cour.spot({ ids: [p1.id], kind: 'percee', icon: '👑' }); });
         await K.geste({ text: '<b>À vous :</b> retournez la dernière carte. L\'héritier du château, c\'est…', where: () => K.mid(K.rectEl(c1)), done: () => shown, act: () => c1.click() });
         await K.say(`${nm(p1.id)}, <b>${p1.s} points</b> : héritier du château. ${p2 ? `${nm(p2.id)}, deuxième… à ${p1.s - p2.s} point${p1.s - p2.s > 1 ? 's' : ''}.` : ''} ${p3 ? `${nm(p3.id)} complète le podium.` : ''}`, { to: C().t[i + 1] - 15e3, min: 8000 });
         K.cour.spot(null); await K.cardOff();
@@ -408,7 +409,7 @@ export function chapitres(K) {
         let z = 0; const zt = setInterval(() => { const t = wall.children; for (const x of wall.querySelectorAll('.zoom')) x.classList.remove('zoom'); const el = t[(z++ * 37 + 11) % t.length]; if (el) el.classList.add('zoom'); }, 1600);
         await K.say(`Le week-end en chiffres : <b>${st.joueurs} joueurs</b>, ${st.village} au village, ${st.photos} photos, ${st.duels} défis, ${st.quiz} réponses au quiz, ${st.piloris} piloris, ${st.tomates} tomates, ${st.secrets} secrets.`, { min: 9000 });
         clearInterval(zt); await K.cardOff();
-        D.courO.egg = true; K.cour.setDisco(true);
+        D.courO.egg = true; K.cour.setDisco(true); K.sfx('fanfare');
         await K.say('Merci d\'être venus. Le château garde tout : les points, les photos, et une légère odeur de raclette.', { min: 7500 });
       } },
   ];
