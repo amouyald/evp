@@ -38,13 +38,13 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .btn{min-height:52px;border-radius:14px;padding:12px 18px;font-weight:700;font-size:1rem;background:linear-gradient(#f3d98f,#d8aa42);color:#1a1405;box-shadow:0 8px 22px rgba(0,0,0,.45)}
 .btn.sec{background:rgba(255,255,255,.08);color:#f3ecdc;box-shadow:inset 0 0 0 1px rgba(231,195,106,.45)}
 /* ---------- le souvenir */
-/* La mise en page : en bas, le parchemin (sa bande cousue porte l'heure, les chapitres et les boutons ; la tapisserie dessous) ;
-   juste au-dessus, la place de Gontran ; au-dessus encore, la scène (la cour 3D, le téléphone, les photos). */
-:root{--rail:46px;--band:clamp(118px,17vh,168px);--gz:92px}
+/* La mise en page : en haut, la place de Gontran ; en bas, le parchemin (sa bande cousue porte l'heure, le fil des chapitres et les boutons ;
+   la tapisserie dessous) ; entre les deux, la scène (la cour 3D, le téléphone, les photos). */
+:root{--rail:46px;--band:clamp(118px,17vh,168px);--gz:92px;--gzt:calc(var(--gz) + env(safe-area-inset-top))}
 #stage{position:fixed;inset:0;z-index:1;background:radial-gradient(ellipse at 50% 30%,#2a2050,#0b0716 70%)}
 #stage canvas#cour{position:absolute;display:block;width:256px;height:340px;left:0;top:0;touch-action:none}
-#stage canvas#cour.full{width:100%;height:100%;transition:height .9s cubic-bezier(.3,.1,.2,1)}
-#stage canvas#cour.full.framed{height:calc(100% - var(--rail) - var(--band) - var(--gz))}
+#stage canvas#cour.full{width:100%;height:100%;transition:height .9s cubic-bezier(.3,.1,.2,1),top .9s cubic-bezier(.3,.1,.2,1)}
+#stage canvas#cour.full.framed{top:var(--gzt);height:calc(100% - var(--rail) - var(--band) - var(--gzt))}
 #memflash{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 45%,rgba(255,235,190,.95),rgba(255,190,110,.55) 40%,rgba(30,15,5,0) 75%)}
 #ui{position:fixed;inset:0;z-index:4;pointer-events:none}
 #ui>*{pointer-events:auto}
@@ -61,9 +61,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .clk span{font-family:'Cinzel Decorative',Georgia,serif;font-weight:700;font-size:1.22rem;color:#a3442e;font-variant-numeric:tabular-nums}
 .clk.frozen span{color:#3c4b6d}
 .clk.frozen span::after{content:" ❚❚";font-size:.6em;vertical-align:.2em;color:#3c4b6d}
-.trk{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1px}
-.trk .lab{font:700 .74rem/1.1 Cinzel,Georgia,serif;color:#3c4b6d;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.trk .lab i{font-style:normal;color:#a3442e;font-family:Fondamento,Georgia,serif;font-weight:400;letter-spacing:0}
+.trk{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
 /* le fil des chapitres : fil d'or cousu pour ce qui est passé, pointillé pour ce qui vient, un nœud par chapitre, l'aiguille au bout du fil */
 .segs{display:flex;height:22px;align-items:center;padding-left:5px}
 .sg{position:relative;flex:1;min-width:0;height:22px;padding:0;background:none}
@@ -88,14 +86,15 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .gskip{position:absolute;right:12px;top:calc(var(--rail) + 10px);z-index:2;display:none;padding:8px 14px;border-radius:999px;background:#3c4b6d;color:#efe3c6;font:700 .86rem Inter,system-ui,sans-serif;box-shadow:0 0 0 2px #2a1f19}
 #parch.grand .gskip{display:block}
 #ui.phoneon #parch:not(.grand) #frise{height:0}
-/* Gontran : toujours au même endroit, juste au-dessus du parchemin ; le cercle se vide, le toucher passe à la suite */
-#crier{position:absolute;left:12px;bottom:calc(var(--rail) + var(--band) + 8px + env(safe-area-inset-bottom));width:min(820px,calc(100vw - var(--pwide,300px) - 70px));height:calc(var(--gz) - 14px);display:flex;align-items:flex-end;gap:8px;opacity:0;transform:translateY(8px);transition:opacity .35s,transform .35s,bottom .9s cubic-bezier(.3,.1,.2,1);pointer-events:none}
+/* Gontran : toujours au même endroit, en haut ; le cercle se vide, le toucher passe à la suite ; dessous, le numéro de l'étape */
+#crier{position:absolute;left:12px;top:calc(8px + env(safe-area-inset-top));width:min(820px,calc(100vw - var(--pwide,300px) - 70px));height:calc(var(--gz) - 12px);display:flex;align-items:flex-start;gap:8px;opacity:0;transform:translateY(-8px);transition:opacity .35s,transform .35s;pointer-events:none}
 #crier.on{opacity:1;transform:none}
 #crier.on .bub{pointer-events:auto}
-#ui.phoneon #crier{bottom:calc(var(--rail) + 8px + env(safe-area-inset-bottom))}
 #crier .crier{width:50px;height:50px;flex:0 0 auto;filter:drop-shadow(0 6px 10px rgba(0,0,0,.5))}
-.bub{position:relative;display:flex;align-items:center;gap:10px;background:#f3ecdc;color:#2b1a0b;border-radius:16px;padding:9px 10px 9px 14px;box-shadow:0 12px 30px rgba(0,0,0,.45);flex:1;min-width:0;cursor:pointer;margin-bottom:4px}
-.bub::before{content:"";position:absolute;left:-9px;bottom:14px;border:9px solid transparent;border-left:0;border-right-color:#f3ecdc}
+.bub{position:relative;display:flex;align-items:center;gap:10px;background:#f3ecdc;color:#2b1a0b;border-radius:16px;padding:9px 10px 9px 14px;box-shadow:0 12px 30px rgba(0,0,0,.45);flex:1;min-width:0;cursor:pointer;margin-top:2px}
+.bub::before{content:"";position:absolute;left:-9px;top:14px;border:9px solid transparent;border-left:0;border-right-color:#f3ecdc}
+.pc{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:3px}
+.nx{font:700 .66rem/1 Inter,system-ui,sans-serif;color:rgba(43,26,11,.55);font-variant-numeric:tabular-nums;letter-spacing:.02em;white-space:nowrap}
 .bub p{margin:0;flex:1;min-width:0;font-family:'Cormorant Garamond',Georgia,serif;font-size:clamp(1.02rem,1.6vw,1.2rem);line-height:1.2;font-style:italic;font-weight:600}
 .bub p b{font-style:normal;color:#7a2a14}
 .pie{--k:1;--c:#b8862e;flex:0 0 auto;width:36px;height:36px;border-radius:50%;padding:0;background:conic-gradient(var(--c) calc(var(--k) * 1turn),rgba(43,26,11,.12) 0);display:grid;place-items:center}
@@ -107,7 +106,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 @keyframes spin{to{transform:rotate(1turn)}}
 .bub.end .pie{--k:1;--c:#5b3c27}
 /* la scène : registres, photos, secrets */
-#card{position:absolute;left:0;right:0;top:10px;bottom:calc(var(--rail) + var(--band) + var(--gz));pointer-events:none}
+#card{position:absolute;left:0;right:0;top:calc(var(--gzt) + 4px);bottom:calc(var(--rail) + var(--band) + 10px);pointer-events:none}
 #card>*{pointer-events:auto}
 #ui.phoneon #card{display:none}
 .parch{position:absolute;background:linear-gradient(#f4e8c8,#e8d4a4);color:#3a2412;border-radius:6px;padding:14px 16px;box-shadow:0 30px 70px rgba(0,0,0,.6),inset 0 0 0 1px rgba(120,80,30,.4),inset 0 0 40px rgba(120,80,30,.25);font-family:'Cormorant Garamond',Georgia,serif;opacity:0;transform:translateY(16px);transition:transform .6s,opacity .5s;max-height:100%;display:flex;flex-direction:column}
@@ -159,7 +158,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .burst{position:absolute;left:50%;top:50%;width:2px;height:2px;pointer-events:none}
 .burst i{position:absolute;left:0;top:0;width:6px;height:6px;margin:-3px;border-radius:50%;background:#ffe7a6;box-shadow:0 0 10px #ffd36a;animation:bst 1.3s cubic-bezier(.1,.8,.3,1) both}
 @keyframes bst{from{transform:translate(0,0) scale(1.3);opacity:1}to{transform:translate(var(--x),var(--y)) scale(.2);opacity:0}}
-/* le téléphone : à droite sur ordinateur, au-dessus de Gontran sur téléphone */
+/* le téléphone : à droite sur ordinateur, sous Gontran sur téléphone */
 #phoneHost{position:absolute;right:max(3vw,18px);top:12px;transform:translateX(130%);transition:transform .8s cubic-bezier(.2,.8,.2,1)}
 #phoneHost.on{transform:none}
 .phone{position:relative;width:var(--pw,300px);background:#0c0c10;border-radius:calc(var(--pw,300px) * .13);padding:12px;box-shadow:0 0 0 2px #2a2a30,0 30px 80px rgba(0,0,0,.7),0 0 0 1px rgba(231,195,106,.25)}
@@ -183,13 +182,12 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
   :root{--rail:44px;--band:clamp(84px,11vh,104px);--gz:84px}
   .clk{min-width:78px}.clk b{font-size:.72rem}.clk span{font-size:1.02rem}
   .ctl{gap:4px}.ctl button{width:32px;height:32px}
-  .trk .lab{font-size:.68rem}
   #crier{left:6px;width:calc(100vw - 12px)}
   #crier .crier{width:40px;height:40px}
   .bub{padding:8px 8px 8px 12px}.bub p{font-size:1.02rem}
   .pie{width:32px;height:32px}.pie i{width:22px;height:22px}
   #parch.grand #frise{height:min(40vh,330px)}
-  #phoneHost{left:0;right:0;top:0;bottom:calc(var(--rail) + var(--gz) + env(safe-area-inset-bottom));transform:translateY(-110%)}
+  #phoneHost{left:0;right:0;top:var(--gzt);bottom:calc(var(--rail) + env(safe-area-inset-bottom));transform:translateY(110%)}
   #phoneHost.on{transform:none}
   .phone{width:100vw;height:100%;border-radius:0;padding:0;box-shadow:none}
   .phone-in{border-radius:0;height:100%}
@@ -215,10 +213,10 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
   <div id="card"></div>
   <div id="phoneHost"></div>
   <div id="crier"></div>
-  <div id="parch"><div class="rail"><div class="clk"><b></b><span></span></div><div class="trk"><div class="lab"></div><div class="segs"></div></div><div class="ctl"></div></div><canvas id="frise"></canvas><button class="gskip" type="button">Passer ›</button></div>
+  <div id="parch"><div class="rail"><div class="clk"><b></b><span></span></div><div class="trk"><div class="segs"></div></div><div class="ctl"></div></div><canvas id="frise"></canvas><button class="gskip" type="button">Passer ›</button></div>
 </div>
 <div id="finger"></div>
 <div id="err"></div>
-<script type="module" src="revivre.js?v=8"></script>
+<script type="module" src="revivre.js?v=9"></script>
 </body>
 </html>

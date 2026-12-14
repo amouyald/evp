@@ -6,13 +6,13 @@
 //
 // Le film tient sur une horloge du week-end : elle avance pendant que Gontran raconte (plus vite entre deux moments, plus lentement
 // quand il se passe quelque chose), et se fige quand le château attend un geste du visiteur.
-// Mise en page : en bas, le parchemin (sa bande cousue porte l'heure, les chapitres et les boutons ; la tapisserie dessous),
-// juste au-dessus Gontran, toujours au même endroit, et la scène au-dessus.
-import { loadFige, photoOf, thumbsTo, makeRpc } from './fige.js?v=8';
-import { makePhone } from './telephone.js?v=8';
-import { HOUSES, BUTLER, CRIER } from './maisons.js?v=8';
-import { SC, scratchMount, scratchKill, scratchOpen, drawPortrait } from './entree.js?v=8';
-import { createTapisserie } from './tapisserie.js?v=8';
+// Mise en page : en haut Gontran, toujours au même endroit, avec le numéro de l'étape ; en bas le parchemin (sa bande cousue porte
+// l'heure, le fil des chapitres et les boutons ; la tapisserie dessous) ; la scène entre les deux.
+import { loadFige, photoOf, thumbsTo, makeRpc } from './fige.js?v=9';
+import { makePhone } from './telephone.js?v=9';
+import { HOUSES, BUTLER, CRIER } from './maisons.js?v=9';
+import { SC, scratchMount, scratchKill, scratchOpen, drawPortrait } from './entree.js?v=9';
+import { createTapisserie } from './tapisserie.js?v=9';
 
 const $ = s => document.querySelector(s);
 const Z = s => Date.parse(s);
@@ -101,8 +101,11 @@ function syncCour(force) { if (!D.clockOn || !cour) return; const n = performanc
 // ------------------------------------------------------------------ Gontran, crieur du château : toujours au même endroit, un cercle qui se vide ; le toucher passe à la suite
 const crier = $('#crier');
 const HAND = '<svg viewBox="0 0 24 24"><path d="M9 3a1.5 1.5 0 0 1 3 0v7h1V8.5a1.5 1.5 0 0 1 3 0V11h1v-.5a1.5 1.5 0 0 1 3 0V16a6 6 0 0 1-6 6h-1.5a6 6 0 0 1-4.6-2.2L4 15.6a1.5 1.5 0 0 1 2.3-1.9L9 16.5z"/></svg>';
+// le numéro de l'étape : chaque bulle de Gontran est une étape ; chaque chapitre en annonce le nombre (n)
+const stepNo = () => { if (D.i < 0 || D.i >= SCENES.length) return ''; D.k++; return `${BASE[D.i] + Math.min(D.k, SCENES[D.i].n)}/${TOTAL}`; };
 function bubble(html, mode, onTap) {
-  crier.innerHTML = `${CRIER}<div class="bub ${mode}" role="button" tabindex="0" aria-label="${mode === 'charge' ? 'Le faire pour moi' : mode === 'end' ? 'Revoir depuis le début' : 'Suite'}"><p>${html}</p><span class="pie"><i>${mode === 'charge' ? HAND : mode === 'end' ? '↺' : '›'}</i></span></div>`;
+  const no = mode === 'end' ? '' : stepNo();
+  crier.innerHTML = `${CRIER}<div class="bub ${mode}" role="button" tabindex="0" aria-label="${mode === 'charge' ? 'Le faire pour moi' : mode === 'end' ? 'Revoir depuis le début' : 'Suite'}"><p>${html}</p><span class="pc"><span class="pie"><i>${mode === 'charge' ? HAND : mode === 'end' ? '↺' : '›'}</i></span>${no ? `<small class="nx" aria-label="Étape ${no.replace('/', ' sur ')}">${no}</small>` : ''}</span></div>`;
   crier.classList.remove('on'); void crier.offsetWidth; crier.classList.add('on');
   crier.querySelector('.bub').addEventListener('click', onTap || (() => { D.next = true; }));
   return crier.querySelector('.pie');
@@ -112,13 +115,14 @@ const hush = () => crier.classList.remove('on');
 const readMs = html => clamp(1500 + html.replace(/<[^>]+>/g, '').length * 56, 2600, 7500);
 // Un temps fort : une phrase de Gontran, et ce qui l'accompagne (l'horloge qui court, une pile qui se remplit).
 // Il dure le plus long des deux ; un toucher le termine tout de suite : l'horloge saute à la fin, la pile se complète.
+// o.hold() : tant qu'il répond vrai (le visiteur a pris la main sur le téléphone), le cercle reste plein : on l'attend, un toucher sur Gontran passe.
 async function say(html, o = {}) {
   const read = o.ms || readMs(html), dur = Math.max(read, o.to != null ? (o.flowMs || 0) : 0, o.min || 0), pie = bubble(html, '', null); D.next = false;
   if (o.to != null) flow(o.to, o.flowMs || dur, o.map);
   if (o.during) o.during();
   const tok = D.tok; let el = 0, last = performance.now();
   let cut = false;
-  try { while (el < dur) { await sleep(40); live(tok); const n = performance.now(); if (!D.paused) el += (n - last) * SPEED; last = n; pie.style.setProperty('--k', (1 - el / dur).toFixed(3)); if (D.next) { cut = true; break; } } }
+  try { while (el < dur) { await sleep(40); live(tok); const n = performance.now(); if (o.hold && o.hold()) el = 0; else if (!D.paused) el += (n - last) * SPEED; last = n; pie.style.setProperty('--k', (1 - el / dur).toFixed(3)); if (D.next) { cut = true; break; } } }
   finally { if (o.skip) o.skip(); }
   if (cut && o.onNext) o.onNext();   // le visiteur a passé : l'animation en cours se termine d'un coup
   if (o.to != null) finishFlow();
@@ -218,7 +222,7 @@ function clean() {
   if (cour) { cour.spot(null); cour.lookUp(false); } D.courO = { egg: D.orionLit };
 }
 const SCENES = [
-  { label: 'L\'embauche', draw: 'invitation', cap: () => [`ICI ${C.host.p} INVITE`, 'SES AMIS AU CHÂTEAU'], time: () => 'VENDREDI',
+  { label: 'L\'embauche', n: 3, draw: 'invitation', cap: () => [`ICI ${C.host.p} INVITE`, 'SES AMIS AU CHÂTEAU'],
     async run() {
       const h = C.host.h, tok = D.tok; at(C.t[0]); const phP = phoneAt(C.host.atMs + 20e3);   // le téléphone s'allume pendant que l'aiguille brode
       await brode(0); const ph = await phP; live(tok);
@@ -228,7 +232,7 @@ const SCENES = [
         await waitFor(() => ph.$('.reveal.hire.landed'), 15000, vite);
         await geste({ text: `Chez les <b>${houseOf(h)}</b> ! À vous de signer : <b>appuyez sur la cire</b>.`, where: () => mid(ph.rectOf('.reveal .hseal')), done: () => !!ph.$('.reveal.hire.stamping') || !ph.$('.reveal.hire'), act: () => ph.tap('.reveal .hseal') });
         await wait(2200); phoneUp(false);
-      }
+      } else D.k += 2;
       // un seul temps fort : le voilà sur son socle, puis toutes les embauches de la journée défilent
       const end = C.t[1] - 30e3, sig = C.reg.filter(p => p !== C.host && p.atMs < end);
       registre('Les embauches', [C.host, ...sig].map(p => ({ t: p.atMs, p, html: `<span>${N(p)}</span>${emb(p.h)}` })));
@@ -238,7 +242,7 @@ const SCENES = [
       await cardOff();
     } },
 
-  { label: 'Le pont-levis', draw: 'pont', cap: () => ['ICI LE PONT-LEVIS', 'S\'ABAISSE'], time: () => 'VENDREDI · ' + hm(C.ins[0].inMs),
+  { label: 'Le pont-levis', n: 4, draw: 'pont', cap: () => ['ICI LE PONT-LEVIS', 'S\'ABAISSE'],
     async run() {
       const tok = D.tok; at(C.t[1]); const phP = phoneAt(C.t[1]);
       await brode(1); const ph = await phP; live(tok);
@@ -252,12 +256,26 @@ const SCENES = [
         clearTimeout(tm); await go();
         await waitFor(() => ph.$('#rules.roomlt .env'), 12000, () => { ph.win().__vite = true; });
         await geste({ text: '<b>Une missive les attend :</b> rompez le sceau.', where: () => mid(ph.rectOf('#rules .env')), done: () => !!ph.$('#rules.crack') || !ph.$('#rules.roomlt'), act: () => ph.tap('#rules .env') });
-        // un temps fort : la chambre, puis les règles ; le doigt fantôme tourne les pages
-        let on = true; const pages = async () => { await sleep(3400 / SPEED); if (!on) return; fingerAt(mid(ph.rectOf('#rulesok'))); await sleep(700); if (!on) return; ph.tap('#rulesok'); fingerOff();
-          for (let k = 0; k < 40 && on && !ph.$('#rules:not(.roomlt) .env'); k++) await sleep(100); await sleep(500); if (!on) return; fingerAt(mid(ph.rectOf('#rules .env'))); await sleep(700); if (!on) return; ph.tap('#rules .env'); fingerOff(); };
-        await say(`${C.room ? `Leur chambre, la ${esc(C.room.chambre)}${C.room.etage ? ` (${esc(C.room.etage)})` : ''}, et le plan.` : 'Leur chambre, et le plan.'} Puis les règles : la meilleure corporation, dimanche, <b>hérite du château</b>.`, { min: 9000, during: () => { pages().catch(() => {}); } });
+        // un temps fort : la chambre, puis les règles. Le doigt fantôme tourne les pages tant que le visiteur ne touche pas le téléphone ;
+        // il ne referme jamais les règles. Dès que le visiteur prend la main, le doigt s'efface et Gontran l'attend (cercle plein) :
+        // les règles refermées par le visiteur, ou un toucher sur Gontran, et c'est la suite.
+        let on = true, pris = false, vues = false; const dc = ph.doc(), mark = e => { if (e.isTrusted) { pris = true; fingerOff(); } };
+        dc.addEventListener('pointerdown', mark, true); dc.addEventListener('wheel', mark, true); dc.addEventListener('touchmove', mark, true);
+        const room = () => !!ph.$('#rules.roomlt.open'), sealed = () => !!ph.$('#rules:not(.roomlt):not(.crack) .env'), open = () => !!ph.$('#rules:not(.roomlt).open');
+        const calme = async (ms, ok) => { let q = 0, last = performance.now(); while (on && ok() && !pris) { await sleep(100); const n = performance.now(); if (!D.paused) q += (n - last) * SPEED; last = n; if (q >= ms) return true; } return false; };
+        const ghost = async (sel, ok) => { fingerAt(mid(ph.rectOf(sel))); await sleep(700); if (on && ok() && !pris) ph.tap(sel); fingerOff(); };
+        const pages = async () => {
+          for (let k = 0; k < 40 && on && !room(); k++) await sleep(100);   // la lettre de la chambre finit de s'ouvrir
+          if (await calme(3400, room)) await ghost('#rulesok', room);
+          for (let k = 0; k < 60 && on && !sealed() && !open(); k++) await sleep(100);
+          if (await calme(700, sealed)) await ghost('#rules .env', sealed);
+        };
+        const fini = () => { if (open()) vues = true; else if (vues && !ph.$('#rules')) D.next = true; };   // « Entrer dans la cour » touché par le visiteur
+        CLK.subs.add(fini);
+        await say(`${C.room ? `Leur chambre, la ${esc(C.room.chambre)}${C.room.etage ? ` (${esc(C.room.etage)})` : ''}, et le plan.` : 'Leur chambre, et le plan.'} Puis les règles : la meilleure corporation, dimanche, <b>hérite du château</b>.`, { min: 10500, hold: () => pris, during: () => { pages().catch(() => {}); } });
+        CLK.subs.delete(fini); ['pointerdown', 'wheel', 'touchmove'].forEach(k => dc.removeEventListener(k, mark, true));
         on = false; fingerOff(); phoneUp(false); await wait(500); phoneClean();
-      } else at(C.pont);
+      } else { at(C.pont); D.k += 3; }
       // un temps fort : les arrivées de la soirée, le village compris
       const end = C.t[2] - 30e3, arr = C.ins.filter(p => p.inMs < end), vil = C.vil.filter(p => p.atMs > C.pont && p.atMs < end);
       const rows = [...arr.map(p => ({ t: p.inMs, p, html: `<span>${N(p)}</span>${emb(p.h)}` })), ...vil.map(p => ({ t: p.atMs, p, cls: 'vil', html: `<span>${N(p)}</span><i>au village</i>` }))].sort((a, b) => a.t - b.t);
@@ -268,18 +286,19 @@ const SCENES = [
       await cardOff();
     } },
 
-  { label: 'Les photos', draw: 'photo', cap: () => [membres(C.p1).length === 2 ? `ICI ${et(membres(C.p1).map(q => F.by.get(q).p))}` : `ICI ${F.by.get(membres(C.p1)[0]).p} ET LES SIENS`, 'POSENT ENSEMBLE'], time: () => hm(C.p1.T),
+  { label: 'Les photos', n: 2, draw: 'photo', cap: () => [membres(C.p1).length === 2 ? `ICI ${et(membres(C.p1).map(q => F.by.get(q).p))}` : `ICI ${F.by.get(membres(C.p1)[0]).p} ET LES SIENS`, 'POSENT ENSEMBLE'],
     async run() {
-      const { p1, p6 } = C; at(p1.T - 20e3); let pile = null;
-      // la photo tombe pendant que la toile redescend : la légende « ICI … POSENT ENSEMBLE » et la photo arrivent ensemble
+      const { p1, p6 } = C; at(p1.T - 20e3); let pile = null, six = false;
+      // la photo tombe pendant que la toile redescend : la légende « ICI … POSENT ENSEMBLE » et la photo arrivent ensemble ;
+      // celle à six têtes la rejoint quand l'horloge passe son heure, dans le même temps fort
       await brode(2, () => { pile = cardAdd('<div class="pile"></div>'); polaroid(pile, p1, photo(p1.id), `${hm(p1.T)} · la première`, { gains: true, r: -4, dx: -24 }); });
-      const g1 = gainsOf(p1.id), same = g1.length && g1.every(l => l.d === g1[0].d);
-      await say(`La photo est le cœur du jeu. <b>${hm(p1.T)}</b> : ${et(membres(p1).map(N))}, la toute première.${same ? ` <b>+${g1[0].d}</b> chacun.` : ''}`, { to: p1.T + 40e3 });
-      const g6 = gainsOf(p6.id), top = Math.max(...g6.map(l => l.d)), low = g6.filter(l => l.d < top), deja = low.map(l => [l.p, membres(p1).find(q => q !== l.p && membres(p6).includes(q))]).filter(x => x[1]);
-      polaroid(pile, p6, photo(p6.id), `${hm(p6.T)} · ${membres(p6).length} têtes`, { gains: true, r: 3, dx: 22, dy: 6 });
-      await say(`${Math.max(1, Math.round((p6.T - p1.T) / 60e3))} minutes plus tard, ${membres(p6).length} têtes : le château paie les visages nouveaux. <b>+${top}</b> chacun${deja.length ? `, +${low[0].d} pour ${N(deja[0][0])} qui connaissait déjà ${N(deja[0][1])}` : ''}.`, { to: p6.T + 3 * 60e3 });
+      const dropSix = () => { if (six || !pile) return; six = true; polaroid(pile, p6, photo(p6.id), `${hm(p6.T)} · ${membres(p6).length} têtes`, { gains: true, r: 3, dx: 22, dy: 6 }); };
+      CLK.subs.add(t => { if (t >= p6.T) dropSix(); });
+      const g1 = gainsOf(p1.id), same = g1.length && g1.every(l => l.d === g1[0].d), pc = pace([p1.T, p6.T], CLK.t, p6.T + 90e3, 2600, { dwell: 30e3 });
+      await say(`La photo, cœur du jeu : à <b>${hm(p1.T)}</b>, ${et(membres(p1).map(N))}${same ? `, +${g1[0].d} chacun` : ''}. Puis <b>${membres(p6).length} têtes</b> : chaque visage nouveau rapporte.`, { to: p6.T + 90e3, map: pc.map, flowMs: Math.max(pc.ms, 6500), min: 7500, skip: dropSix });
+      dropSix();
       // puis toutes les photos du week-end s'empilent, vite ; un toucher les pose toutes d'un coup
-      pile.querySelectorAll('.gains').forEach(g => g.remove());
+      await sleep(300); pile.querySelectorAll('.gains').forEach(g => g.remove());
       const all = (await thumbs()).filter(x => x.id !== p1.id && x.id !== p6.id), cnt = cardAdd('<div class="pilecount"><b>2</b>photos</div>'), W = card.clientWidth, H = card.clientHeight;
       let n = 2, stop = false; const one = x => { const r = (Math.random() - 0.5) * 26, dx = (Math.random() - 0.5) * Math.max(0, W - 150), dy = (Math.random() - 0.5) * Math.max(0, H - 170);
         cardAdd(`<figure class="polaroid mini" style="--r:${r.toFixed(1)}deg;--dx:${dx.toFixed(0)}px;--dy:${dy.toFixed(0)}px"><img src="${x.thumb}" alt=""></figure>`, pile); cnt.querySelector('b').textContent = ++n; };
@@ -288,20 +307,20 @@ const SCENES = [
       await cardOff();
     } },
 
-  { label: 'Orion', draw: 'orion', cap: () => [`ICI ${F.by.get(C.ori.p).p} LÈVE LES YEUX`, 'ET TROUVE ORION'], time: () => hm(C.ori.T),
+  { label: 'Orion', n: 3, draw: 'orion', cap: () => [`ICI ${F.by.get(C.ori.p).p} LÈVE LES YEUX`, 'ET TROUVE ORION'],
     async run() {
       const o = C.ori; at(C.t[3]);
       await brode(3, () => cour.lookUp(true));   // le regard monte vers le ciel pendant que la toile redescend
       await say(`Le jeu cache <b>${C.nSecrets} secrets</b>, que personne n'annonce. <b>${hm(o.T)}</b> : ${N(o.p)} lève les yeux et voit trois étoiles alignées.`, { to: o.T, min: 5500 });
       const lit = () => cour.orion().every(x => x.lit);
-      if (!lit()) await geste({ text: '<b>À vous :</b> touchez les trois étoiles.', total: 18000, multi: true, where: () => { const s = cour.orion().find(x => !x.lit); return s ? { x: s.x, y: s.y } : null; }, done: lit, act: p => tapCour(p) });
+      if (lit()) D.k++; else await geste({ text: '<b>À vous :</b> touchez les trois étoiles.', total: 18000, multi: true, where: () => { const s = cour.orion().find(x => !x.lit); return s ? { x: s.x, y: s.y } : null; }, done: lit, act: p => tapCour(p) });
       D.orionLit = true; D.courO.egg = true; await wait(900);
       secretCard('✨', 'Orion', '+3 points', 'La vraie ceinture est au-dessus du château. Et de nuit, une photo sous les étoiles rapporte 5 points de plus.', `Secret du château · 1 sur ${C.nSecrets}`);
       await say(`<b>Orion !</b> +3 points pour ${N(o.p)}${C.voeu ? ', +2 pour son vœu sur une étoile filante' : ''}. Les ${C.nSecrets} secrets seront tous trouvés.`, { to: o.T + 150e3 });
       await cardOff(); cour.lookUp(false); await wait(1000);
     } },
 
-  { label: 'Le filou', draw: 'triche', cap: () => [`ICI ${C.tri.p} TRICHE`, 'ET FINIT AU PILORI'], time: () => hm(C.pil.T),
+  { label: 'Le filou', n: 3, draw: 'triche', cap: () => [`ICI ${C.tri.p} TRICHE`, 'ET FINIT AU PILORI'],
     async run() {
       const v = C.tri, pil = C.pil; at(C.t[4]);
       const lab = { appat_mode_debug: 'ouvre le mode debug', appat_admin_login: 'tape le code admin', appat_add_points: 'tente de s\'ajouter des points' }, L = C.ch.filter(c => c.T <= pil.T);
@@ -326,6 +345,7 @@ const SCENES = [
       } else await say(`Il en reçoit <b>${pil.tom || 0}</b> ce soir-là.`, { to: C.t[5] });
     } },
 ];
+const BASE = SCENES.map((s, i) => SCENES.slice(0, i).reduce((a, x) => a + x.n, 0)), TOTAL = SCENES.reduce((a, x) => a + x.n, 0);
 const SOON = [{ label: 'Les défis', draw: 'defi', when: '23 h 15' }, { label: 'Les cornichons', draw: 'cornichons', when: '23 h 27' }, { label: 'Les parchemins', draw: 'parchemins', when: '23 h 36' }];
 function tapCour(p) { const o = { bubbles: true, cancelable: true, clientX: p.x, clientY: p.y, pointerId: 9, pointerType: 'touch', isPrimary: true };
   courCv.dispatchEvent(new PointerEvent('pointerdown', o)); courCv.dispatchEvent(new PointerEvent('pointerup', o)); }
@@ -338,7 +358,7 @@ async function film(from) {
   let i = from;
   for (;;) {
     if (i >= SCENES.length) { D.i = SCENES.length; D.tok++; clean(); paintBar(); await outro(); if (D.jump == null) await new Promise(ok => { D.wake = ok; }); i = D.jump; D.jump = null; continue; }
-    D.i = i; D.tok++; D.t0 = performance.now(); clean(); paintBar();
+    D.i = i; D.k = 0; D.tok++; D.t0 = performance.now(); clean(); paintBar();
     try { await SCENES[i].run(); } catch (e) { if (!(e instanceof Saut)) console.error(e); }
     clean();
     if (D.jump != null) { const j = D.jump; D.jump = null; for (let k = i; k < j; k++) tap.done(k); i = j; continue; }
@@ -352,15 +372,14 @@ const ICON = { prev: '<svg viewBox="0 0 24 24"><path d="M6 5h2.4v14H6zM19 5v14L9
   pause: '<svg viewBox="0 0 24 24"><path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg>', play: '<svg viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg>' };
 let CHAPS = [];
 function buildBar() {
-  CHAPS = [...SCENES.map((s, i) => ({ label: s.label, when: i === 0 ? 'vendredi' : s.time().replace('VENDREDI · ', ''), t0: C.t[i], t1: C.t[i + 1] })), ...SOON.map(s => ({ ...s, soon: true }))];
-  $('.segs').innerHTML = CHAPS.map((c, i) => `<button type="button" class="sg${c.soon ? ' soon' : ''}" data-i="${i}" ${c.soon ? 'disabled' : ''} aria-label="${esc(c.label)}${c.soon ? ', bientôt' : ''}"><i></i></button>`).join('');
+  CHAPS = [...SCENES.map((s, i) => ({ label: s.label, t0: C.t[i], t1: C.t[i + 1] })), ...SOON.map(s => ({ ...s, soon: true }))];
+  $('.segs').innerHTML = CHAPS.map((c, i) => `<button type="button" class="sg${c.soon ? ' soon' : ''}" data-i="${i}" ${c.soon ? 'disabled' : ''} title="${esc(c.label)}${c.soon ? ' (bientôt)' : ''}" aria-label="${esc(c.label)}${c.soon ? ', bientôt' : ''}"><i></i></button>`).join('');
   $('.ctl').innerHTML = `<button type="button" data-c="prev" aria-label="Début du chapitre, puis chapitre précédent">${ICON.prev}</button><button type="button" data-c="pause" aria-label="Pause">${ICON.pause}</button><button type="button" data-c="next" aria-label="Chapitre suivant">${ICON.next}</button>`;
 }
 function paintBar() {
   const p = $('.ctl [data-c="pause"]'); if (!p) return; p.innerHTML = D.paused ? ICON.play : ICON.pause; p.setAttribute('aria-label', D.paused ? 'Reprendre' : 'Pause');
   $('.ctl [data-c="next"]').disabled = D.i >= SCENES.length - 1;
   document.querySelectorAll('.sg').forEach((c, i) => { c.classList.toggle('done', i < D.i); c.classList.toggle('cur', i === D.i); if (i !== D.i) c.querySelector('i').style.width = ''; });
-  const c = CHAPS[Math.min(D.i, SCENES.length - 1)]; $('.trk .lab').innerHTML = c ? `${esc(c.label)} <i>· ${esc(c.when)}</i>` : '';
 }
 function barCursor() { const c = CHAPS[D.i]; if (!c || c.soon) return; const el = $(`.sg[data-i="${D.i}"] i`); if (el) el.style.width = (100 * clamp((CLK.t - c.t0) / (c.t1 - c.t0), 0, 1)).toFixed(1) + '%'; }
 $('.rail').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return;
@@ -468,10 +487,10 @@ async function boot() {
   SC.onEnter = enter; $('#enter').addEventListener('click', enter);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (START == null && !calm) scratchMount(); else scratchKill();
-  try { [F, mod3d] = await Promise.all([loadFige(KEY), import('../scenes.js?v=8')]); }
+  try { [F, mod3d] = await Promise.all([loadFige(KEY), import('../scenes.js?v=9')]); }
   catch (e) { return fail(/clé/.test(e.message) ? 'Ce château ne se visite que sur invitation.' : 'Le château ne répond pas. Réessayez plus tard.'); }
   C = casting(); F.cast = C; window.__F = F;
-  const toile = SCENES.map(s => { const cap = s.cap().map(x => x.toUpperCase()); return { key: s.draw, draw: s.draw, cap, time: s.time().toUpperCase(), w: Math.max(360, Math.round(Math.max(...cap.map(x => x.length)) * 13.5 + 60)) }; });
+  const toile = SCENES.map(s => { const cap = s.cap().map(x => x.toUpperCase()); return { key: s.draw, draw: s.draw, cap, w: Math.max(360, Math.round(Math.max(...cap.map(x => x.length)) * 13.5 + 60)) }; });
   tap = createTapisserie($('#frise'), F, [...toile, ...SOON.map(s => ({ key: s.draw, draw: s.draw, w: 370 }))], { onPick: i => { if ($('#parch').classList.contains('grand')) { D.next = true; return; } if (i < SCENES.length && i !== D.i && D.clockOn) goto(i); } });
   $('.gskip').addEventListener('click', () => { D.next = true; });
   buildBar();
