@@ -8,13 +8,13 @@
 // quand il se passe quelque chose), et se fige quand le château attend un geste du visiteur.
 // Mise en page : en haut Gontran, toujours au même endroit, avec le numéro de l'étape ; en bas le parchemin (sa bande cousue porte
 // l'heure, le fil des chapitres et les boutons ; la tapisserie dessous) ; la scène entre les deux.
-import { loadFige, photoOf, thumbsTo, prixImgOf, makeRpc } from './fige.js?v=11';
-import { castSuite, chapitres } from './suite.js?v=11';
-import { makePhone } from './telephone.js?v=11';
-import { HOUSES, BUTLER, CRIER } from './maisons.js?v=11';
-import { SC, scratchMount, scratchKill, scratchOpen, drawPortrait } from './entree.js?v=11';
-import { createTapisserie } from './tapisserie.js?v=11';
-import { createSon } from './son.js?v=11';
+import { loadFige, photoOf, thumbsTo, prixImgOf, souvImgOf, makeRpc } from './fige.js?v=13';
+import { castSuite, chapitres } from './suite.js?v=13';
+import { makePhone } from './telephone.js?v=13';
+import { HOUSES, BUTLER, CRIER } from './maisons.js?v=13';
+import { SC, scratchMount, scratchKill, scratchOpen, drawPortrait } from './entree.js?v=13';
+import { createTapisserie } from './tapisserie.js?v=13';
+import { createSon } from './son.js?v=13';
 
 const $ = s => document.querySelector(s);
 const Z = s => Date.parse(s);
@@ -223,7 +223,7 @@ function registre(title, rows, side = true) {
 }
 async function polaroid(pile, p, src, cap, o = {}) {
   const im = await src; if (!im) return null; pile.querySelectorAll('.gains').forEach(g => g.remove());
-  const gains = o.gains ? gainsOf(p.id) : [];
+  const gains = o.gains && p ? gainsOf(p.id) : [];
   const el = cardAdd(`<figure class="polaroid" style="--r:${o.r ?? -3}deg;--dx:${o.dx || 0}px;--dy:${o.dy || 0}px"><i class="pin"></i><img src="${im}" alt="">${cap ? `<figcaption>${cap}</figcaption>` : ''}${gains.length ? `<div class="gains">${gains.map(l => `<div><img src="${face(l.p)}" alt=""><span>${N(l.p)}</span><b>+${l.d}</b></div>`).join('')}</div>` : ''}</figure>`, pile);
   if (gains.length) (async () => { await sleep(500); for (const g of el.querySelectorAll('.gains div')) { g.classList.add('on'); await sleep(120); } })();
   return el;
@@ -363,10 +363,23 @@ const SCENES = [
     } },
 ];
 // la suite du week-end (vendredi 23 h → dimanche) : suite.js, avec la boîte à outils du metteur en scène
+// les souvenirs ajoutés après le week-end (photos, la vidéo de l'alerte, leurs légendes) : servis par le château, jamais dans le dépôt
+const souvs = {}; const souv = k => souvs[k] || (souvs[k] = souvImgOf(KEY, k).then(r => (r && r.img) || null).catch(() => null));
+const souvImg = k => souv(k).then(d => d && d.startsWith('data:image') ? new Promise(ok => { const i = new Image(); i.onload = () => ok(d); i.onerror = () => ok(null); i.src = d; }) : null);
+// une petite vidéo épinglée comme un polaroïd : le son suit le bouton du souvenir ; au tournage, l'image suit l'horloge virtuelle et le son est noté pour le montage
+function clip(pile, src, cap, o = {}) {
+  const el = cardAdd(`<figure class="polaroid vid" style="--r:${o.r ?? -2}deg;--dx:${o.dx || 0}px;--dy:${o.dy || 0}px"><i class="pin"></i><video playsinline preload="auto" src="${src}"></video>${cap ? `<figcaption>${esc(cap)}</figcaption>` : ''}<button type="button" class="vson" hidden>🔊</button></figure>`, pile);
+  const v = el.querySelector('video'), b = el.querySelector('.vson');
+  if (FILM) { v.muted = true; sfx('clip:' + (o.name || 'clip')); const t0 = performance.now(); const go = () => { if (!v.isConnected) return; const t = (performance.now() - t0) / 1000; if (v.readyState >= 1 && t <= v.duration + 0.05 && Math.abs(v.currentTime - t) > 0.01) v.currentTime = Math.min(t, v.duration - 0.03); requestAnimationFrame(go); }; requestAnimationFrame(go); return el; }
+  v.muted = MUTE; const p = v.play(); if (p) p.catch(() => { v.muted = true; b.hidden = false; v.play().catch(() => {}); });
+  b.addEventListener('click', () => { v.muted = false; b.hidden = true; v.currentTime = 0; v.play().catch(() => {}); });
+  return el;
+}
+
 const prixImgs = {}; const prixImg = k => prixImgs[k] || (prixImgs[k] = prixImgOf(KEY, k).then(r => r && r.img ? new Promise(ok => { const i = new Image(); i.onload = () => ok(r.img); i.onerror = () => ok(null); i.src = r.img; }) : null).catch(() => null));
 const rectEl = el => { if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
 const K = { get F() { return F; }, get C() { return C; }, get cour() { return cour; }, get mod3d() { return mod3d; }, D, CLK, SPEED, HOUSES, KEY, $, esc, N, et, hm, membres, gainsOf, houseOf,
-  sfx, sleep, wait, until, live, at, flow, pace, say, geste, brode, hold, waitFor, cardAdd, cardOff, polaroid, photo, thumbs, secretCard, face, emb, mid, rectEl, tapCour, fingerAt, fingerOff, phoneAt, phoneUp, phoneClean, syncCour, prixImg };
+  sfx, sleep, wait, until, live, at, flow, pace, say, geste, brode, hold, waitFor, cardAdd, cardOff, polaroid, photo, thumbs, secretCard, face, emb, mid, rectEl, tapCour, fingerAt, fingerOff, phoneAt, phoneUp, phoneClean, syncCour, prixImg, souvImg, souv, clip };
 SCENES.push(...chapitres(K));
 const BASE = SCENES.map((s, i) => SCENES.slice(0, i).reduce((a, x) => a + x.n, 0)), TOTAL = SCENES.reduce((a, x) => a + x.n, 0);
 const SOON = [];   // chapitres annoncés mais pas encore brodés (aucun : le week-end est entier)
@@ -400,7 +413,7 @@ function buildBar() {
   $('.ctl').innerHTML = `<button type="button" data-c="prev" aria-label="Début du chapitre, puis chapitre précédent">${ICON.prev}</button><button type="button" data-c="pause" aria-label="Pause">${ICON.pause}</button><button type="button" data-c="next" aria-label="Chapitre suivant">${ICON.next}</button><button type="button" data-c="son" aria-label="Couper le son">${ICON.son}</button>`;
 }
 function paintSon() { const b = $('.ctl [data-c="son"]'); if (!b) return; b.innerHTML = MUTE ? ICON.mute : ICON.son; b.setAttribute('aria-label', MUTE ? 'Remettre le son' : 'Couper le son'); b.classList.toggle('off', MUTE); }
-function setMute(on) { MUTE = !!on; SON.unlock(); SON.mute(MUTE); try { localStorage.setItem('evp_rv_mute', MUTE ? '1' : '0'); } catch (e) { /* rien */ } paintSon(); }
+function setMute(on) { MUTE = !!on; SON.unlock(); SON.mute(MUTE); card.querySelectorAll('video').forEach(v => { if (!FILM) v.muted = MUTE; }); try { localStorage.setItem('evp_rv_mute', MUTE ? '1' : '0'); } catch (e) { /* rien */ } paintSon(); }
 function paintBar() {
   paintSon();
   const p = $('.ctl [data-c="pause"]'); if (!p) return; p.innerHTML = D.paused ? ICON.play : ICON.pause; p.setAttribute('aria-label', D.paused ? 'Reprendre' : 'Pause');
@@ -426,6 +439,7 @@ const HELD = [];
 function setPause(on) {
   D.paused = !!on; if (tap) tap.pause(on); if (cour) cour.setActive(!on); SON.pause(D.paused);
   const docs = [document]; try { if (phone) docs.push(phone.doc()); } catch (e) { /* rien */ }
+  card.querySelectorAll('video').forEach(v => { if (on) { if (!v.paused) { v.pause(); v.dataset.held = 1; } } else if (v.dataset.held) { delete v.dataset.held; v.play().catch(() => {}); } });
   if (on) { for (const d of docs) for (const a of d.getAnimations()) if (a.playState === 'running') { a.pause(); HELD.push(a); } }
   else HELD.splice(0).forEach(a => { try { a.play(); } catch (e) { /* rien */ } });
   paintBar();
@@ -515,7 +529,7 @@ async function boot() {
   SC.onEnter = enter; $('#enter').addEventListener('click', enter);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (START == null && !calm) scratchMount(); else scratchKill();
-  try { [F, mod3d] = await Promise.all([loadFige(KEY), import('../scenes.js?v=11')]); }
+  try { [F, mod3d] = await Promise.all([loadFige(KEY), import('../scenes.js?v=13')]); }
   catch (e) { return fail(/clé/.test(e.message) ? 'Ce château ne se visite que sur invitation.' : 'Le château ne répond pas. Réessayez plus tard.'); }
   C = casting(); F.cast = C; C.S = castSuite(F, C); window.__F = F;
   const toile = SCENES.map(s => { const cap = s.cap().map(x => x.toUpperCase()); return { key: s.draw, draw: s.draw, cap, w: s.w || Math.max(360, Math.round(Math.max(...cap.map(x => x.length)) * 13.5 + 60)) }; });

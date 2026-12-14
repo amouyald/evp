@@ -136,6 +136,9 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .polaroid.on{opacity:1;transform:translate(-50%,-50%) translate(var(--dx,0),var(--dy,0)) rotate(var(--r,-3deg)) scale(var(--s,1))}
 .polaroid img{display:block;max-width:min(50vw,460px);max-height:calc(100vh - var(--rail) - var(--band) - var(--gz) - 90px);border-radius:2px}
 .polaroid.mini{padding:6px 6px 20px;transition-duration:.45s}
+.polaroid video{display:block;max-width:min(40vw,360px);max-height:calc(100vh - var(--rail) - var(--band) - var(--gz) - 90px);border-radius:2px;background:#000}
+.polaroid .vson{position:absolute;right:16px;bottom:46px;border:0;border-radius:50%;width:44px;height:44px;font-size:1.3rem;background:rgba(20,12,4,.75);color:#fff;cursor:pointer}
+.pile.duo .polaroid img{max-width:min(34vw,440px);max-height:calc(100vh - var(--rail) - var(--band) - var(--gz) - 100px)}
 .polaroid.mini img{max-width:120px;max-height:140px}
 .polaroid figcaption{position:absolute;left:0;right:0;bottom:7px;text-align:center;font-family:Fondamento,Georgia,serif;font-size:1.05rem;color:#3a2412}
 .polaroid .pin{position:absolute;left:50%;top:-9px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#ff8a7a,#a8241a);box-shadow:0 3px 6px rgba(0,0,0,.5)}
@@ -361,6 +364,11 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
   .parch ol li.vil i{display:none}
   .polaroid img{max-width:70vw;max-height:calc(100dvh - var(--rail) - var(--band) - var(--gz) - 150px)}
   .polaroid.mini img{max-width:80px;max-height:96px}
+  .polaroid video{max-width:62vw;max-height:calc(100dvh - var(--rail) - var(--band) - var(--gz) - 150px)}
+  .pile.duo .polaroid img{max-width:58vw;max-height:calc((100dvh - var(--rail) - var(--band) - var(--gz)) * .4)}
+  .pile.duo .polaroid{--dx:0px!important}
+  .pile.duo .polaroid:first-child{margin-top:-27%;margin-left:-6%}
+  .pile.duo .polaroid:last-child{margin-top:25%;margin-left:6%}
   .gains{position:static;margin:8px 0 0;flex-direction:row;flex-wrap:wrap;justify-content:center;max-width:76vw;max-height:none}
   .gains div{padding:2px 8px 2px 2px;font-size:.8rem}.gains div span{display:none}.gains img{width:26px;height:26px}
   .pilecount{top:auto;bottom:0}
@@ -385,6 +393,6 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 </div>
 <div id="finger"></div>
 <div id="err"></div>
-<script type="module" src="revivre.js?v=11"></script>
+<script type="module" src="revivre.js?v=13"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 // Les scènes brodées de la suite du week-end (vendredi soir, samedi, dimanche), à la manière de Bayeux.
 // Chaque dessin reçoit le contexte, la largeur de la scène et le château figé (F.cast.S : qui a fait quoi, lu dans les données).
-import * as B from './broderie.js?v=11';
+import * as B from './broderie.js?v=13';
 const W0 = B.WOOL, GY = 440 - 48 - 26, { P, bbOf } = B;
 const tun = h => B.CORPO[h] || W0.green;
 const who = (F, id) => (id && F.by.get(id)) || null;

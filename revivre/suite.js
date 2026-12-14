@@ -201,7 +201,7 @@ export function chapitres(K) {
       async run(i) {
         const s = S(); K.at(C().t[i]); await K.brode(i);
         const host = document.createElement('div'); host.className = 'falchost'; document.body.appendChild(host); let pli = null;
-        const fly = async () => { try { const m = await import('../faucon.js?v=11'); const f = m.flyFalcon(host); K.sfx('faucon'); await K.sleep(m.DROP * 1000); pli = K.cardAdd(`<div class="pli"><div class="pls">🦅</div><small>Le faucon de ${nm(s.falconBy)} · à tout le château</small><p>« ${esc(s.falconTxt)} »</p></div>`); await f.done; } catch (e) { pli = pli || K.cardAdd(`<div class="pli"><small>Le faucon de ${nm(s.falconBy)}</small><p>« ${esc(s.falconTxt)} »</p></div>`); } host.remove(); };
+        const fly = async () => { try { const m = await import('../faucon.js?v=13'); const f = m.flyFalcon(host); K.sfx('faucon'); await K.sleep(m.DROP * 1000); pli = K.cardAdd(`<div class="pli"><div class="pls">🦅</div><small>Le faucon de ${nm(s.falconBy)} · à tout le château</small><p>« ${esc(s.falconTxt)} »</p></div>`); await f.done; } catch (e) { pli = pli || K.cardAdd(`<div class="pli"><small>Le faucon de ${nm(s.falconBy)}</small><p>« ${esc(s.falconTxt)} »</p></div>`); } host.remove(); };
         await K.say(`Samedi, <b>${hm(s.falconT)}</b> : ${nm(s.falconBy)} lâche le faucon. Une question urgente, pour tout le château.`, { to: s.falconT + 60e3, min: 9500, during: () => { fly(); } });
         const g = s.giftAfter, L = s.gifts.filter(x => x.T <= C().t[i + 1]).slice(-5);
         await K.cardOff();
@@ -277,7 +277,7 @@ export function chapitres(K) {
         const opts = [...others.slice(0, 2), who, ...others.slice(2)];
         const txt = String(r.t || '').replace(/poingouin/gi, 'pingouin');
         await K.brode(i, () => { host = K.cardAdd('<div class="boul"><div class="bh"></div><div class="bv"></div><p class="bres"></p></div>'); });
-        try { if (!BOUL) { const m = await import('../boulier.js?v=11'); BOUL = m.createBoulier() || false; } boul = BOUL || null; if (boul) { boul.rest(); boul.mount(host.querySelector('.bh')); boul.spin(); } } catch (e) { boul = null; }
+        try { if (!BOUL) { const m = await import('../boulier.js?v=13'); BOUL = m.createBoulier() || false; } boul = BOUL || null; if (boul) { boul.rest(); boul.mount(host.querySelector('.bh')); boul.spin(); } } catch (e) { boul = null; }
         if (boul) setTimeout(() => K.sfx('boule'), 1300);
         const reveal = boul ? boul.reveal({ t: 'Quelqu\'un, ici… ' + cap1(txt).replace(/^A /, 'a ').replace(/…$/, '') + '.' }) : Promise.resolve();
         await K.say(`Toutes les deux heures, le boulier tire une rumeur, sans nom. Ceux qui devinent de qui il s'agit marquent 5 points.`, { to: r.T - 60e3, min: 7000 });
@@ -310,11 +310,15 @@ export function chapitres(K) {
       } },
 
     // ---------------------------------------------------------------- 15. le rapt
-    { label: 'Le rapt', n: 3, draw: 'rapt', cap: () => [`ICI ${S().raptNick.toUpperCase()} DISPARAÎT`, 'ET LE VILLAGE LA CHERCHE'],
+    { label: 'Le rapt', n: 4, draw: 'rapt', cap: () => [`ICI ${S().raptNick.toUpperCase()} DISPARAÎT`, 'ET LE VILLAGE LA CHERCHE'],
       async run(i) {
         const s = S(), A = s.raptA[0]; K.at(C().t[i]); let found = 0, opened = 0;
         await K.brode(i, () => { D.courO.gone = s.raptWho; K.syncCour(true); K.cour.rapt({ on: true, nick: s.raptNick }); });
-        await K.say(`<b>${hm(A.T)}</b> : ${esc(s.raptNick)} a disparu, pour de vrai, quelque part dans le château. Le village sort les fourches.`, { to: A.T + 4 * 60e3 });
+        // l'alerte, filmée sur le vif (la vidéo et sa légende viennent du château à clé)
+        const [cri, criCap] = await Promise.all([K.souv('cri'), K.souv('cri_cap')]);
+        if (cri && cri.startsWith('data:video')) K.clip(K.cardAdd('<div class="pile"></div>'), cri, criCap, { name: 'cri', r: -2 });
+        await K.say(cri ? `<b>${hm(A.T)}</b> : un cri traverse le château, « ${K.N(s.raptWho)} ! ». ${esc(s.raptNick)} a disparu, pour de vrai. Le village sort les fourches.` : `<b>${hm(A.T)}</b> : ${esc(s.raptNick)} a disparu, pour de vrai, quelque part dans le château. Le village sort les fourches.`, { to: A.T + 4 * 60e3, min: cri ? 8500 : 0 });
+        if (cri) await K.cardOff();
         const hide = 4, dv = K.cardAdd(`<div class="doors"><h3>Où est ${esc(s.raptNick)} ?</h3><div class="dg">${[0, 1, 2, 3, 4, 5].map(k => `<button type="button" data-k="${k}"><span class="door"></span><em>${k === hide ? face(s.raptWho) : 'Personne'}</em></button>`).join('')}</div></div>`);
         dv.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { if (b.classList.contains('open') || found) return; b.classList.add('open'); opened++; K.sfx('porte'); if (+b.dataset.k === hide || opened >= 3) { found = 1; dv.querySelector(`[data-k="${hide}"]`).classList.add('open', 'found'); K.sfx('foule'); } }));
         await K.geste({ text: '<b>À vous :</b> ouvrez les portes, trouvez-la avant les autres.', multi: true, where: () => { const b = [...dv.querySelectorAll('button:not(.open)')].sort((x, y) => (+y.dataset.k === hide) - (+x.dataset.k === hide))[opened < 1 ? 1 : 0]; return b ? K.mid(K.rectEl(b)) : null; }, done: () => !!found, act: p => { const el = document.elementFromPoint(p.x, p.y); const b = el && el.closest('.doors button'); if (b) b.click(); } });
@@ -322,17 +326,29 @@ export function chapitres(K) {
         const c = s.cache, fv = (c.ids || []).slice(-1)[0], tv = (c.ids || []).slice(0, -1);
         let ph2 = -1; CLK.subs.add(t => { const k = !s.rapt2T || t < s.rapt2T ? 0 : t < s.raptEnd ? 1 : 2; if (k === ph2) return; ph2 = k;
           D.courO.gone = k === 0 ? s.raptWho : k === 1 ? s.rapt2.victim : null; K.syncCour(true); K.cour.rapt(k === 2 ? { on: false } : { on: true, nick: k === 0 ? s.raptNick : s.rapt2.nick }); });
-        await K.say(`${fv ? `${nm(fv)} trouve ${esc(s.raptNick)} le premier. ` : ''}Puis la chasse s'inverse : à <b>${hm(s.rapt2T)}</b>, ${esc(s.rapt2.nick)} devient le gibier. Débusqué à ${hm(s.raptEnd)}${tv.length ? `, par ${et(ids(tv))}` : ''}.`, { to: C().t[i + 1] - 15e3, flowMs: 7000, min: 8500 });
+        // la sardine : qui la trouve se cache avec elle ; à la fin, tout le monde dans une salle de bain (la photo, servie par le château à clé)
+        const sard = await K.souvImg('sardine');
+        if (sard) { const pile = K.cardAdd('<div class="pile"></div>'); K.polaroid(pile, null, Promise.resolve(sard), 'Cache-cache sardine', { r: -3, s: 1 }); setTimeout(() => K.sfx('foule'), 900);
+          await K.say(`${fv ? `${nm(fv)} trouve ${esc(s.raptNick)} le premier. ` : ''}Façon sardine, chacun s'y cache à son tour : à la fin, tout le château tient dans une salle de bain.`, { to: (s.rapt2T || C().t[i + 1]) - 60e3, min: 9000 });
+          await K.cardOff(); } else D.k++;
+        await K.say(`${!sard && fv ? `${nm(fv)} trouve ${esc(s.raptNick)} le premier. ` : ''}Puis la chasse s'inverse : à <b>${hm(s.rapt2T)}</b>, ${esc(s.rapt2.nick)} devient le gibier. Débusqué à ${hm(s.raptEnd)}${tv.length ? `, par ${et(ids(tv))}` : ''}.`, { to: C().t[i + 1] - 15e3, flowMs: 7000, min: 8500 });
         D.courO.gone = null; K.cour.rapt({ on: false }); K.syncCour(true);
       } },
 
     // ---------------------------------------------------------------- 16. la soirée
-    { label: 'La soirée', n: 3, draw: 'soiree', cap: () => ['ICI LA COUR DANSE', 'ET LE HIBOU VEILLE'],
+    { label: 'La soirée', n: 4, draw: 'soiree', cap: () => ['ICI LA COUR DANSE', 'ET LE HIBOU VEILLE'],
       async run(i) {
         const s = S(); K.at(C().t[i]);
-        await K.brode(i, () => K.cour.setDisco(true));
+        // le dîner : les deux tablées sous les voûtes (photos servies par le château à clé)
+        const [d1, d2] = await Promise.all([K.souvImg('diner1'), K.souvImg('diner2')]);
+        await K.brode(i, () => { if (!d1 && !d2) K.cour.setDisco(true); });
+        if (d1 || d2) { const pile = K.cardAdd('<div class="pile duo"></div>');
+          K.polaroid(pile, null, Promise.resolve(d1), 'La tablée de la cheminée', { r: -5, dx: -215, dy: -6 });
+          setTimeout(() => { if (pile.isConnected) K.polaroid(pile, null, Promise.resolve(d2), 'La tablée des cuivres', { r: 4, dx: 165, dy: 24 }); }, 700);
+          await K.say('Samedi soir, le château passe à table : deux grandes tablées sous les voûtes de la cuisine, et beaucoup d’assiettes vides.', { to: C().t[i] + 12 * 60e3, min: 9000 });
+          await K.cardOff(); K.cour.setDisco(true); } else D.k++;
         const dj = s.palmK('dj');
-        await K.say(`Samedi soir, la cour vire à la piste de danse. ${dj.ids[0] ? `${nm(dj.ids[0])}, ménestrel du week-end : ${esc(dj.val)}.` : ''}`, { to: C().t[i] + 25 * 60e3 });
+        await K.say(`Puis la cour vire à la piste de danse. ${dj.ids[0] ? `${nm(dj.ids[0])}, ménestrel du week-end : ${esc(dj.val)}.` : ''}`, { to: C().t[i] + 25 * 60e3 });
         if (s.rPil) { K.cour.spot({ ids: [s.rPil.p], kind: 'rageux', icon: '🙅' });
           await K.say(`<b>${hm(s.rPil.T)}</b> : ${nm(s.rPil.p)} « ${esc(s.rPil.why)} ». Le château n'aime pas les mauvais joueurs : pilori, −${s.rPil.fine}.`, { to: s.rPil.T + 60e3 });
           K.cour.spot(null); } else D.k++;

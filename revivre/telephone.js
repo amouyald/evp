@@ -1,6 +1,6 @@
 // Le téléphone du souvenir : le vrai jeu (index.html et app.js, tels qu'en ligne), dans un cadre de téléphone,
 // branché sur le château figé au lieu de Supabase, à l'heure que choisit le film. Rien n'est écrit nulle part.
-import { SB } from './fige.js?v=11';
+import { SB } from './fige.js?v=13';
 
 // Ce code tourne DANS le téléphone, avant le jeu : stockage à part (le vrai jeu du même site n'est pas touché),
 // horloge du souvenir, appels au château servis par le film, pas de 3D (la cour en 3D est celle de la scène).
