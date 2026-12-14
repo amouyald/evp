@@ -203,4 +203,4 @@ export function border(g, x0, x1, y, h, motifs, off = 0) {
     const mx = x + step / 2 + 6, my = y + h / 2; motifs(g, i, mx, my);
   }
 }
-export { CORPO, shade };
+export { CORPO, shade, P, bbOf, R as rnd };

@@ -1,6 +1,7 @@
 // La Tapisserie de Tharoiseau : la frise du souvenir. Une scène brodée par moment du week-end, des arbres entrelacés entre elles,
 // des bordures aux emblèmes des corporations. La scène en cours se brode sous nos yeux ; celles à venir ne sont encore que tracées à la craie.
-import * as B from './broderie.js?v=10';
+import * as B from './broderie.js?v=11';
+import { DESSINS2 } from './motifs.js?v=11';
 const W0 = B.WOOL, H0 = 440, BH = 48, GY = H0 - BH - 26, CAP = 84, TREE = 46, FIG = 1.25, TOP = 50;   // TOP : la toile est montrée à partir de là ; au-dessus, c'est la bande du parchemin qui fait bordure   // FIG : les personnages remplissent le registre, comme à Bayeux
 
 // ------------------------------------------------------------------ les dessins de chaque scène (coordonnées de la tapisserie, hauteur 440)
@@ -46,10 +47,7 @@ export const DESSINS = {
     B.tomato(g, X - 76, GY - 132, 8); B.tomato(g, X + 82, GY - 114, 7.5); B.splat(g, X - 18, GY - 60, 9); B.splat(g, X + 18, GY - 52, 7); B.splat(g, X + 2, GY + 14, 10);
     g.save(); g.strokeStyle = W0.red; g.lineWidth = 1.2; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(X - 94, GY - 92); g.quadraticCurveTo(X - 90, GY - 154, X - 76, GY - 132); g.moveTo(X + 100, GY - 92); g.quadraticCurveTo(X + 96, GY - 134, X + 82, GY - 114); g.stroke(); g.restore();
   },
-  // scènes des prochains chapitres : esquisses à la craie
-  defi: (g, w) => { B.figure(g, w / 2 - 50, GY + 8, 1.2, { tunic: W0.blue, legs: W0.ochre, pose: 'point', dir: 1 }); B.figure(g, w / 2 + 50, GY + 8, 1.2, { tunic: W0.red, legs: W0.green, pose: 'cheer', dir: -1 }); B.star(g, w / 2, GY - 160, 12, W0.gold); },
-  cornichons: (g, w) => { B.jar(g, w / 2, GY + 4, 1.5); B.figure(g, w / 2 - 92, GY + 8, 1.1, { tunic: W0.violet, legs: W0.blue, pose: 'photo', dir: 1 }); B.figure(g, w / 2 + 92, GY + 8, 1.1, { tunic: W0.ochre, legs: W0.red, pose: 'cheer', dir: -1 }); },
-  parchemins: (g, w) => { B.scroll(g, w / 2 + 40, GY - 50, 1.4, true); B.falconMotif(g, w / 2 + 20, GY - 170, 1.2, 0.6); B.figure(g, w / 2 - 70, GY + 8, 1.2, { tunic: W0.violet, legs: W0.ochre, pose: 'point', dir: 1 }); },
+  ...DESSINS2,   // la suite du week-end (motifs.js)
 };
 
 // ------------------------------------------------------------------ l'aiguille : acier poli, chas ouvert, dessinée une fois

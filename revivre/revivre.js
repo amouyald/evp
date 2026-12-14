@@ -8,11 +8,12 @@
 // quand il se passe quelque chose), et se fige quand le château attend un geste du visiteur.
 // Mise en page : en haut Gontran, toujours au même endroit, avec le numéro de l'étape ; en bas le parchemin (sa bande cousue porte
 // l'heure, le fil des chapitres et les boutons ; la tapisserie dessous) ; la scène entre les deux.
-import { loadFige, photoOf, thumbsTo, makeRpc } from './fige.js?v=10';
-import { makePhone } from './telephone.js?v=10';
-import { HOUSES, BUTLER, CRIER } from './maisons.js?v=10';
-import { SC, scratchMount, scratchKill, scratchOpen, drawPortrait } from './entree.js?v=10';
-import { createTapisserie } from './tapisserie.js?v=10';
+import { loadFige, photoOf, thumbsTo, prixImgOf, makeRpc } from './fige.js?v=11';
+import { castSuite, chapitres } from './suite.js?v=11';
+import { makePhone } from './telephone.js?v=11';
+import { HOUSES, BUTLER, CRIER } from './maisons.js?v=11';
+import { SC, scratchMount, scratchKill, scratchOpen, drawPortrait } from './entree.js?v=11';
+import { createTapisserie } from './tapisserie.js?v=11';
 
 const $ = s => document.querySelector(s);
 const Z = s => Date.parse(s);
@@ -22,7 +23,7 @@ const ease = x => x * x * (3 - 2 * x), easeIn = x => x * x * x, clamp = (x, a, b
 const PORTRAIT = () => innerWidth <= 700 && innerHeight > innerWidth;
 const Q = new URLSearchParams(location.search);
 const SPEED = clamp(+Q.get('x') || 1, 1, 20), LENT = clamp(+Q.get('lent') || 1, 1, 10);   // essais : le film en accéléré, le zoom au ralenti
-const START = Q.has('scene') ? clamp(Math.round(+Q.get('scene')) || 0, 0, 4) : null;      // …?scene=3 : droit à un chapitre
+const START = Q.has('scene') ? Math.max(0, Math.round(+Q.get('scene')) || 0) : null;      // …?scene=3 : droit à un chapitre
 const KEY = (() => { const m = /[#&]s=([a-f0-9]{8,40})\b/i.exec(location.hash || ''); if (m) { try { sessionStorage.setItem('evp_souvenir', m[1]); } catch (e) { /* rien */ } return m[1].toLowerCase(); } try { return sessionStorage.getItem('evp_souvenir'); } catch (e) { return null; } })();
 
 // ------------------------------------------------------------------ les données, et qui a fait quoi (casting) : aucun prénom d'invité n'est écrit dans ce code
@@ -59,10 +60,11 @@ async function until(f, ms = 15000) { const tok = D.tok, t0 = performance.now();
 // ------------------------------------------------------------------ l'horloge du week-end, dans la bande du parchemin
 const fDay = new Intl.DateTimeFormat('fr-FR', PORTRAIT() ? { timeZone: 'Europe/Paris', weekday: 'short', day: 'numeric', month: 'short' } : { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long' });
 const fHM = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' });
-const hm = t => fHM.format(t).replace(':', ' h ');
+const hm = t => fHM.format(t).replace(':', ' h ').replace(/^0(\d)/, '$1');   // 7 h 48, pas 07 h 48
 const CLK = { t: 0, a: 0, b: 0, el: 0, dur: 0, map: null, frozen: false, subs: new Set(), shown: '', courAt: 0, courT: NaN };
 function at(t) { CLK.t = CLK.a = CLK.b = t; CLK.dur = 0; CLK.map = null; syncCour(true); }
-function flow(b, ms, map) { CLK.a = CLK.t; CLK.b = b; CLK.el = 0; CLK.dur = Math.max(1, ms); CLK.map = map || null; }
+function flow(b, ms, map) { if (!map && b < CLK.t) b = CLK.t;   // le temps du film ne recule jamais pendant un chapitre
+  CLK.a = CLK.t; CLK.b = b; CLK.el = 0; CLK.dur = Math.max(1, ms); CLK.map = map || null; }
 const flowing = () => CLK.dur > 0;
 function finishFlow() { if (CLK.dur) { CLK.t = CLK.map ? CLK.map(1) : CLK.b; CLK.dur = 0; } }
 function frozen(on) { CLK.frozen = on; $('.clk').classList.toggle('frozen', on); }
@@ -92,7 +94,7 @@ let cour = null, courCv = null, SELF = {}, mod3d = null;
 function courAt(t) {
   if (!cour || !F) return; const ids = new Set(F.joueurs.filter(p => p.atMs <= t).map(p => p.id)), o = D.courO, now = Date.now();
   // la cour compare la fin du pilori à l'heure réelle : on lui donne la peine qui reste, à compter de maintenant
-  const pl = F.playersAt(t).filter(p => ids.has(p.id)).map(p => p.pil ? { ...p, pil: { ...p.pil, u: new Date(now + Math.max(0, Date.parse(p.pil.u) - t)).toISOString(), tom: (o.tom && o.tom[p.id]) || 0 } } : p);
+  const pl = F.playersAt(t).filter(p => ids.has(p.id)).map(p => o.gone === p.id ? { ...p, gone: true, pil: null } : p).map(p => p.pil ? { ...p, pil: { ...p.pil, u: new Date(now + Math.max(0, Date.parse(p.pil.u) - t)).toISOString(), tom: (o.tom && o.tom[p.id]) || 0 } } : p);
   cour.update(pl, SELF, null, F.hbAt(t), { egg: !!o.egg, eggs: [], hideTot: false });
   cour.village(F.plebe.filter(v => v.atMs <= t).map(v => ({ id: v.id, p: v.p, r: 'plebe' })));
 }
@@ -142,7 +144,7 @@ function fingerAt(p) { if (!p) return; finger.style.left = p.x + 'px'; finger.st
 const fingerOff = () => finger.classList.remove('on', 'tap');
 async function fingerTap(p) { if (!p) return; fingerAt(p); await wait(650); finger.classList.add('tap'); await wait(170); finger.classList.remove('tap'); }
 const mid = r => r && r.w > 0 ? { x: r.x + r.w / 2, y: r.y + r.h / 2 } : null;
-async function geste({ text, where, done, act, total = 15000, multi = false }) {
+async function geste({ text, where, done, act, total = 12000, multi = false }) {
   const pie = bubble(text, 'charge', null); D.next = false; frozen(true);
   const tok = D.tok; let el = 0, last = performance.now(), ring = null, auto = false, lastAct = 0;
   try {
@@ -153,6 +155,7 @@ async function geste({ text, where, done, act, total = 15000, multi = false }) {
       if (ring) { if (p) { ring.style.left = p.x + 'px'; ring.style.top = p.y + 'px'; ring.style.display = ''; } else ring.style.display = 'none'; }
       if (!auto && k > 0.66 && p) fingerAt(p);
       if (D.next || k >= 1) auto = true;
+      if (el > total * 1.6 && !p) break;   // la cible a disparu (fenêtre redimensionnée, élément retiré) : on passe
       if (auto && p && n - lastAct > 850 && !D.paused) { lastAct = n; await fingerTap(p); live(tok); act(p); if (!multi) { await until(done, 2500); break; } }
     }
   } finally { if (ring) ring.remove(); fingerOff(); frozen(false); D.next = false; }
@@ -165,10 +168,10 @@ async function brode(i, onDown) {
   const f = $('#parch'), it = tap.items[i]; if (!it || it.p >= 1) { tap.focus(i, false); if (onDown) onDown(); return; }
   hush(); D.next = false; const p = tap.focus(i, true, { jump: true, delay: 950 / SPEED }); f.classList.add('grand');
   let vite = false;
-  try { await until(() => { if (D.next) { D.next = false; vite = true; tap.done(i); } return it.p >= 1; }, 18000); await p; if (!vite) await hold(1100); }
+  try { await until(() => { if (D.next) { D.next = false; vite = true; tap.done(i); } return it.p >= 1; }, 18000); await p; if (!vite) await hold(800); }
   finally { f.classList.remove('grand'); }
   if (onDown) onDown();   // la scène paraît pendant que la toile redescend : ce que la légende brodée annonce est déjà là
-  await wait(900);   // Gontran parle quand la toile est redescendue
+  await wait(650);   // Gontran parle quand la toile est redescendue
 }
 
 // ------------------------------------------------------------------ le téléphone : le vrai jeu, à l'heure du film
@@ -181,10 +184,10 @@ function phoneBoot() {
     .then(p => { phone = p; return p; }).catch(e => { console.warn('téléphone :', e); return null; });
   return phoneP;
 }
-function phoneClean() { if (!phone) return; try { const d = phone.doc(); d.querySelectorAll('#rules,.reveal,.modal').forEach(e => e.remove()); phone.game().reset(); } catch (e) { /* rien */ } }
-async function phoneAt(t) {
-  if (!phone) bubState('busy'); const p = await phoneBoot(); bubState('busy', false); if (!p) return null; phoneClean(); ctl.T = t; ctl.seen = new Set();
-  try { const ls = p.win().localStorage; ['evp_room', 'evp_rules', 'evp_anns', 'evp_ann'].forEach(k => ls.removeItem(k)); } catch (e) { /* rien */ }
+function phoneClean() { if (!phone) return; try { const d = phone.doc(); d.querySelectorAll('#rules,.reveal,.modal,#coq').forEach(e => e.remove()); phone.game().reset(); } catch (e) { /* rien */ } }
+async function phoneAt(t, o = {}) {   // o.vu : la chambre et les règles sont déjà lues (le joueur est au château depuis longtemps)
+  if (!phone) bubState('busy'); const p = await phoneBoot(); bubState('busy', false); if (!p) return null; phoneClean(); ctl.T = t; ctl.seen = new Set(o.vu ? ['room', 'rules'] : []);
+  try { const ls = p.win().localStorage; ['evp_room', 'evp_rules', 'evp_anns', 'evp_ann'].forEach(k => ls.removeItem(k)); if (o.vu) { ls.setItem('evp_room', '1'); ls.setItem('evp_rules', '1'); } } catch (e) { /* rien */ }
   await p.refresh(); return p;
 }
 const phoneUp = on => { $('#phoneHost').classList.toggle('on', !!on); $('#ui').classList.toggle('phoneon', !!on); };
@@ -219,7 +222,8 @@ function secretCard(ic, title, pts, txt, sub) {
 function clean() {
   hush(); fingerOff(); document.querySelectorAll('.ring').forEach(e => e.remove()); card.innerHTML = ''; phoneUp(false); phoneClean();
   $('#parch').classList.remove('grand'); frozen(false); CLK.subs.clear(); D.next = false;
-  if (cour) { cour.spot(null); cour.lookUp(false); } D.courO = { egg: D.orionLit };
+  if (cour) { cour.spot(null); cour.lookUp(false); cour.rapt({ on: false }); cour.miracle({ on: false }); cour.race({ on: false }); cour.setDisco(false); } D.courO = { egg: D.orionLit };
+  document.querySelectorAll('.falchost').forEach(e => e.remove());
 }
 const SCENES = [
   { label: 'L\'embauche', n: 3, draw: 'invitation', cap: () => [`ICI ${C.host.p} INVITE`, 'SES AMIS AU CHÂTEAU'],
@@ -345,21 +349,27 @@ const SCENES = [
       } else await say(`Il en reçoit <b>${pil.tom || 0}</b> ce soir-là.`, { to: C.t[5] });
     } },
 ];
+// la suite du week-end (vendredi 23 h → dimanche) : suite.js, avec la boîte à outils du metteur en scène
+const prixImgs = {}; const prixImg = k => prixImgs[k] || (prixImgs[k] = prixImgOf(KEY, k).then(r => r && r.img ? new Promise(ok => { const i = new Image(); i.onload = () => ok(r.img); i.onerror = () => ok(null); i.src = r.img; }) : null).catch(() => null));
+const rectEl = el => { if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
+const K = { get F() { return F; }, get C() { return C; }, get cour() { return cour; }, get mod3d() { return mod3d; }, D, CLK, SPEED, HOUSES, KEY, $, esc, N, et, hm, membres, gainsOf, houseOf,
+  sleep, wait, until, live, at, flow, pace, say, geste, brode, hold, waitFor, cardAdd, cardOff, polaroid, photo, thumbs, secretCard, face, emb, mid, rectEl, tapCour, fingerAt, fingerOff, phoneAt, phoneUp, phoneClean, syncCour, prixImg };
+SCENES.push(...chapitres(K));
 const BASE = SCENES.map((s, i) => SCENES.slice(0, i).reduce((a, x) => a + x.n, 0)), TOTAL = SCENES.reduce((a, x) => a + x.n, 0);
-const SOON = [{ label: 'Les défis', draw: 'defi', when: '23 h 15' }, { label: 'Les cornichons', draw: 'cornichons', when: '23 h 27' }, { label: 'Les parchemins', draw: 'parchemins', when: '23 h 36' }];
+const SOON = [];   // chapitres annoncés mais pas encore brodés (aucun : le week-end est entier)
 function tapCour(p) { const o = { bubbles: true, cancelable: true, clientX: p.x, clientY: p.y, pointerId: 9, pointerType: 'touch', isPrimary: true };
   courCv.dispatchEvent(new PointerEvent('pointerdown', o)); courCv.dispatchEvent(new PointerEvent('pointerup', o)); }
 
 async function outro() {
   tap.focus(SCENES.length, false); at(C.t[5]);
-  bubble('La suite du vendredi soir se brode encore. <b>Revoir depuis le début ?</b>', 'end', () => goto(0));
+  bubble('Fin de la tapisserie. <b>Revoir depuis le début ?</b>', 'end', () => goto(0));
 }
 async function film(from) {
   let i = from;
   for (;;) {
     if (i >= SCENES.length) { D.i = SCENES.length; D.tok++; clean(); paintBar(); await outro(); if (D.jump == null) await new Promise(ok => { D.wake = ok; }); i = D.jump; D.jump = null; continue; }
     D.i = i; D.k = 0; D.tok++; D.t0 = performance.now(); clean(); paintBar();
-    try { await SCENES[i].run(); } catch (e) { if (!(e instanceof Saut)) console.error(e); }
+    try { await SCENES[i].run(i); } catch (e) { if (!(e instanceof Saut)) console.error(e); }
     clean();
     if (D.jump != null) { const j = D.jump; D.jump = null; for (let k = i; k < j; k++) tap.done(k); i = j; continue; }
     tap.done(i); i++;
@@ -487,10 +497,10 @@ async function boot() {
   SC.onEnter = enter; $('#enter').addEventListener('click', enter);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (START == null && !calm) scratchMount(); else scratchKill();
-  try { [F, mod3d] = await Promise.all([loadFige(KEY), import('../scenes.js?v=10')]); }
+  try { [F, mod3d] = await Promise.all([loadFige(KEY), import('../scenes.js?v=11')]); }
   catch (e) { return fail(/clé/.test(e.message) ? 'Ce château ne se visite que sur invitation.' : 'Le château ne répond pas. Réessayez plus tard.'); }
-  C = casting(); F.cast = C; window.__F = F;
-  const toile = SCENES.map(s => { const cap = s.cap().map(x => x.toUpperCase()); return { key: s.draw, draw: s.draw, cap, w: Math.max(360, Math.round(Math.max(...cap.map(x => x.length)) * 13.5 + 60)) }; });
+  C = casting(); F.cast = C; C.S = castSuite(F, C); window.__F = F;
+  const toile = SCENES.map(s => { const cap = s.cap().map(x => x.toUpperCase()); return { key: s.draw, draw: s.draw, cap, w: s.w || Math.max(360, Math.round(Math.max(...cap.map(x => x.length)) * 13.5 + 60)) }; });
   tap = createTapisserie($('#frise'), F, [...toile, ...SOON.map(s => ({ key: s.draw, draw: s.draw, w: 370 }))], { onPick: i => { if ($('#parch').classList.contains('grand')) { D.next = true; return; } if (i < SCENES.length && i !== D.i && D.clockOn) goto(i); } });
   $('.gskip').addEventListener('click', () => { D.next = true; });
   buildBar();

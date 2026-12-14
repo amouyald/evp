@@ -1,6 +1,6 @@
 // Le téléphone du souvenir : le vrai jeu (index.html et app.js, tels qu'en ligne), dans un cadre de téléphone,
 // branché sur le château figé au lieu de Supabase, à l'heure que choisit le film. Rien n'est écrit nulle part.
-import { SB } from './fige.js?v=10';
+import { SB } from './fige.js?v=11';
 
 // Ce code tourne DANS le téléphone, avant le jeu : stockage à part (le vrai jeu du même site n'est pas touché),
 // horloge du souvenir, appels au château servis par le film, pas de 3D (la cour en 3D est celle de la scène).
@@ -62,7 +62,7 @@ export async function makePhone(host, o) {
     .replace('if (inWalls()) setTimeout(() => rulesShow(false), 400); }, 2800); },', 'if (inWalls()) setTimeout(() => rulesShow(false), 400); }, 2200); },');
   const ret = slow(app); ['D = 3000', 'setTimeout(end, 7000)', '0.9 + i * 0.7', '900 + L.length * 700', "add('signed'), 1500)", '}, 2200); },'].forEach(m => { if (!ret.includes(m)) console.warn('souvenir : retouche du jeu non appliquée :', m); });
   const code = ret.replace(/import\('\.\/(scenes|faucon|boulier)\.js/g, (m, n) => `import('${base}${n}.js`)
-    + '\n;window.__evp = { S, refresh, render, paintChrome, arrival, roomShow, rulesShow, pontLower, annShow, playerCard, ACT, shell, reveal, toast, reset: () => { ARRIVING = false; ROOM_DONE = null; } };\n';
+    + '\n;window.__evp = { S, refresh, render, paintChrome, arrival, roomShow, rulesShow, pontLower, annShow, hibouShow, playerCard, ACT, shell, reveal, toast, reset: () => { ARRIVING = false; ROOM_DONE = null; } };\n';
   const blob = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
   const doc = html.replace('</head>', `<style>${LOOK}</style></head>`).replace('<head>', `<head><base href="${base}"><script>(${shim.toString()})()<\/script>`)
     .replace(/<script type="module" src="app\.js[^"]*"><\/script>/, `<script type="module" src="${blob}"><\/script>`);

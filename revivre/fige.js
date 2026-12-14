@@ -14,6 +14,7 @@ export async function loadFige(key) {
 }
 export const photoOf = (key, id) => post('souvenir', { p_key: key, p_part: 'photo', p_arg: id });
 export const thumbsTo = (key, iso) => post('souvenir', { p_key: key, p_part: 'thumbs', p_arg: iso });
+export const prixImgOf = (key, k) => post('souvenir', { p_key: key, p_part: 'prix_img', p_arg: k });
 
 export class Fige {
   constructor(base, ev, ledger, faces) {
