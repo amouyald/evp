@@ -1,6 +1,6 @@
 // La Tapisserie de Tharoiseau : la frise du souvenir. Une scène brodée par moment du week-end, des arbres entrelacés entre elles,
 // des bordures aux emblèmes des corporations. La scène en cours se brode sous nos yeux ; celles à venir ne sont encore que tracées à la craie.
-import * as B from './broderie.js?v=3';
+import * as B from './broderie.js?v=4';
 const W0 = B.WOOL, H0 = 440, BH = 48, GY = H0 - BH - 26, CAP = 84, TREE = 46, FIG = 1.25;   // FIG : les personnages remplissent le registre, comme à Bayeux
 
 // ------------------------------------------------------------------ les dessins de chaque scène (coordonnées de la tapisserie, hauteur 440)
@@ -153,5 +153,6 @@ export function createTapisserie(canvas, F, list, o = {}) {
     done(i) { const it = items[i]; if (it) { it.p = 1; it.hold = false; if (it.ok) { const f = it.ok; it.ok = null; f(); } kick(); } },
     redraw: kick,
     pause(b) { st.paused = !!b; kick(); },
+    refaces() { for (const it of items) { it.cv = null; it.chalk = null; } kick(); },   // les visages sont arrivés : les scènes se repeignent avec eux
   };
 }
