@@ -273,6 +273,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .enig p{margin:4px 0 8px;font-size:1.04rem;line-height:1.25}
 .sl{display:flex;align-items:center;gap:10px;margin:0 0 10px}.sl input{flex:1;accent-color:#a3442e;height:28px}.sl output{min-width:4.5em;font:700 1.1rem Fondamento,Georgia,serif;color:#7a2a14}
 .enig.rendu .sl,.enig.rendu button{opacity:.4;pointer-events:none}
+.enig button.chat{display:block;margin:6px auto 0;min-height:36px;padding:4px 10px;background:none;box-shadow:none;color:#6b4a2a;font:italic 600 .92rem 'Cormorant Garamond',Georgia,serif;text-decoration:underline;text-underline-offset:3px}
+.enig.rendu button.chat{display:none}
 .cop{list-style:none;margin:8px 0 0;padding:0;text-align:left;font-size:1.02rem}
 .cop li{display:flex;align-items:center;gap:7px;padding:2px 4px;border-radius:5px;animation:lin .4s both}
 .cop li b{font-family:Fondamento,Georgia,serif;font-weight:400;color:#7a2a14;min-width:3.4em}.cop li span{margin-left:auto;font-weight:700}
@@ -285,7 +287,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .bv{display:none;margin-top:-56px;z-index:2;gap:8px}.boul.voting .bv{display:flex}
 .bv button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px;border-radius:10px;background:rgba(20,14,8,.85);color:#f3ecdc;box-shadow:0 0 0 1px rgba(231,195,106,.4);font:600 .8rem Inter,system-ui,sans-serif;animation:lin .4s both}
 .bv button .fc{width:52px;height:52px}
-.bv button.right{box-shadow:0 0 0 3px #5fbf5a}.bv button.wrong{box-shadow:0 0 0 3px #e0533f;opacity:.75}.boul.voted .bv button:not(.right):not(.wrong){opacity:.35}
+.bv button.pick{box-shadow:0 0 0 3px #e7c36a}.boul.voted .bv button:not(.pick){opacity:.35}
 .bres{margin:8px 0 0;min-height:1.4em;font:700 1.3rem Fondamento,Georgia,serif;color:#ffe7a6;text-shadow:0 2px 6px rgba(0,0,0,.6)}
 /* le tribunal */
 .trib{width:min(88vw,340px);padding:14px 16px 16px;text-align:center}
@@ -393,6 +395,6 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 </div>
 <div id="finger"></div>
 <div id="err"></div>
-<script type="module" src="revivre.js?v=13"></script>
+<script type="module" src="revivre.js?v=15"></script>
 </body>
 </html>

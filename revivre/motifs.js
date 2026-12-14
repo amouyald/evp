@@ -1,6 +1,6 @@
 // Les scènes brodées de la suite du week-end (vendredi soir, samedi, dimanche), à la manière de Bayeux.
 // Chaque dessin reçoit le contexte, la largeur de la scène et le château figé (F.cast.S : qui a fait quoi, lu dans les données).
-import * as B from './broderie.js?v=13';
+import * as B from './broderie.js?v=15';
 const W0 = B.WOOL, GY = 440 - 48 - 26, { P, bbOf } = B;
 const tun = h => B.CORPO[h] || W0.green;
 const who = (F, id) => (id && F.by.get(id)) || null;
@@ -149,11 +149,12 @@ export const DESSINS2 = {
     dots(g, W0.red, 1.4, k => { k.moveTo(tx + r + 4, GY - 54); k.lineTo(tx + r + 52, GY - 54); });
     B.stitchText(g, '? cm', tx + r + 28, GY - 38, { size: 15, align: 'center', color: W0.red, font: 'Fondamento, serif', weight: 400 });
   },
-  rumeurs: (g, w, F) => {   // le boulier tourne, un billet sort, la coupable démasquée
-    const S = F.cast.S, X = w / 2;
+  rumeurs: (g, w, F) => {   // le boulier tourne, un billet sort ; la silhouette reste anonyme, il fallait être là
+    const X = w / 2;
     globe(g, X - 40, GY - 130, 62);
-    fig(g, F, S.rumWho, X + 110, 1.2, { pose: 'hold', dir: -1, legs: W0.blue });
+    fig(g, F, null, X + 110, 1.2, { pose: 'hold', dir: -1, legs: W0.blue, tunic: W0.brown });
     B.stitchText(g, '?', X - 40, GY - 230, { size: 26, align: 'center', color: W0.red });
+    B.stitchText(g, '?', X + 110, GY - 132, { size: 22, align: 'center', color: W0.red });
   },
   epee: (g, w, F) => {   // l'épée volée : l'un la brandit, l'autre perd la mise
     const S = F.cast.S, X = w / 2;

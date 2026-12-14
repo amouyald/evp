@@ -8,13 +8,13 @@
 // quand il se passe quelque chose), et se fige quand le château attend un geste du visiteur.
 // Mise en page : en haut Gontran, toujours au même endroit, avec le numéro de l'étape ; en bas le parchemin (sa bande cousue porte
 // l'heure, le fil des chapitres et les boutons ; la tapisserie dessous) ; la scène entre les deux.
-import { loadFige, photoOf, thumbsTo, prixImgOf, souvImgOf, makeRpc } from './fige.js?v=13';
-import { castSuite, chapitres } from './suite.js?v=13';
-import { makePhone } from './telephone.js?v=13';
-import { HOUSES, BUTLER, CRIER } from './maisons.js?v=13';
-import { SC, scratchMount, scratchKill, scratchOpen, drawPortrait } from './entree.js?v=13';
-import { createTapisserie } from './tapisserie.js?v=13';
-import { createSon } from './son.js?v=13';
+import { loadFige, photoOf, thumbsTo, prixImgOf, souvImgOf, makeRpc } from './fige.js?v=15';
+import { castSuite, chapitres } from './suite.js?v=15';
+import { makePhone } from './telephone.js?v=15';
+import { HOUSES, BUTLER, CRIER } from './maisons.js?v=15';
+import { SC, scratchMount, scratchKill, scratchOpen, drawPortrait } from './entree.js?v=15';
+import { createTapisserie } from './tapisserie.js?v=15';
+import { createSon } from './son.js?v=15';
 
 const $ = s => document.querySelector(s);
 const Z = s => Date.parse(s);
@@ -245,7 +245,7 @@ const SCENES = [
       await brode(0); const ph = await phP; live(tok);
       if (ph) {
         phoneUp(true); ph.game().reveal(h, 30); const vite = () => ph.tap('.reveal .hskip');   // le « Passer » du jeu : le contrat se pose d'un coup
-        await say(`Vendredi, <b>${hm(C.host.atMs)}</b> : ${N(C.host)} ouvre le premier lien. Un selfie, trois questions sur son pire job… et le voilà embauché en <b>CDI</b>.`, { to: C.host.atMs + 40e3, min: 6500, onNext: vite });
+        await say(`Vendredi, <b>${hm(C.host.atMs)}</b> : comme tous les nouveaux arrivants au château, ${N(C.host)} passe l'entretien. Un selfie, trois questions, et le voilà en <b>CDI</b>.`, { to: C.host.atMs + 40e3, min: 6500, onNext: vite });
         await waitFor(() => ph.$('.reveal.hire.landed'), 15000, vite);
         await geste({ text: `Chez les <b>${houseOf(h)}</b> ! À vous de signer : <b>appuyez sur la cire</b>.`, where: () => mid(ph.rectOf('.reveal .hseal')), done: () => !!ph.$('.reveal.hire.stamping') || !ph.$('.reveal.hire'), act: () => ph.tap('.reveal .hseal') }); sfx('tampon');
         await wait(2200); phoneUp(false);
@@ -529,7 +529,7 @@ async function boot() {
   SC.onEnter = enter; $('#enter').addEventListener('click', enter);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (START == null && !calm) scratchMount(); else scratchKill();
-  try { [F, mod3d] = await Promise.all([loadFige(KEY), import('../scenes.js?v=13')]); }
+  try { [F, mod3d] = await Promise.all([loadFige(KEY), import('../scenes.js?v=15')]); }
   catch (e) { return fail(/clé/.test(e.message) ? 'Ce château ne se visite que sur invitation.' : 'Le château ne répond pas. Réessayez plus tard.'); }
   C = casting(); F.cast = C; C.S = castSuite(F, C); window.__F = F;
   const toile = SCENES.map(s => { const cap = s.cap().map(x => x.toUpperCase()); return { key: s.draw, draw: s.draw, cap, w: s.w || Math.max(360, Math.round(Math.max(...cap.map(x => x.length)) * 13.5 + 60)) }; });
