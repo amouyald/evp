@@ -1,7 +1,7 @@
 // La Tapisserie de Tharoiseau : la frise du souvenir. Une scène brodée par moment du week-end, des arbres entrelacés entre elles,
 // des bordures aux emblèmes des corporations. La scène en cours se brode sous nos yeux ; celles à venir ne sont encore que tracées à la craie.
-import * as B from './broderie.js?v=5';
-const W0 = B.WOOL, H0 = 440, BH = 48, GY = H0 - BH - 26, CAP = 84, TREE = 46, FIG = 1.25;   // FIG : les personnages remplissent le registre, comme à Bayeux
+import * as B from './broderie.js?v=7';
+const W0 = B.WOOL, H0 = 440, BH = 48, GY = H0 - BH - 26, CAP = 84, TREE = 46, FIG = 1.25, TOP = 50;   // TOP : la toile est montrée à partir de là ; au-dessus, c'est la bande du parchemin qui fait bordure   // FIG : les personnages remplissent le registre, comme à Bayeux
 
 // ------------------------------------------------------------------ les dessins de chaque scène (coordonnées de la tapisserie, hauteur 440)
 const hood = (g, x, gy, s) => {
@@ -69,13 +69,12 @@ export function createTapisserie(canvas, F, list, o = {}) {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const items = list.map((s, i) => ({ ...s, w: s.w || 340, i, p: 0, cv: null, chalk: null }));
   let x = 0; for (const it of items) { it.x = x + TREE; x = it.x + it.w; }
-  const motifTop = (g, i, mx, my) => { if (i % 2 === 0) B.emblem(g, ((i / 2) | 0) % 4, mx, my, 1.05); else B.star(g, mx, my, 9, i % 4 === 1 ? W0.gold : W0.cream); };
   const motifBot = (g, i, mx, my) => { const k = ((i % 6) + 6) % 6; if (k === 0) B.tomato(g, mx, my + 2, 9); else if (k === 1) B.jar(g, mx, my + 14, 0.42); else if (k === 2) B.scroll(g, mx, my, 0.62); else if (k === 3) B.star(g, mx, my, 10, W0.gold, 4); else if (k === 4) B.falconMotif(g, mx - 2, my + 6, 0.45, 0.2); else B.emblem(g, ((i >> 1) % 4 + 4) % 4, mx, my, 0.95); };
   // une scène, peinte une fois : la toile, les bordures, l'arbre qui la suit, le dessin, la légende
   function paint(it, chalk) {
     const W = it.w + TREE, c = document.createElement('canvas'); c.width = Math.round(W * 2); c.height = H0 * 2; const g = c.getContext('2d'); g.scale(2, 2);
     B.reseed(11 + it.i * 7); B.linen(g, W, H0);
-    B.border(g, 0, W, 6, BH, motifTop, it.x); B.border(g, 0, W, H0 - BH - 6, BH, motifBot, it.x);
+    B.border(g, 0, W, H0 - BH - 6, BH, motifBot, it.x);
     B.reseed(101 + it.i * 13);
     if (!chalk) {
       g.save(); g.translate(it.w / 2, GY); g.scale(FIG, FIG); g.translate(-it.w / 2, -GY); if (DESSINS[it.draw]) DESSINS[it.draw](g, it.w, F); g.restore();
@@ -91,16 +90,16 @@ export function createTapisserie(canvas, F, list, o = {}) {
   }
   const ensure = it => { if (!it.cv) it.cv = paint(it, false); if (!it.chalk) it.chalk = paint(it, true); };
   // la toile nue, de part et d'autre des scènes : un coupon de lin bordé, répété autant qu'il faut
-  const BL = 592, blank = document.createElement('canvas'); blank.width = BL * 2; blank.height = H0 * 2; { const g = blank.getContext('2d'); g.scale(2, 2); B.reseed(3); B.linen(g, BL, H0); B.border(g, 0, BL, 6, BH, motifTop, 0); B.border(g, 0, BL, H0 - BH - 6, BH, motifBot, 0); }
+  const BL = 592, blank = document.createElement('canvas'); blank.width = BL * 2; blank.height = H0 * 2; { const g = blank.getContext('2d'); g.scale(2, 2); B.reseed(3); B.linen(g, BL, H0); B.border(g, 0, BL, H0 - BH - 6, BH, motifBot, 0); }
   const XS = items[0].x, XE = items[items.length - 1].x + items[items.length - 1].w + TREE;
   const st = { x: 0, xTo: 0, focus: -1, t0: 0, dur: 2600, raf: 0, grand: false, light: 0 };
   const g = canvas.getContext('2d');
   function size() { const r = canvas.getBoundingClientRect(); const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } return { w: r.width, h: r.height }; }
   function draw(now) {
-    const { w, h } = size(); if (!w || !h) return; const k = h / H0;
+    const { w, h } = size(); if (!w || !h) return; const k = h / (H0 - TOP);
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
     const dts = Math.min(0.25, st.last ? (now - st.last) / 1000 : 0.016); st.last = now; st.x += (st.xTo - st.x) * (1 - Math.exp(-dts * 4.2)); const ox = w / 2 - st.x * k, vx0 = -ox / k, vx1 = (w - ox) / k;
-    g.save(); g.translate(ox, 0); g.scale(k, k);
+    g.save(); g.translate(ox, -TOP * k); g.scale(k, k);
     for (let bx = XS - BL; bx + BL > vx0; bx -= BL) g.drawImage(blank, bx, 0, BL, H0);
     for (let bx = XE; bx < vx1; bx += BL) g.drawImage(blank, bx, 0, BL, H0);
     for (const it of items) {
@@ -131,8 +130,7 @@ export function createTapisserie(canvas, F, list, o = {}) {
     }
     g.restore();
     // ombre douce sur les bords, comme une étoffe qui file hors du cadre
-    const ed = g.createLinearGradient(0, 0, w, 0); ed.addColorStop(0, 'rgba(10,6,3,.75)'); ed.addColorStop(0.08, 'rgba(10,6,3,0)'); ed.addColorStop(0.92, 'rgba(10,6,3,0)'); ed.addColorStop(1, 'rgba(10,6,3,.75)'); g.fillStyle = ed; g.fillRect(0, 0, w, h);
-    const tp = g.createLinearGradient(0, 0, 0, h); tp.addColorStop(0, 'rgba(0,0,0,.35)'); tp.addColorStop(0.04, 'rgba(0,0,0,0)'); g.fillStyle = tp; g.fillRect(0, 0, w, h);
+    const ed = g.createLinearGradient(0, 0, w, 0); ed.addColorStop(0, 'rgba(40,24,10,.45)'); ed.addColorStop(0.07, 'rgba(40,24,10,0)'); ed.addColorStop(0.93, 'rgba(40,24,10,0)'); ed.addColorStop(1, 'rgba(40,24,10,.45)'); g.fillStyle = ed; g.fillRect(0, 0, w, h);
   }
   function loop(now) { st.raf = 0; let busy = Math.abs(st.xTo - st.x) > 0.5; const gap = st.ll ? now - st.ll : 0; st.ll = now;
     for (const it of items) if (it.p > 0 && it.p < 1) { busy = true; if (st.paused) { it.t0 += gap; continue; }
@@ -141,7 +139,7 @@ export function createTapisserie(canvas, F, list, o = {}) {
     if (!busy) { st.last = 0; st.ll = 0; }
     draw(now); if (busy) st.raf = requestAnimationFrame(loop); }
   const kick = () => { if (!st.raf) st.raf = requestAnimationFrame(loop); };
-  canvas.addEventListener('click', e => { if (!o.onPick) return; const r = canvas.getBoundingClientRect(), k = r.height / H0, xx = (e.clientX - r.left - r.width / 2) / k + st.x; const it = items.find(t => xx >= t.x && xx <= t.x + t.w); if (it && it.p >= 1) o.onPick(it.i, it.key); });
+  canvas.addEventListener('click', e => { if (!o.onPick) return; const r = canvas.getBoundingClientRect(), k = r.height / (H0 - TOP), xx = (e.clientX - r.left - r.width / 2) / k + st.x; const it = items.find(t => xx >= t.x && xx <= t.x + t.w); if (it && it.p >= 1) o.onPick(it.i, it.key); });
   new ResizeObserver(kick).observe(canvas); window.addEventListener('resize', kick);
   return {
     items,

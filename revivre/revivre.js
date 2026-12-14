@@ -8,11 +8,11 @@
 // quand il se passe quelque chose), et se fige quand le château attend un geste du visiteur.
 // Mise en page : en bas, le parchemin (sa bande cousue porte l'heure, les chapitres et les boutons ; la tapisserie dessous),
 // juste au-dessus Gontran, toujours au même endroit, et la scène au-dessus.
-import { loadFige, photoOf, thumbsTo, makeRpc } from './fige.js?v=5';
-import { makePhone } from './telephone.js?v=5';
-import { HOUSES, BUTLER, CRIER } from './maisons.js?v=5';
-import { SC, scratchMount, scratchKill, scratchOpen, drawPortrait } from './entree.js?v=5';
-import { createTapisserie } from './tapisserie.js?v=5';
+import { loadFige, photoOf, thumbsTo, makeRpc } from './fige.js?v=7';
+import { makePhone } from './telephone.js?v=7';
+import { HOUSES, BUTLER, CRIER } from './maisons.js?v=7';
+import { SC, scratchMount, scratchKill, scratchOpen, drawPortrait } from './entree.js?v=7';
+import { createTapisserie } from './tapisserie.js?v=7';
 
 const $ = s => document.querySelector(s);
 const Z = s => Date.parse(s);
@@ -117,13 +117,20 @@ async function say(html, o = {}) {
   if (o.to != null) flow(o.to, o.flowMs || dur, o.map);
   if (o.during) o.during();
   const tok = D.tok; let el = 0, last = performance.now();
-  try { while (el < dur) { await sleep(40); live(tok); const n = performance.now(); if (!D.paused) el += (n - last) * SPEED; last = n; pie.style.setProperty('--k', (1 - el / dur).toFixed(3)); if (D.next) break; } }
+  let cut = false;
+  try { while (el < dur) { await sleep(40); live(tok); const n = performance.now(); if (!D.paused) el += (n - last) * SPEED; last = n; pie.style.setProperty('--k', (1 - el / dur).toFixed(3)); if (D.next) { cut = true; break; } } }
   finally { if (o.skip) o.skip(); }
+  if (cut && o.onNext) o.onNext();   // le visiteur a passé : l'animation en cours se termine d'un coup
   if (o.to != null) finishFlow();
   D.next = false; bubState('done');
 }
 // une attente technique (le téléphone qui démarre, une missive qui arrive) : le cercle tourne
-async function waitFor(f, ms = 12000) { if (f()) return true; bubState('busy'); try { return await until(f, ms); } finally { bubState('busy', false); } }
+async function waitFor(f, ms = 12000, skip) {
+  if (f()) return true; bubState('busy'); D.next = false;
+  try { return await until(() => { if (D.next && skip) { D.next = false; skip(); } return f(); }, ms); } finally { bubState('busy', false); }
+}
+// une pause qu'un toucher (ou →) abrège
+async function hold(ms) { const tok = D.tok; let left = ms, last = performance.now(); D.next = false; while (left > 0 && !D.next) { await sleep(40); live(tok); const n = performance.now(); if (!D.paused) left -= (n - last) * SPEED; last = n; } D.next = false; }
 
 // ------------------------------------------------------------------ le geste demandé : le même cercle se vide, l'heure est figée ; un anneau montre où, puis le doigt, puis le château le fait
 const finger = $('#finger');
@@ -152,8 +159,9 @@ async function geste({ text, where, done, act, total = 15000, multi = false }) {
 let tap = null;
 async function brode(i) {
   const f = $('#parch'), it = tap.items[i]; if (!it || it.p >= 1) { tap.focus(i, false); return; }
-  hush(); const p = tap.focus(i, true, { jump: true, delay: 950 / SPEED }); f.classList.add('grand');
-  try { await until(() => it.p >= 1, 18000); await p; await wait(1100); }
+  hush(); D.next = false; const p = tap.focus(i, true, { jump: true, delay: 950 / SPEED }); f.classList.add('grand');
+  let vite = false;
+  try { await until(() => { if (D.next) { D.next = false; vite = true; tap.done(i); } return it.p >= 1; }, 18000); await p; if (!vite) await hold(1100); }
   finally { f.classList.remove('grand'); }
   await wait(600);
 }
@@ -225,8 +233,9 @@ const SCENES = [
       if (ph) {
         phoneUp(true); await wait(500); ph.game().reveal(h, 30);
         await say(`Vendredi, <b>${hm(C.host.atMs)}</b>. ${N(C.host)} ouvre le premier lien du château.`, { to: C.host.atMs + 30e3 });
-        await say('Un selfie, trois questions sur son pire job… et le voilà embauché en <b>CDI</b>.', { min: 4200 });
-        await waitFor(() => ph.$('.reveal.hire.landed'));
+        const vite = () => ph.tap('.reveal .hskip');   // le « Passer » du jeu : le contrat se pose d'un coup
+        await say('Un selfie, trois questions sur son pire job… et le voilà embauché en <b>CDI</b>.', { min: 4200, onNext: vite });
+        await waitFor(() => ph.$('.reveal.hire.landed'), 15000, vite);
         await geste({ text: '<b>À vous de signer :</b> appuyez sur la cire.', where: () => mid(ph.rectOf('.reveal .hseal')), done: () => !!ph.$('.reveal.hire.stamping') || !ph.$('.reveal.hire'), act: () => ph.tap('.reveal .hseal') });
         await wait(2400); phoneUp(false);
       }
@@ -251,9 +260,10 @@ const SCENES = [
         phoneUp(true);
         await say('Avant d\'arriver, le jeu reste fermé : on regarde la cour, on attend.');
         await say(`<b>${hm(C.ins[0].inMs)}</b> : ${et(first.map(N))} arrivent au château.`, { to: C.pont, ms: 3000 });
-        ctl.T = C.pont; await ph.refresh(); ph.game().arrival(true);
-        await say('Sur leur téléphone, le pont-levis s\'abaisse.', { min: 4200 });
-        await waitFor(() => ph.$('#rules.roomlt .env'));
+        ctl.T = C.pont; await ph.refresh(); ph.win().__vite = false; ph.game().arrival(true);
+        const vite = () => { ph.win().__vite = true; };
+        await say('Sur leur téléphone, le pont-levis s\'abaisse.', { min: 4200, onNext: vite });
+        await waitFor(() => ph.$('#rules.roomlt .env'), 12000, vite);
         await geste({ text: '<b>Une missive les attend.</b> Rompez le sceau.', where: () => mid(ph.rectOf('#rules .env')), done: () => !!ph.$('#rules.crack') || !ph.$('#rules.roomlt'), act: () => ph.tap('#rules .env') });
         await wait(800);
         await say(C.room ? `Leur chambre : <b>la ${esc(C.room.chambre)}${C.room.etage ? ', ' + esc(C.room.etage) : ''}</b>. Le plan est dessous.` : 'Leur chambre, et le plan du château pour la trouver.');
@@ -389,6 +399,13 @@ $('.rail').addEventListener('click', e => { const b = e.target.closest('button')
   else if (b.dataset.c === 'prev') goto(D.i >= SCENES.length ? SCENES.length - 1 : performance.now() - D.t0 > 3500 ? D.i : D.i - 1);
   else if (b.dataset.c === 'next') goto(D.i + 1);
   else if (b.dataset.i != null) goto(+b.dataset.i); });
+// au clavier : → la suite (ou « le faire pour moi »), ← précédent, Maj + → chapitre suivant, espace pause
+addEventListener('keydown', e => {
+  if (!D.clockOn || e.metaKey || e.ctrlKey || e.altKey || /input|textarea/i.test((e.target && e.target.tagName) || '')) return;
+  if (e.key === 'ArrowRight') { e.preventDefault(); if (e.shiftKey) { if (D.i < SCENES.length - 1) goto(D.i + 1); } else if (D.i >= SCENES.length) goto(0); else D.next = true; }   // la suite, ou passer l'animation en cours
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); goto(D.i >= SCENES.length ? SCENES.length - 1 : performance.now() - D.t0 > 3500 ? D.i : D.i - 1); }
+  else if (e.key === ' ' || e.key === 'Spacebar') { e.preventDefault(); setPause(!D.paused); }
+});
 const HELD = [];
 function setPause(on) {
   D.paused = !!on; if (tap) tap.pause(on); if (cour) cour.setActive(!on);
@@ -470,7 +487,7 @@ async function rembobine() {
   D.clockOn = true; D.courO = {}; at(T.fin); await sleep(900);
   $('#parch').classList.add('on'); courCv.classList.add('framed');   // le parchemin monte, la cour se cadre au-dessus de lui
   cour.setDisco(false); flow(C.t[0], 3400);
-  await new Promise(ok => { const t = setInterval(() => { if (!flowing()) { clearInterval(t); ok(); } }, 50); });
+  D.next = false; await new Promise(ok => { const t = setInterval(() => { if (D.next) { D.next = false; finishFlow(); } if (!flowing()) { clearInterval(t); ok(); } }, 50); });
   await Promise.all(['700 20px Cinzel', '400 16px Fondamento'].map(f => document.fonts.load(f).catch(() => {})));
   await sleep(400);
   film(0);
@@ -482,11 +499,12 @@ async function boot() {
   SC.onEnter = enter; $('#enter').addEventListener('click', enter);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (START == null && !calm) scratchMount(); else scratchKill();
-  try { [F, mod3d] = await Promise.all([loadFige(KEY), import('../scenes.js?v=5')]); }
+  try { [F, mod3d] = await Promise.all([loadFige(KEY), import('../scenes.js?v=7')]); }
   catch (e) { return fail(/clé/.test(e.message) ? 'Ce château ne se visite que sur invitation.' : 'Le château ne répond pas. Réessayez plus tard.'); }
   C = casting(); F.cast = C; window.__F = F;
   const toile = SCENES.map(s => { const cap = s.cap().map(x => x.toUpperCase()); return { key: s.draw, draw: s.draw, cap, time: s.time().toUpperCase(), w: Math.max(360, Math.round(Math.max(...cap.map(x => x.length)) * 13.5 + 60)) }; });
-  tap = createTapisserie($('#frise'), F, [...toile, ...SOON.map(s => ({ key: s.draw, draw: s.draw, w: 370 }))], { onPick: i => { if (i < SCENES.length && i !== D.i && D.clockOn) goto(i); } });
+  tap = createTapisserie($('#frise'), F, [...toile, ...SOON.map(s => ({ key: s.draw, draw: s.draw, w: 370 }))], { onPick: i => { if ($('#parch').classList.contains('grand')) { D.next = true; return; } if (i < SCENES.length && i !== D.i && D.clockOn) goto(i); } });
+  $('.gskip').addEventListener('click', () => { D.next = true; });
   buildBar();
   window.__rv = { D, CLK, tap, SC, enter, scratchOpen, F, C, cour: () => cour, phone: () => phone, hall: () => hall, goto, setPause };
   if (START != null) {   // droit à un chapitre : pas d'entrée, la toile est déjà brodée jusque-là

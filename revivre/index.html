@@ -48,35 +48,45 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 #memflash{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 45%,rgba(255,235,190,.95),rgba(255,190,110,.55) 40%,rgba(30,15,5,0) 75%)}
 #ui{position:fixed;inset:0;z-index:4;pointer-events:none}
 #ui>*{pointer-events:auto}
-/* le parchemin */
+/* le parchemin : une seule pièce. Sa bande du haut (l'heure, le fil des chapitres, les boutons) est la bordure brodée de la tapisserie */
 #parch{position:absolute;left:0;right:0;bottom:0;padding-bottom:env(safe-area-inset-bottom);background:#e4d5b3;box-shadow:0 -14px 40px rgba(0,0,0,.55);transform:translateY(110%);transition:transform .8s cubic-bezier(.2,.8,.2,1)}
 #parch.on{transform:none}
-.rail{position:relative;height:var(--rail);display:flex;align-items:center;gap:10px;padding:0 10px;color:#3a2412;
-  background:radial-gradient(ellipse at 20% 30%,rgba(140,100,50,.12),transparent 60%),repeating-linear-gradient(90deg,rgba(90,60,30,.05) 0 1px,transparent 1px 3px),repeating-linear-gradient(0deg,rgba(90,60,30,.05) 0 1px,transparent 1px 3px),#e8dab8}
-.rail::before,.rail::after{content:"";position:absolute;left:6px;right:6px;height:0;border-top:2px dashed rgba(91,60,39,.7)}
-.rail::before{top:4px}.rail::after{bottom:3px}
-.clk{flex:0 0 auto;display:flex;flex-direction:column;line-height:1.05;padding:0 2px;min-width:96px}
+.rail{position:relative;height:var(--rail);display:flex;align-items:center;gap:12px;padding:6px 12px 0;color:#3a2412;
+  background:linear-gradient(90deg,rgba(40,24,10,.45),rgba(40,24,10,0) 7%,rgba(40,24,10,0) 93%,rgba(40,24,10,.45)),repeating-linear-gradient(90deg,rgba(90,60,30,.06) 0 1px,transparent 1px 3px),repeating-linear-gradient(0deg,rgba(90,60,30,.05) 0 1px,transparent 1px 3px),#e4d5b3}
+.rail::before,.rail::after{content:"";position:absolute;left:0;right:0;height:0;pointer-events:none}
+.rail::before{top:3px;border-top:2px dashed #5b3c27}
+.rail::after{top:8px;border-top:1.5px dashed rgba(91,60,39,.5)}
+.clk{flex:0 0 auto;display:flex;flex-direction:column;line-height:1.05;min-width:96px}
 .clk b{font-family:Fondamento,Georgia,serif;font-weight:400;font-size:.82rem;color:#5b3c27}
-.clk span{font-family:'Cinzel Decorative',Georgia,serif;font-weight:700;font-size:1.22rem;color:#7a2a14;font-variant-numeric:tabular-nums}
-.clk.frozen span{color:#2f5a8f}
-.clk.frozen span::after{content:" ❚❚";font-size:.6em;vertical-align:.2em;color:#2f5a8f}
-.trk{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:3px}
-.trk .lab{font:600 .74rem/1 Inter,system-ui,sans-serif;color:#5b3c27;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.trk .lab i{font-style:normal;color:#7a2a14;opacity:.8}
-.segs{display:flex;gap:3px;height:18px;align-items:center}
-.sg{position:relative;flex:1;min-width:0;height:18px;padding:0;background:none}
-.sg::before{content:"";position:absolute;left:0;right:0;top:6px;height:6px;border-radius:3px;background:rgba(91,60,39,.18);box-shadow:inset 0 0 0 1px rgba(91,60,39,.35)}
-.sg i{position:absolute;left:0;top:6px;height:6px;width:0;border-radius:3px;background:linear-gradient(90deg,#8a5a2b,#b8862e)}
+.clk span{font-family:'Cinzel Decorative',Georgia,serif;font-weight:700;font-size:1.22rem;color:#a3442e;font-variant-numeric:tabular-nums}
+.clk.frozen span{color:#3c4b6d}
+.clk.frozen span::after{content:" ❚❚";font-size:.6em;vertical-align:.2em;color:#3c4b6d}
+.trk{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1px}
+.trk .lab{font:700 .74rem/1.1 Cinzel,Georgia,serif;color:#3c4b6d;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trk .lab i{font-style:normal;color:#a3442e;font-family:Fondamento,Georgia,serif;font-weight:400;letter-spacing:0}
+/* le fil des chapitres : fil d'or cousu pour ce qui est passé, pointillé pour ce qui vient, un nœud par chapitre, l'aiguille au bout du fil */
+.segs{display:flex;height:22px;align-items:center;padding-left:5px}
+.sg{position:relative;flex:1;min-width:0;height:22px;padding:0;background:none}
+.sg::before{content:"";position:absolute;left:0;right:0;top:10px;border-top:2px dashed rgba(91,60,39,.5)}
+.sg i{position:absolute;left:0;top:9px;height:4px;width:0;border-radius:2px;background:repeating-linear-gradient(90deg,#c4923a 0 6px,#8a5a2b 6px 7px)}
 .sg.done i{width:100%}
-.sg.cur::before{box-shadow:inset 0 0 0 1px #7a2a14}
-.sg.cur i::after{content:"";position:absolute;right:-3px;top:-4px;width:6px;height:14px;border-radius:3px;background:linear-gradient(#ffe7a6,#9a6a1e);box-shadow:0 0 6px rgba(184,134,46,.9)}
-.sg.soon::before{background:none;box-shadow:none;border-top:2px dotted rgba(91,60,39,.35);top:8px;height:0}
-.ctl{flex:0 0 auto;display:flex;gap:5px}
-.ctl button{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#3a2412;background:rgba(91,60,39,.1);box-shadow:inset 0 0 0 1.5px rgba(91,60,39,.55)}
-.ctl button svg{width:15px;height:15px;fill:currentColor}
-.ctl button:disabled{opacity:.3}
+.sg::after{content:"";position:absolute;left:-5px;top:6px;width:10px;height:10px;border-radius:50%;background:#e4d5b3;box-shadow:0 0 0 2px #5b3c27}
+.sg.done::after,.sg.cur::after{background:#a3442e}
+.sg.cur i::after{content:"";position:absolute;right:-16px;top:-8px;width:22px;height:16px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 16'%3E%3Cpath d='M1 15 L19.6 2.2 Q21.6 1 21 3 L2 15.4 Z' fill='%23d9dde2' stroke='%23464b53' stroke-width='.7'/%3E%3Cellipse cx='18.6' cy='3.6' rx='1.7' ry='.45' transform='rotate(-34 18.6 3.6)' fill='%23e4d5b3'/%3E%3C/svg%3E") no-repeat center/contain}
+.sg.soon{cursor:default}
+.sg.soon::before{border-top-style:dotted;opacity:.55}
+.sg.soon::after{box-shadow:0 0 0 1.5px rgba(91,60,39,.4)}
+/* les boutons : des médaillons brodés */
+.ctl{flex:0 0 auto;display:flex;gap:6px}
+.ctl button{position:relative;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#efe3c6;background:#3c4b6d;box-shadow:0 0 0 2px #2a1f19,0 3px 6px rgba(40,24,10,.35)}
+.ctl button::after{content:"";position:absolute;inset:4px;border-radius:50%;border:1.5px dashed rgba(239,227,198,.6);pointer-events:none}
+.ctl button svg{width:13px;height:13px;fill:currentColor}
+.ctl button[data-c="pause"]{background:#a3442e}
+.ctl button:disabled{opacity:.35}
 #frise{display:block;width:100%;height:var(--band);transition:height .9s cubic-bezier(.3,.1,.2,1);cursor:pointer}
 #parch.grand #frise{height:min(54vh,520px)}
+.gskip{position:absolute;right:12px;top:calc(var(--rail) + 10px);z-index:2;display:none;padding:8px 14px;border-radius:999px;background:#3c4b6d;color:#efe3c6;font:700 .86rem Inter,system-ui,sans-serif;box-shadow:0 0 0 2px #2a1f19}
+#parch.grand .gskip{display:block}
 #ui.phoneon #parch:not(.grand) #frise{height:0}
 /* Gontran : toujours au même endroit, juste au-dessus du parchemin ; le cercle se vide, le toucher passe à la suite */
 #crier{position:absolute;left:12px;bottom:calc(var(--rail) + var(--band) + 8px + env(safe-area-inset-bottom));width:min(640px,calc(100vw - 24px));height:calc(var(--gz) - 14px);display:flex;align-items:flex-end;gap:8px;opacity:0;transform:translateY(8px);transition:opacity .35s,transform .35s,bottom .9s cubic-bezier(.3,.1,.2,1);pointer-events:none}
@@ -204,10 +214,10 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
   <div id="card"></div>
   <div id="phoneHost"></div>
   <div id="crier"></div>
-  <div id="parch"><div class="rail"><div class="clk"><b></b><span></span></div><div class="trk"><div class="lab"></div><div class="segs"></div></div><div class="ctl"></div></div><canvas id="frise"></canvas></div>
+  <div id="parch"><div class="rail"><div class="clk"><b></b><span></span></div><div class="trk"><div class="lab"></div><div class="segs"></div></div><div class="ctl"></div></div><canvas id="frise"></canvas><button class="gskip" type="button">Passer ›</button></div>
 </div>
 <div id="finger"></div>
 <div id="err"></div>
-<script type="module" src="revivre.js?v=5"></script>
+<script type="module" src="revivre.js?v=7"></script>
 </body>
 </html>
