@@ -6,10 +6,11 @@ const midi = n => 440 * Math.pow(2, (n - 69) / 12), LVL = 2.4;   // niveau gén�
 const CHORDS = [[50, 57, 62], [48, 55, 60], [50, 57, 62], [45, 52, 57], [53, 57, 60], [48, 55, 60], [43, 50, 55], [45, 52, 57],
   [50, 57, 62], [48, 55, 60], [46, 53, 58], [45, 52, 57], [43, 50, 55], [48, 55, 60], [45, 52, 57], [50, 57, 62]];
 const MEL = [[74, 2], [72, 1], [71, 1], [72, 1], [74, 1], [76, 2], [74, 1], [72, 3], [69, 2], [71, 1], [72, 1.5], [71, 0.5], [69, 1], [67, 2], [69, 1], [69, 3],
-  [74, 1], [76, 1], [77, 1], [76, 2], [74, 1], [72, 1], [74, 1], [76, 1], [74, 3], [72, 2], [70, 1], [69, 3], [67, 1.5], [69, 0.5], [70, 1], [69, 2], [67, 1], [69, 2], [72, 1], [74, 3]];
+  [74, 1], [76, 1], [77, 1], [76, 2], [74, 1], [72, 1], [74, 1], [76, 1], [74, 3], [72, 2], [70, 1], [69, 3], [67, 1.5], [69, 0.5], [70, 1], [69, 3]];   // 48 temps : 16 mesures
+const MELT = []; { let b = 0; for (const [n, d] of MEL) { MELT.push([b, n, d]); b += d; } }
 
 export function createSon(o = {}) {
-  let ctx = o.ctx || null, out = null, mus = null, sfx = null, rev = null, noiseB = null, muted = !!o.muted, playing = false, nextBar = 0, bar = 0, timer = 0, melI = 0, melT = 0;
+  let ctx = o.ctx || null, out = null, mus = null, sfx = null, rev = null, noiseB = null, muted = !!o.muted, playing = false, nextBar = 0, bar = 0, timer = 0;
   const BEAT = 60 / 112;   // à trois temps, une danse légère
   function init() {
     if (out) return true;
@@ -50,15 +51,14 @@ export function createSon(o = {}) {
     const os = ctx.createOscillator(), g = ctx.createGain(); os.type = type; os.frequency.setValueAtTime(f, t); if (to) os.frequency.exponentialRampToValueAtTime(to, t + dur);
     env(g, t, a, dur, v); os.connect(g); g.connect(sfx); os.start(t); os.stop(t + a + dur + 0.05);
   }
-  // une mesure de musique : l'accord arpégé au luth, la mélodie à la flûte un tour sur deux, le bourdon dessous
-  function scheduleBar(t) {
-    const ch = CHORDS[bar % 16], round = Math.floor(bar / 16) % 3;
-    if (bar % 4 === 0) drone(t, BEAT * 12);
+  // une mesure de musique : l'accord arpégé au luth, la mélodie à la flûte deux tours sur trois, le bourdon dessous.
+  // Tout dépend du seul numéro de mesure : la vidéo peut rendre n'importe quel passage à part et retomber juste.
+  function scheduleBar(t, b = bar) {
+    const ch = CHORDS[b % 16], round = Math.floor(b / 16) % 3, pb = (b % 16) * 3;
+    if (b % 4 === 0) drone(t, BEAT * 12);
     pluck(midi(ch[0] - 12), t, 0.7, 2.2); [ch[1], ch[2], ch[1] + 12].forEach((n, k) => pluck(midi(n), t + BEAT * (0.5 + k * 0.85), 0.35, 1.1));
-    if (round !== 1) { if (bar % 16 === 0) { melI = 0; melT = t; } const end = t + BEAT * 3;
-      while (melI < MEL.length && melT < end - 0.001) { const [n, d] = MEL[melI++]; flute(midi(n + (round === 2 ? 12 : 0)), melT, BEAT * d * 0.94, round === 2 ? 0.35 : 0.5); melT += BEAT * d; } }
-    else melT = t + BEAT * 3;
-    bar++;
+    if (round !== 1) for (const [at, n, d] of MELT) if (at >= pb && at < pb + 3) flute(midi(n + (round === 2 ? 12 : 0)), t + BEAT * (at - pb), BEAT * d * 0.94, round === 2 ? 0.35 : 0.5);
+    if (b === bar) bar++;
   }
   function pump() { if (!playing || !ctx) return; while (nextBar < now() + 0.6) { scheduleBar(nextBar); nextBar += BEAT * 3; } }
   // les bruits du château
@@ -91,8 +91,10 @@ export function createSon(o = {}) {
     music(on) { if (!init()) return; if (on && !playing) { playing = true; nextBar = Math.max(now() + 0.1, nextBar); if (!o.offline) timer = setInterval(pump, 150); pump(); } else if (!on && playing) { playing = false; clearInterval(timer); } },
     pause(on) { if (!ctx || o.offline) return; if (on && ctx.state === 'running') ctx.suspend().catch(() => {}); else if (!on && ctx.state === 'suspended') ctx.resume().catch(() => {}); },
     play(name, at, v) { if (!init() || !FX[name]) return; try { FX[name](at != null ? at : now() + 0.01, v); } catch (e) { /* un bruit raté n'arrête rien */ } },
-    // pour la vidéo : toute la musique d'un coup, de 0 à fin (OfflineAudioContext)
-    renderMusic(t0, t1) { init(); bar = 0; nextBar = t0; while (nextBar < t1) { scheduleBar(nextBar); nextBar += BEAT * 3; } },
+    // pour la vidéo, une tranche à la fois : les mesures qui commencent entre a et b (secondes de la vidéo), la musique ayant commencé à « origine » ;
+    // « base » : l'instant de la vidéo où commence le contexte hors ligne de la tranche
+    renderMusic(a, b, origin = 0, base = a) { init(); const BAR = BEAT * 3; for (let k = Math.max(0, Math.ceil((a - origin) / BAR - 1e-9)); origin + k * BAR < b; k++) scheduleBar(origin + k * BAR - base, k); },
+    tail: 4,
     names: Object.keys(FX),
   };
 }
